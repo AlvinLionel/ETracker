@@ -9,6 +9,12 @@ vi.mock("../../shared/confirmAction",()=>({confirmAction:mocks.confirmAction}));
 
 describe("TransactionsPage",()=>{
  beforeEach(()=>{vi.clearAllMocks();mocks.confirmAction.mockResolvedValue(true);vi.spyOn(window,"scrollTo").mockImplementation(()=>undefined);mocks.accounts.mockResolvedValue([{id:"a",name:"Main",currency_code:"KES"},{id:"b",name:"Savings",currency_code:"KES"}]);mocks.categories.mockResolvedValue([{id:"food",name:"Food",category_type:"expense"},{id:"home",name:"Home",category_type:"expense"}]);mocks.eligibleRefunds.mockResolvedValue([{transaction_id:"original",amount_minor:1000,refundable_minor:700,occurred_at:"2026-11-01T09:00:00Z",description:"Shop"}]);mocks.list.mockResolvedValue([]);mocks.search.mockImplementation(async()=>{const items=await mocks.list();return {items,total:items.length};});mocks.create.mockResolvedValue("tx");mocks.allocations.mockResolvedValue([]);mocks.update.mockResolvedValue(undefined);mocks.void.mockResolvedValue(undefined);mocks.reverse.mockResolvedValue("reversal");mocks.transfer.mockResolvedValue("transfer");mocks.audit.mockResolvedValue([]);mocks.listAttachments.mockResolvedValue([]);mocks.addAttachment.mockResolvedValue(null);mocks.openAttachment.mockResolvedValue(undefined);mocks.removeAttachment.mockResolvedValue(undefined);});
+ it("distinguishes the current page from the total transaction count",async()=>{
+  mocks.search.mockResolvedValue({items:[{id:"tx",account_id:"a",transaction_type:"expense",amount_minor:1200,currency_code:"KES",occurred_at:"2026-11-06T09:00:00Z",description:"Shop",status:"posted",entry_amount_minor:-1200}],total:3});
+  render(<TransactionsPage/>);
+  expect(await screen.findByText("Showing 1 of 3 matching transactions in the selected account and date range")).toBeInTheDocument();
+  expect(screen.getByText("Gross inflow · current page")).toBeInTheDocument();
+ });
  it("allows an uncategorized expense",async()=>{
   render(<TransactionsPage/>); expect(screen.queryByLabelText("Amount")).not.toBeInTheDocument(); fireEvent.click(screen.getByRole("button",{name:"New transaction"})); await screen.findByRole("option",{name:"Main (KES)"});
   fireEvent.change(screen.getAllByLabelText("Account",{selector:"select"})[0],{target:{value:"a"}});
