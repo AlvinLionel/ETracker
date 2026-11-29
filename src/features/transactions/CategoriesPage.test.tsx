@@ -14,6 +14,7 @@ describe("CategoriesPage", () => {
     let activeCategories = [{ id: "food", name: "Food", category_type: "expense", is_system: false }];
     invoke.mockImplementation((command: string, args?: { categoryType?: string; name?: string }) => {
       if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([]);
       if (command === "list_active_categories") return Promise.resolve(activeCategories.filter((category) => category.category_type === args?.categoryType || (args?.categoryType === "expense" && category.category_type === "emergency")));
       if (command === "create_category") {
         const category = { id: "travel", name: args?.name ?? "Travel", category_type: args?.categoryType ?? "expense", is_system: false };
@@ -49,11 +50,42 @@ describe("CategoriesPage", () => {
     expect(await screen.findByText("Medical reserve")).toBeInTheDocument();
   });
 
+  it("edits the category rule name, type, and phrases together", async () => {
+    invoke.mockImplementation((command: string, args?: { categoryType?: string; id?: string; categoryId?: string; categoryTypeRule?: string; categoryName?: string; matchTexts?: string[] }) => {
+      if (command === "list_active_categories") return Promise.resolve([{ id: "food", name: "Food", category_type: "expense", is_system: false }].filter((category) => category.category_type === args?.categoryType));
+      if (command === "list_import_category_rules") return Promise.resolve([{ category_id: "food", category_name: "Food", category_type: "expense", match_text: "market" }]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([]);
+      return Promise.resolve(undefined);
+    });
+    render(<CategoriesPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByLabelText("Display name for Food"), { target: { value: "Groceries" } });
+    fireEvent.change(screen.getByLabelText("Category type for Food"), { target: { value: "income" } });
+    fireEvent.change(screen.getByLabelText("Identifying phrases for Food"), { target: { value: "refund, reimbursement" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("save_import_category_rule", { categoryId: "food", categoryName: "Groceries", categoryType: "income", matchTexts: ["refund", "reimbursement"] }));
+  });
+
+  it("shows and applies imported category suggestions from the Categories page", async () => {
+    invoke.mockImplementation((command: string, args?: { categoryType?: string; matchText?: string }) => {
+      if (command === "list_active_categories") return Promise.resolve([{ id: "food", name: "Food", category_type: "expense", is_system: false }]);
+      if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Green Valley Hotel", category_type: "expense", match_text: "green valley hotel", occurrence_count: 3 }]);
+      if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Green Valley Hotel", category_type: "expense", match_text: args?.matchText, occurrence_count: 3, categorized_transaction_count: 3 });
+      return Promise.resolve(undefined);
+    });
+    render(<CategoriesPage />);
+    expect(await screen.findByText(/appears in 3 uncategorized imported transactions/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel" }));
+  });
+
   it("offers archive when history prevents category deletion", async () => {
     let categories = [{ id: "food", name: "Food", category_type: "expense", is_system: false }];
     invoke.mockImplementation((command: string, args?: { categoryType?: string; id?: string }) => {
       if (command === "list_active_categories") return Promise.resolve(categories.filter((category) => category.category_type === args?.categoryType || (args?.categoryType === "expense" && category.category_type === "emergency")));
       if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([]);
       if (command === "delete_category") return Promise.reject("This category is used by existing records or plans. Archive it to preserve that history.");
       if (command === "archive_category") { categories = []; return Promise.resolve(); }
       return Promise.resolve(undefined);

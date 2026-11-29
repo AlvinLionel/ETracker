@@ -14,7 +14,7 @@ describe("ForecastingPage",()=>{
     render(<ForecastingPage/>);
     expect(screen.queryByText("Local deterministic estimate")).not.toBeInTheDocument();
     expect(await screen.findByText("KES · 1-month forecast")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Deterministic ending balance and monthly cash flow forecast" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Projected ending balance and net monthly cash flow/ })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Exact deterministic forecast values/ })).toHaveTextContent("Jan 20");
     expect(screen.getAllByText(/history coverage: moderate/i)).toHaveLength(2);
     expect(screen.getByText(/Seasonality is not modeled/)).toBeInTheDocument();

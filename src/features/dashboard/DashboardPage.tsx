@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { getAnalyticsSummary, type AnalyticsSummary } from "../analytics/api/analytics";
-import { MonthlyTrendChart } from "../analytics/AnalyticsCharts";
+import { DashboardCashFlowChart } from "../analytics/AnalyticsCharts";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 
 type Summary = {
@@ -101,8 +101,8 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
 
       <div className="grid gap-4 2xl:grid-cols-[minmax(0,1.8fr)_minmax(20rem,0.9fr)]">
         <section className="workspace-panel min-w-0 rounded-lg p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Cash velocity and flow</h2><p className="workspace-muted mt-1 text-xs">Monthly inflow, gross expenses, refunds and net flow · KES</p></div><div className="flex items-center gap-3"><div className="flex gap-1" role="group" aria-label="Dashboard chart period">{([ [3, "3M"], [6, "6M"], [12, "1Y"] ] as const).map(([months, label]) => <button key={months} type="button" aria-pressed={trendMonths === months} onClick={() => setTrendMonths(months)} className={`rounded-sm border px-2.5 py-1.5 font-mono text-xs font-semibold ${trendMonths === months ? "border-violet-300 bg-violet-50 text-violet-800" : "border-slate-200 text-slate-600"}`}>{label}</button>)}</div><button type="button" onClick={() => navigate("Analytics")} className="workspace-accent text-xs font-semibold">Open analytics</button></div></div>
-          {analytics?.trends?.length ? <div className="mt-4"><MonthlyTrendChart points={analytics.trends} currency="KES" /></div> : <p role={analyticsError ? "alert" : "status"} className="workspace-muted mt-4 rounded-lg bg-slate-50 p-4 text-sm">{analyticsError || (analytics ? "No posted activity in this period." : "Loading account activity…")}</p>}
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Daily cash flow</h2><p className="workspace-muted mt-1 text-xs">Daily income and gross expenses · monthly timeline · KES</p></div><div className="flex items-center gap-3"><div className="flex gap-1" role="group" aria-label="Dashboard chart period">{([ [3, "3M"], [6, "6M"], [12, "1Y"] ] as const).map(([months, label]) => <button key={months} type="button" aria-pressed={trendMonths === months} onClick={() => setTrendMonths(months)} className={`rounded-sm border px-2.5 py-1.5 font-mono text-xs font-semibold ${trendMonths === months ? "border-violet-300 bg-violet-50 text-violet-800" : "border-slate-200 text-slate-600"}`}>{label}</button>)}</div><button type="button" onClick={() => navigate("Analytics")} className="workspace-accent text-xs font-semibold">Open analytics</button></div></div>
+          {analytics?.daily_trends?.length ? <div className="mt-4"><DashboardCashFlowChart points={analytics.daily_trends} currency="KES" /></div> : <p role={analyticsError ? "alert" : "status"} className="workspace-muted mt-4 rounded-lg bg-slate-50 p-4 text-sm">{analyticsError || (analytics ? "No posted activity in this period." : "Loading account activity…")}</p>}
         </section>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
           <section className="workspace-panel min-w-0 rounded-lg p-4">

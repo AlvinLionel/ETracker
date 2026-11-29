@@ -80,28 +80,19 @@ describe("ImportsPage", () => {
     expect(await screen.findByText("Rows staged")).toBeInTheDocument();
   });
 
-  it("applies an accepted repeated-description category suggestion", async () => {
-    const suggestion = { category_name: "Green Valley Hotel", category_type: "expense", match_text: "green valley hotel", occurrence_count: 4 };
-    const applied = { ...suggestion, categorized_transaction_count: 4 };
+  it("keeps category suggestions on the Categories page instead of repeating them in Imports", async () => {
+    const navigate = vi.fn();
     mocks.invoke.mockImplementation((command: string) => {
       if (command === "list_import_batches") return Promise.resolve([]);
       if (command === "list_import_category_rules") return Promise.resolve([]);
-      if (command === "list_import_category_suggestions") return Promise.resolve([suggestion]);
-      if (command === "apply_import_category_suggestion") return Promise.resolve(applied);
       if (command === "list_active_categories") return Promise.resolve([]);
       return Promise.resolve([]);
     });
-    render(<ImportsPage />);
-
-    expect(await screen.findByText(/appears in 4 uncategorized imported transactions/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
-
-    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("apply_import_category_suggestion", {
-      categoryType: "expense",
-      matchText: "green valley hotel",
-    }));
-    expect(await screen.findByRole("status")).toHaveTextContent("categorized 4 existing transactions");
-    expect(screen.getByRole("status")).toHaveTextContent("Future matching imports will use it automatically");
+    render(<ImportsPage navigate={navigate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Manage categories →" }));
+    expect(navigate).toHaveBeenCalledWith("Categories");
+    expect(screen.queryByText("Suggested categories")).not.toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("list_import_category_suggestions");
   });
 
   it("rejects an oversized statement before reading or sending it", async () => {
@@ -518,29 +509,30 @@ describe("ImportsPage", () => {
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-1" }));
   });
 
-  it("creates a reusable category rule from phrases", async () => {
-    let rules: { category_id: string; category_name: string; category_type: "expense"; match_text: string }[] = [];
-    mocks.invoke.mockImplementation((command: string, args?: { categoryName?: string; categoryType?: "income" | "expense"; matchTexts?: string[] }) => {
-      if (command === "list_import_category_rules") return Promise.resolve(rules);
-      if (command === "save_import_category_rule") {
-        rules = (args?.matchTexts ?? []).map(match_text => ({ category_id: "food", category_name: args?.categoryName ?? "Food", category_type: "expense", match_text }));
-        return Promise.resolve(rules);
-      }
+  it("creates an import category without duplicating the category list on this page", async () => {
+    mocks.invoke.mockImplementation((command: string, args?: { name?: string }) => {
+      if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "create_category") return Promise.resolve({ id: "food", name: args?.name ?? "Food", category_type: "expense", is_system: false });
+      if (command === "save_import_category_rule") return Promise.resolve([{ category_id: "food", category_name: "Food", category_type: "expense", match_text: "inland hotel" }]);
       if (command === "list_import_batches") return Promise.resolve([]);
       if (command === "list_active_categories") return Promise.resolve([]);
       return Promise.resolve([]);
     });
-    render(<ImportsPage />);
-    fireEvent.change(screen.getByLabelText("Rule category name"), { target: { value: "Food" } });
-    fireEvent.change(screen.getByLabelText("Description phrases"), { target: { value: "inland hotel\nhope traders" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add rule" }));
+    render(<ImportsPage navigate={vi.fn()} />);
+    fireEvent.click(screen.getByText("Create a category"));
+    fireEvent.change(screen.getByLabelText("New category name"), { target: { value: "Food" } });
+    fireEvent.change(screen.getByLabelText("New category phrases"), { target: { value: "inland hotel\nhope traders" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("create_category", { name: "Food", categoryType: "expense" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("save_import_category_rule", {
-      categoryId: null,
+      categoryId: "food",
       categoryName: "Food",
       categoryType: "expense",
       matchTexts: ["inland hotel", "hope traders"],
     }));
-    expect(await screen.findByText("inland hotel, hope traders")).toBeInTheDocument();
+    expect(await screen.findByText("“Food” was added. Manage categories and suggestions from the Categories page.")).toBeInTheDocument();
+    expect(screen.queryByText("inland hotel, hope traders")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage categories →" })).toBeInTheDocument();
   });
 
   it("previews automatic categorization and omits per-row category controls", async () => {

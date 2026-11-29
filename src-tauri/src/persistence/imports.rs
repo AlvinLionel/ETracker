@@ -1661,14 +1661,37 @@ impl SqliteImportRepository<'_> {
             if active_type.as_deref() != Some(category_type)
                 && !(category_type == "expense" && active_type.as_deref() == Some("emergency"))
             {
-                return Err(ImportError::InvalidBatch);
+                let has_incompatible_allocation: bool = transaction
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM category_allocations a JOIN financial_transactions t ON t.id=a.transaction_id WHERE a.category_id=?1 AND t.transaction_type<>?2)",
+                        params![category_id, category_type],
+                        |row| row.get(0),
+                    )
+                    .map_err(|error| ImportError::Database(error.to_string()))?;
+                let has_incompatible_plan: bool = transaction
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM budget_template_items WHERE category_id=?1 AND item_type<>?2 UNION ALL SELECT 1 FROM budget_period_items WHERE category_id=?1 AND item_type<>?2)",
+                        params![category_id, category_type],
+                        |row| row.get(0),
+                    )
+                    .map_err(|error| ImportError::Database(error.to_string()))?;
+                if has_incompatible_allocation || has_incompatible_plan {
+                    return Err(ImportError::InvalidBatch);
+                }
+                transaction
+                    .execute(
+                        "UPDATE categories SET name=?1,category_type=?2,updated_at=CURRENT_TIMESTAMP WHERE id=?3 AND is_system=0",
+                        params![name, category_type, category_id],
+                    )
+                    .map_err(|error| ImportError::Database(error.to_string()))?;
+            } else {
+                transaction
+                    .execute(
+                        "UPDATE categories SET name=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2 AND is_system=0",
+                        params![name, category_id],
+                    )
+                    .map_err(|error| ImportError::Database(error.to_string()))?;
             }
-            transaction
-                .execute(
-                    "UPDATE categories SET name=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?2",
-                    params![name, category_id],
-                )
-                .map_err(|error| ImportError::Database(error.to_string()))?;
             category_id.to_string()
         } else {
             let existing: Option<String> = transaction
@@ -3898,6 +3921,66 @@ mod tests {
             )
             .unwrap();
         assert!(category_exists);
+    }
+
+    #[test]
+    fn import_category_rule_edit_can_change_type_and_phrases_when_unused() {
+        let db = db();
+        let repository = SqliteImportRepository::new(&db);
+        let original = repository
+            .save_category_rule(None, "Salary", "expense", &["payroll".into()])
+            .unwrap();
+        let category_id = original[0].category_id.clone();
+
+        let updated = repository
+            .save_category_rule(
+                Some(&category_id),
+                "Wages",
+                "income",
+                &["monthly pay".into()],
+            )
+            .unwrap();
+
+        assert_eq!(updated.len(), 1);
+        assert_eq!(updated[0].category_type, "income");
+        assert_eq!(updated[0].category_name, "Wages");
+        assert_eq!(updated[0].match_text, "monthly pay");
+        let stored_type: String = db
+            .connection()
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT category_type FROM categories WHERE id=?1",
+                [&category_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_type, "income");
+    }
+
+    #[test]
+    fn import_category_type_change_is_rejected_when_a_budget_uses_the_old_type() {
+        let db = db();
+        let repository = SqliteImportRepository::new(&db);
+        let original = repository
+            .save_category_rule(None, "Food", "expense", &["market".into()])
+            .unwrap();
+        let category_id = original[0].category_id.clone();
+        let connection = db.connection().lock().unwrap();
+        connection
+            .execute_batch("INSERT INTO budget_templates(id,name,currency_code) VALUES ('template','Household','KES')")
+            .unwrap();
+        connection
+            .execute(
+                "INSERT INTO budget_template_items(id,template_id,item_type,category_id,label,amount_minor) VALUES ('item','template','expense',?1,'Food',1000)",
+                params![category_id],
+            )
+            .unwrap();
+        drop(connection);
+
+        let result =
+            repository.save_category_rule(Some(&category_id), "Food", "income", &["market".into()]);
+        assert!(matches!(result, Err(ImportError::InvalidBatch)));
     }
 
     #[test]

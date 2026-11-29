@@ -4,15 +4,21 @@ import { confirmAction } from "../../shared/confirmAction";
 
 type Category = { id: string; name: string; category_type: "income" | "expense" | "emergency"; is_system: boolean };
 type Rule = { category_id: string; category_name: string; category_type: "income" | "expense"; match_text: string };
+type Suggestion = { category_name: string; category_type: "income" | "expense"; match_text: string; occurrence_count: number };
+type AppliedSuggestion = Suggestion & { categorized_transaction_count: number };
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
   const [identityTerms, setIdentityTerms] = useState("");
   const [rules, setRules] = useState<Rule[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [suggestionsBusy, setSuggestionsBusy] = useState(true);
+  const [applyingSuggestion, setApplyingSuggestion] = useState("");
   const [editing, setEditing] = useState<Category | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingTerms, setEditingTerms] = useState("");
+  const [editingType, setEditingType] = useState<Category["category_type"]>("expense");
   const [deleteBlocked, setDeleteBlocked] = useState<Category | null>(null);
   const [categoryType, setCategoryType] = useState<Category["category_type"]>("expense");
   const [error, setError] = useState("");
@@ -28,7 +34,16 @@ export default function CategoriesPage() {
   }, []);
 
   useEffect(() => { void refresh().catch(() => setError("Categories could not be loaded.")); }, [refresh]);
-  useEffect(() => { invoke<Rule[]>("list_import_category_rules").then(setRules).catch(() => setError("Category identities could not be loaded.")); }, []);
+  async function refreshRulesAndSuggestions() {
+    const [nextRules, nextSuggestions] = await Promise.all([
+      invoke<Rule[]>("list_import_category_rules"),
+      invoke<Suggestion[]>("list_import_category_suggestions"),
+    ]);
+    setRules(Array.isArray(nextRules) ? nextRules : []);
+    setSuggestions(Array.isArray(nextSuggestions) ? nextSuggestions : []);
+    setSuggestionsBusy(false);
+  }
+  useEffect(() => { void refreshRulesAndSuggestions().catch(() => { setError("Category rules or suggestions could not be loaded."); setSuggestionsBusy(false); }); }, []);
 
   function terms(value: string) { return value.split(/[\n,;]/).map((item) => item.trim()).filter(Boolean); }
 
@@ -52,7 +67,7 @@ export default function CategoriesPage() {
       setName("");
       setIdentityTerms("");
       setMessage(`${categoryType === "expense" ? "Expense" : categoryType === "emergency" ? "Emergency" : "Income"} category created.`);
-      await Promise.all([refresh(), invoke<Rule[]>("list_import_category_rules").then(setRules)]);
+      await Promise.all([refresh(), refreshRulesAndSuggestions()]);
     } catch (reason) {
       setError(typeof reason === "string" ? reason : "Category could not be created.");
     } finally { setBusy(false); }
@@ -61,18 +76,19 @@ export default function CategoriesPage() {
   function beginEdit(category: Category) {
     setEditing(category); setEditingName(category.name);
     setEditingTerms(rules.filter((rule) => rule.category_id === category.id).map((rule) => rule.match_text).join(", "));
+    setEditingType(category.category_type === "income" ? "income" : "expense");
   }
 
   async function saveEdit(event: FormEvent) {
     event.preventDefault(); if (!editing) return;
     setError(""); setMessage(""); setBusy(true);
-    const matchType = editing.category_type === "income" ? "income" : "expense";
+    const matchType = editingType === "income" ? "income" : "expense";
     try {
       const matches = terms(editingTerms);
       if (!matches.length) { setError("Keep at least one identifying phrase so imports can continue matching this category."); return; }
       await invoke("save_import_category_rule", { categoryId: editing.id, categoryName: editingName.trim(), categoryType: matchType, matchTexts: matches });
-      setMessage(`${editing.name} updated. Future imports can identify it using the saved phrases; existing records are unchanged.`); setEditing(null);
-      await Promise.all([refresh(), invoke<Rule[]>("list_import_category_rules").then(setRules)]);
+      setMessage(`${editingName.trim()} updated. Future imports use the revised name, type, and phrases; existing transaction history is retained.`); setEditing(null);
+      await Promise.all([refresh(), refreshRulesAndSuggestions()]);
     } catch (reason) { setError(typeof reason === "string" ? reason : "Category could not be updated. Check that each identity phrase is unique."); }
     finally { setBusy(false); }
   }
@@ -80,7 +96,7 @@ export default function CategoriesPage() {
   async function deleteCategory(category: Category) {
     if (category.is_system || !(await confirmAction(`Delete ${category.name}? This works only when no ledger, plan, or import record refers to it.`))) return;
     setError(""); setMessage(""); setDeleteBlocked(null);
-    try { await invoke("delete_category", { id: category.id }); setMessage(`${category.name} deleted.`); await Promise.all([refresh(), invoke<Rule[]>("list_import_category_rules").then(setRules)]); }
+    try { await invoke("delete_category", { id: category.id }); setMessage(`${category.name} deleted.`); await Promise.all([refresh(), refreshRulesAndSuggestions()]); }
     catch (reason) { const message = typeof reason === "string" ? reason : "The category could not be deleted."; setError(message); if (message.includes("Archive it")) setDeleteBlocked(category); }
   }
 
@@ -88,6 +104,17 @@ export default function CategoriesPage() {
     if (!deleteBlocked) return;
     try { await invoke("archive_category", { id: deleteBlocked.id }); setMessage(`${deleteBlocked.name} archived. Existing history and plans are preserved.`); setError(""); setDeleteBlocked(null); await refresh(); }
     catch { setError("The category could not be archived."); }
+  }
+
+  async function applySuggestion(suggestion: Suggestion) {
+    const key = `${suggestion.category_type}:${suggestion.match_text}`;
+    setApplyingSuggestion(key); setError(""); setMessage("");
+    try {
+      const applied = await invoke<AppliedSuggestion>("apply_import_category_suggestion", { categoryType: suggestion.category_type, matchText: suggestion.match_text });
+      setMessage(`Added “${applied.category_name}” and categorized ${applied.categorized_transaction_count} existing transaction${applied.categorized_transaction_count === 1 ? "" : "s"}. Future imports will match it automatically.`);
+      await Promise.all([refresh(), refreshRulesAndSuggestions()]);
+    } catch (reason) { setError(typeof reason === "string" ? reason : "The suggestion could not be applied. Refresh and try again."); }
+    finally { setApplyingSuggestion(""); }
   }
 
   return <section className="mx-auto max-w-5xl space-y-6">
@@ -102,7 +129,12 @@ export default function CategoriesPage() {
     </form>
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="mb-4 font-semibold">Active categories</h2>
-      {categories.length ? <ul className="divide-y border-y border-slate-200">{categories.map((category) => <li key={category.id} className="workspace-row py-3 text-sm"><div className="flex flex-wrap items-center gap-3"><span className="font-medium">{category.name}</span><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs capitalize text-slate-600">{category.category_type}</span><div className="ml-auto flex gap-2"><button type="button" disabled={category.is_system} onClick={() => beginEdit(category)} className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-40">Edit</button><button type="button" disabled={category.is_system} onClick={() => void deleteCategory(category)} className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Delete</button></div></div>{editing?.id === category.id && <form onSubmit={saveEdit} className="mt-3 grid gap-3 rounded-lg bg-[var(--workspace-subtle-surface)] p-3 sm:grid-cols-2"><label className="text-xs font-semibold">Display name<input aria-label={`Display name for ${category.name}`} required maxLength={100} value={editingName} onChange={(event) => setEditingName(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold">Identifying phrases<input aria-label={`Identifying phrases for ${category.name}`} value={editingTerms} onChange={(event) => setEditingTerms(event.target.value)} placeholder="Comma separated" className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Save changes</button><button type="button" onClick={() => setEditing(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold">Cancel</button></div></form>}</li>)}</ul> : <p className="workspace-muted rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm">No categories yet. Add categories to group statement activity and make your plans more useful.</p>}
+    {categories.length ? <ul className="divide-y border-y border-slate-200">{categories.map((category) => <li key={category.id} className="workspace-row py-3 text-sm"><div className="flex flex-wrap items-center gap-3"><span className="font-medium">{category.name}</span><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs capitalize text-slate-600">{category.category_type}</span><div className="ml-auto flex gap-2"><button type="button" disabled={category.is_system} onClick={() => beginEdit(category)} className="rounded-md border border-slate-300 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-40">Edit</button><button type="button" disabled={category.is_system} onClick={() => void deleteCategory(category)} className="rounded-md border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-40">Delete</button></div></div>{editing?.id === category.id && <form onSubmit={saveEdit} className="mt-3 grid gap-3 rounded-lg bg-[var(--workspace-subtle-surface)] p-3 sm:grid-cols-2"><label className="text-xs font-semibold">Display name<input aria-label={`Display name for ${category.name}`} required maxLength={100} value={editingName} onChange={(event) => setEditingName(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label><label className="text-xs font-semibold">Import category type<select aria-label={`Category type for ${category.name}`} value={editingType} onChange={(event) => setEditingType(event.target.value as Category["category_type"])} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"><option value="expense">Expense</option><option value="income">Income</option></select></label><label className="text-xs font-semibold sm:col-span-2">Identifying phrases<input aria-label={`Identifying phrases for ${category.name}`} value={editingTerms} onChange={(event) => setEditingTerms(event.target.value)} placeholder="Comma separated" className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm" /></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className="rounded-md bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white">Save changes</button><button type="button" onClick={() => setEditing(null)} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold">Cancel</button></div></form>}</li>)}</ul> : <p className="workspace-muted rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm">No categories yet. Add categories to group statement activity and make your plans more useful.</p>}
+    </section>
+    <section className="workspace-panel rounded-xl p-5 sm:p-6">
+      <h2 className="text-lg font-semibold">Suggested categories</h2>
+      <p className="workspace-muted mt-1 text-sm">Suggestions are based on repeated, uncategorized descriptions in finalized statement imports. Nothing changes until you approve a suggestion.</p>
+      {suggestionsBusy ? <p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p> : suggestions.length === 0 ? <p className="workspace-muted mt-4 rounded border border-dashed border-[var(--workspace-line)] p-4 text-sm">No suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p> : <ul className="mt-4 divide-y border-y">{suggestions.map((suggestion) => { const key = `${suggestion.category_type}:${suggestion.match_text}`; return <li key={key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.</p></div><button type="button" onClick={() => void applySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion === key ? "Applying…" : "Add category & categorize matches"}</button></li>; })}</ul>}
     </section>
   </section>;
 }

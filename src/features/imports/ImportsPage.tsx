@@ -96,8 +96,6 @@ type StagedRecord = { id:string; source_row_reference:string; original_date:stri
 const isEligibleImportRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&["unmatched","confirmed_new"].includes(row.duplicate_status)&&row.review_status!=="skipped";
 type ImportLog = { id:string; timestamp:string; stage:string; severity:string; message:string; record_id:string|null; corrective_action:string|null };
 type ImportCategoryRule = { category_id:string; category_name:string; category_type:"income"|"expense"; match_text:string };
-type ImportCategorySuggestion = { category_name:string; category_type:"income"|"expense"; match_text:string; occurrence_count:number };
-type AppliedImportCategorySuggestion = ImportCategorySuggestion & { categorized_transaction_count:number };
 export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOpened }: { navigate?: (page: string) => void; initialBatchId?: string; onInitialBatchOpened?: () => void } = {}) {
   const [accounts,setAccounts]=useState<Account[]>([]); const [batches,setBatches]=useState<Batch[]>([]);
   const [accountId,setAccountId]=useState(""); const [file,setFile]=useState<File|null>(null); const [contents,setContents]=useState("");
@@ -112,8 +110,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [selectedBatch,setSelectedBatch]=useState(""); const [records,setRecords]=useState<StagedRecord[]>([]); const [selectedRecord,setSelectedRecord]=useState<StagedRecord|null>(null);
   const [logs,setLogs]=useState<ImportLog[]>([]); const [workspaceTab,setWorkspaceTab]=useState<"records"|"logs">("records");
   const [categories,setCategories]=useState<Category[]>([]); const [categoryRules,setCategoryRules]=useState<ImportCategoryRule[]>([]);
-  const [categorySuggestions,setCategorySuggestions]=useState<ImportCategorySuggestion[]>([]); const [suggestionsLoading,setSuggestionsLoading]=useState(true); const [applyingSuggestion,setApplyingSuggestion]=useState("");
-  const [ruleCategoryId,setRuleCategoryId]=useState(""); const [ruleCategoryName,setRuleCategoryName]=useState(""); const [ruleCategoryType,setRuleCategoryType]=useState<"income"|"expense">("expense"); const [ruleMatchTexts,setRuleMatchTexts]=useState("");
+  const [newCategoryName,setNewCategoryName]=useState(""); const [newCategoryType,setNewCategoryType]=useState<"income"|"expense"|"emergency">("expense"); const [newCategoryPhrases,setNewCategoryPhrases]=useState(""); const [newCategoryBusy,setNewCategoryBusy]=useState(false); const [newCategoryError,setNewCategoryError]=useState(""); const [newCategoryMessage,setNewCategoryMessage]=useState("");
   const [correctDate,setCorrectDate]=useState(""); const [correctAmount,setCorrectAmount]=useState(""); const [correctType,setCorrectType]=useState("expense"); const [correctDescription,setCorrectDescription]=useState("");
   useEffect(()=>{
     if(selectedRecord)document.getElementById("import-record-editor")?.scrollIntoView?.({block:"center"});
@@ -152,12 +149,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   async function viewLogs(id:string){await viewRecords(id);setWorkspaceTab("logs");}
   useEffect(()=>{if(initialBatchId&&batches.some(batch=>batch.id===initialBatchId)&&selectedBatch!==initialBatchId){void viewRecords(initialBatchId);onInitialBatchOpened?.();}},[initialBatchId,batches,selectedBatch]);
   async function refreshCategoryRules(){setCategoryRules(await invoke<ImportCategoryRule[]>("list_import_category_rules"));}
-  async function refreshCategorySuggestions(){
-    setSuggestionsLoading(true);
-    try{setCategorySuggestions(await invoke<ImportCategorySuggestion[]>("list_import_category_suggestions"));}
-    finally{setSuggestionsLoading(false);}
-  }
-  useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense])).catch(()=>setError("Categories could not be loaded."));refreshCategoryRules().catch(()=>setError("Import category rules could not be loaded."));refreshCategorySuggestions().catch(()=>setError("Category suggestions could not be loaded."));refresh().catch(()=>setError("Import batches could not be loaded."));},[]);
+  useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense])).catch(()=>setError("Categories could not be loaded."));refreshCategoryRules().catch(()=>setError("Import category rules could not be loaded."));refresh().catch(()=>setError("Import batches could not be loaded."));},[]);
   async function selectFile(selected:File|null){
     setHeaders([]);setIncomingColumn("");setOutgoingColumn("");setSpreadsheetKind("unrecognized");setContents("");setSourceBytes([]);setXlsxBytes([]);setSheetNames([]);setSheetName("");setError("");setMessage("");setPdfProgress("");setPendingPdfBatchId("");setPdfPassword("");setNeedsPdfPassword(false);setIsFileLoading(false);
     if(!selected){setFile(null);return;}
@@ -276,49 +268,21 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     }
     return row.allocations.length===0?"Uncategorized":row.allocations.map(allocation=>categories.find(category=>category.id===allocation.category_id)?.name??"Category").join(", ");
   }
-  async function saveCategoryRule(e:FormEvent){
-    e.preventDefault();setError("");setMessage("");
-    const matchTexts=[...new Set(ruleMatchTexts.split(/[,\n]/).map(value=>value.trim()).filter(Boolean))];
-    if(!ruleCategoryName.trim()||matchTexts.length===0){setError("Enter a category name and at least one description phrase.");return;}
+  async function createImportCategory(event:FormEvent){
+    event.preventDefault();setNewCategoryError("");setNewCategoryMessage("");
+    const name=newCategoryName.trim();
+    const matchTexts=[...new Set(newCategoryPhrases.split(/[\n,;]/).map(value=>value.trim()).filter(Boolean))];
+    if(!name||!matchTexts.length){setNewCategoryError("Enter a category name and at least one identifying phrase.");return;}
+    setNewCategoryBusy(true);
     try{
-      await invoke<ImportCategoryRule[]>("save_import_category_rule",{categoryId:ruleCategoryId||null,categoryName:ruleCategoryName,categoryType:ruleCategoryType,matchTexts});
-      await refreshCategoryRules();
-      const [income,expense]=await Promise.all([listActiveCategories("income"),listActiveCategories("expense")]);
-      setCategories([...income,...expense]);
-      setRuleCategoryId("");setRuleCategoryName("");setRuleCategoryType("expense");setRuleMatchTexts("");
-      setMessage("Import category rule saved.");
-      try{await refreshCategorySuggestions();}catch{setError("The rule was saved, but category suggestions could not be refreshed.");}
-    }catch(error){setError(typeof error==="string"?error:"The category rule could not be saved.");}
-  }
-  async function applyCategorySuggestion(suggestion:ImportCategorySuggestion){
-    const key=`${suggestion.category_type}:${suggestion.match_text}`;
-    setApplyingSuggestion(key);setError("");setMessage("");
-    let applied:AppliedImportCategorySuggestion;
-    try{
-      applied=await invoke<AppliedImportCategorySuggestion>("apply_import_category_suggestion",{categoryType:suggestion.category_type,matchText:suggestion.match_text});
-    }catch(error){
-      setError(typeof error==="string"?error:"The suggestion could not be applied. Refresh the page and try again.");
-      setApplyingSuggestion("");
-      return;
-    }
-    setMessage(`Added the ${applied.category_type} category “${applied.category_name}” and categorized ${applied.categorized_transaction_count} existing transaction${applied.categorized_transaction_count===1?"":"s"}. Future matching imports will use it automatically.`);
-    try{
-      const [income,expense]=await Promise.all([listActiveCategories("income"),listActiveCategories("expense")]);
-      setCategories([...income,...expense]);
-      await Promise.all([refreshCategoryRules(),refreshCategorySuggestions()]);
-    }catch{
-      setError("The suggestion was applied, but the category list or suggestions could not be refreshed.");
-    }
-    setApplyingSuggestion("");
-  }
-  function editCategoryRule(categoryId:string){
-    const rule=categoryRules.filter(item=>item.category_id===categoryId);
-    if(!rule.length)return;
-    setRuleCategoryId(categoryId);setRuleCategoryName(rule[0].category_name);setRuleCategoryType(rule[0].category_type);setRuleMatchTexts(rule.map(item=>item.match_text).join(", "));
-  }
-  async function deleteCategoryRule(categoryId:string){
-    try{await invoke("delete_import_category_rule",{categoryId});await refreshCategoryRules();setMessage("Import category rule removed. Its ledger category and past transactions are unchanged.");}
-    catch(error){setError(typeof error==="string"?error:"The import category rule could not be removed.");}
+      const category=await invoke<Category>("create_category",{name,categoryType:newCategoryType});
+      try{await invoke<ImportCategoryRule[]>("save_import_category_rule",{categoryId:category.id,categoryName:name,categoryType:newCategoryType==="income"?"income":"expense",matchTexts});}
+      catch(reason){await invoke("delete_category",{id:category.id}).catch(()=>undefined);throw reason;}
+      setNewCategoryName("");setNewCategoryPhrases("");
+      await Promise.all([refreshCategoryRules(),Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense]))]);
+      setNewCategoryMessage(`“${name}” was added. Manage categories and suggestions from the Categories page.`);
+    }catch(reason){setNewCategoryError(typeof reason==="string"?reason:"The category could not be created.");}
+    finally{setNewCategoryBusy(false);}
   }
   async function finalize(id:string){
     const isRevision=Boolean(batches.find(batch=>batch.id===id)?.revision_of_batch_id);
@@ -338,8 +302,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     setMessage(`${isRevision?"Finalized":"Imported"} ${count} transaction${count===1?"":"s"}. ${isRevision?"":"Excluded rows remain available in this workspace and were not posted."}`);
     try{
       await refresh();await viewRecords(id);
-      if(!isRevision)await refreshCategorySuggestions();
-    }catch{setError("The import completed, but its workspace or category suggestions could not be refreshed.");}
+    }catch{setError("The import completed, but its workspace could not be refreshed.");}
   }
   async function discardBatch(batch:Batch){
     setError("");setMessage("");
@@ -390,23 +353,16 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       {error&&<p role="alert" className="md:col-span-3 text-sm text-rose-700">{error}</p>}{message&&<p role="status" className="md:col-span-3 text-sm text-emerald-700">{message}</p>}<button disabled={isFileLoading} className="w-fit rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{isFileLoading?"Reading file…":needsPdfPassword?"Unlock PDF and continue":"Create import workspace"}</button>
     </form>
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
-      <h2 className="text-lg font-semibold">Automatic category rules</h2>
-      <p className="workspace-muted mt-1 text-sm">Add a category and words or phrases to match in transaction descriptions. Matching ignores capitalization and punctuation; the longest matching phrase wins. Unmatched or conflicting descriptions are imported uncategorized.</p>
-      <form onSubmit={saveCategoryRule} className="mt-4 grid gap-3 md:grid-cols-3">
-        <label className="text-sm font-medium">Category name<input aria-label="Rule category name" value={ruleCategoryName} onChange={event=>setRuleCategoryName(event.target.value)} maxLength={100} className="mt-1 block w-full rounded border px-3 py-2"/></label>
-        <label className="text-sm font-medium">Category type<select aria-label="Rule category type" value={ruleCategoryType} disabled={Boolean(ruleCategoryId)} onChange={event=>setRuleCategoryType(event.target.value as "income"|"expense")} className="mt-1 block w-full rounded border p-2"><option value="expense">Expense</option><option value="income">Income</option></select></label>
-        <label className="text-sm font-medium md:row-span-2">Description phrases<textarea aria-label="Description phrases" value={ruleMatchTexts} onChange={event=>setRuleMatchTexts(event.target.value)} placeholder={"inland hotel\nhope traders"} rows={3} className="mt-1 block w-full rounded border px-3 py-2"/></label>
-        <div className="flex items-end gap-2">
-          <button className="rounded bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">{ruleCategoryId?"Update rule":"Add rule"}</button>
-          {ruleCategoryId&&<button type="button" onClick={()=>{setRuleCategoryId("");setRuleCategoryName("");setRuleMatchTexts("");setRuleCategoryType("expense");}} className="rounded border px-3 py-2 text-sm">Cancel</button>}
-        </div>
-      </form>
-      {categoryRules.length===0?<p className="workspace-muted mt-4 text-sm">No category rules yet. Add a category and at least one phrase to enable automatic grouping.</p>:<ul className="mt-4 divide-y border-y">{[...new Set(categoryRules.map(rule=>rule.category_id))].map(categoryId=>{const grouped=categoryRules.filter(rule=>rule.category_id===categoryId);const category=grouped[0];return <li key={categoryId} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{category.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{category.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">{grouped.map(rule=>rule.match_text).join(", ")}</p></div><div className="flex gap-2"><button type="button" onClick={()=>editCategoryRule(categoryId)} className="rounded border px-3 py-1.5 text-sm">Edit</button><button type="button" onClick={()=>void deleteCategoryRule(categoryId)} className="rounded border border-rose-300 px-3 py-1.5 text-sm text-rose-700">Remove</button></div></li>;})}</ul>}
-    </section>
-    <section className="workspace-panel rounded-xl p-5 sm:p-6">
-      <h2 className="text-lg font-semibold">Suggested categories</h2>
-      <p className="workspace-muted mt-1 text-sm">Suggestions come from repeated descriptions in finalized statement imports that are still uncategorized. ETracker uses the statement’s income or expense direction and ignores common payment wording and reference numbers. Nothing changes until you approve a suggestion.</p>
-      {suggestionsLoading?<p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p>:categorySuggestions.length===0?<p className="workspace-muted mt-4 text-sm">No new suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p>:<ul className="mt-4 divide-y border-y">{categorySuggestions.map(suggestion=>{const key=`${suggestion.category_type}:${suggestion.match_text}`;return <li key={key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.</p></div><button type="button" onClick={()=>void applyCategorySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion===key?"Applying…":"Add category & categorize matches"}</button></li>;})}</ul>}
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Categories for imports</h2><p className="workspace-muted mt-1 text-sm">Create a category here when you need one. Edit categories, matching rules, and suggestions from the Categories page.</p></div>{navigate&&<button type="button" onClick={()=>navigate("Categories")} className="rounded border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)]">Manage categories →</button>}</div>
+      <details className="mt-4"><summary className="w-fit cursor-pointer rounded border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)]">Create a category</summary>
+        <form onSubmit={createImportCategory} className="mt-3 grid gap-3 rounded border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4 md:grid-cols-3">
+          <label className="text-sm font-medium">Category name<input aria-label="New category name" required maxLength={100} value={newCategoryName} onChange={event=>setNewCategoryName(event.target.value)} className="mt-1 block w-full rounded border px-3 py-2"/></label>
+          <label className="text-sm font-medium">Type<select aria-label="New category type" value={newCategoryType} onChange={event=>setNewCategoryType(event.target.value as "income"|"expense"|"emergency")} className="mt-1 block w-full rounded border p-2"><option value="expense">Expense</option><option value="income">Income</option><option value="emergency">Emergency</option></select></label>
+          <label className="text-sm font-medium">Description phrases<textarea aria-label="New category phrases" required rows={2} value={newCategoryPhrases} onChange={event=>setNewCategoryPhrases(event.target.value)} placeholder="Separate phrases with commas or new lines" className="mt-1 block w-full rounded border px-3 py-2"/></label>
+          {newCategoryError&&<p role="alert" className="text-sm text-rose-700 md:col-span-3">{newCategoryError}</p>}{newCategoryMessage&&<p role="status" className="text-sm text-emerald-700 md:col-span-3">{newCategoryMessage}</p>}
+          <button disabled={newCategoryBusy} className="w-fit rounded bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{newCategoryBusy?"Saving…":"Add category"}</button>
+        </form>
+      </details>
     </section>
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="mb-3 text-lg font-semibold">Past ingestions</h2>
