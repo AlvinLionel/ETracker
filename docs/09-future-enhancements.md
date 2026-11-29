@@ -22,9 +22,9 @@ The backlog exists to ensure useful ideas are not lost while protecting the curr
 
 **Status:** Phase 1 implemented; integration and reconciliation remain
 
-Receipt images (JPEG/PNG, up to 10 MiB) can be read with local OCR during expense entry. ETracker offers a receipt-aware review suggestion for merchant, clearly labelled total, and unambiguous date. The user must apply suggestions and submit the normal transaction form; OCR never posts a transaction. Images are not retained automatically, and receipt retention has not been decided.
+Receipt images (JPEG/PNG, up to 10 MiB) can be read with local OCR during expense entry. ETracker offers a receipt-aware review suggestion for merchant, clearly labelled total, and unambiguous date. The user must apply suggestions and submit the normal transaction form; OCR never posts a transaction. Images are not retained automatically. Under approved decision DB-044, users may explicitly attach evidence to a saved transaction; attached images follow existing encrypted attachment and user-removal rules.
 
-Remaining work: associate receipt evidence directly during transaction creation; add reviewed category and line-item/tax suggestions; and match receipt-derived entries against later statement imports to prevent duplicates. Suggestions must remain reviewable, use existing ledger validation, and avoid transmitting financial documents externally.
+Remaining work: streamline explicit attachment during transaction creation; add reviewed category and line-item/tax suggestions; and surface receipt-to-statement duplicate candidates for user review. Never automatically retain, suppress, merge, or post receipt-derived financial data. Suggestions must remain reviewable, use existing ledger validation, and avoid transmitting financial documents externally.
 
 ---
 

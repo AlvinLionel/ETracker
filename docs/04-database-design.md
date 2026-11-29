@@ -1145,6 +1145,8 @@ Financial conflict resolution must preserve data integrity and avoid silent over
 
 The following areas require further specification or implementation-level validation.
 
+This table reflects the initial database-design baseline. Several topics have since been decided; consult the current [decision log](decisions/decision-log.md) before treating an item as unresolved.
+
 | ID | Topic | Status |
 |---|---|---|
 | DB-001 | Final account type definitions | Pending |
@@ -1166,6 +1168,8 @@ The following areas require further specification or implementation-level valida
 ## 21. Current Database Design Status
 
 As of 4 November 2026:
+
+> Historical design snapshot. The current schema is defined by the migrations; implementation decisions and remaining verification work are tracked in the [decision log](decisions/decision-log.md) and [known issues](development/known-issues.md).
 
 | Area | Status |
 |---|---|

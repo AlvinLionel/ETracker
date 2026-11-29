@@ -2,6 +2,8 @@
 
 **Last updated:** 2026-11-06
 
+> Historical handover; its implementation inventory and continuation point are obsolete. Use [current implementation progress](implementation-progress.md) and [known issues](known-issues.md) for active work.
+
 ## A. Executive summary
 
 This assignment verified the repository baseline and implemented the first transaction-management slice. The application now supports manual income and expense entry, persisted ledger movements, creation audit records, optional backend category allocations, and a transaction history view with account and date filters. Uncategorized transactions remain valid. All monetary inputs use integer minor units.

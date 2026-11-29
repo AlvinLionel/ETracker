@@ -38,6 +38,7 @@ function App() {
   const [appearance, setAppearance] = useState<{ grid_opacity: number; row_density: "compact" | "standard" | "comfortable" }>({ grid_opacity: 5, row_density: "standard" });
   const [themeError, setThemeError] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [openTransactionEntry, setOpenTransactionEntry] = useState(false);
   const [planningMonth, setPlanningMonth] = useState(() => {
     const date = new Date();
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
@@ -71,7 +72,7 @@ function App() {
     let active = true;
     invoke<{ theme: ThemePreference; grid_opacity?: number; row_density?: "compact" | "standard" | "comfortable" }>("get_user_preferences")
       .then((preferences) => { if (active) { setThemePreference(preferences.theme); setAppearance({ grid_opacity: preferences.grid_opacity ?? 5, row_density: preferences.row_density ?? "standard" }); } })
-      .catch(() => {});
+      .catch(() => { if (active) setThemeError("Saved appearance preferences could not be loaded. Default appearance is being used."); });
     return () => { active = false; };
   }, []);
 
@@ -181,8 +182,8 @@ function App() {
       {/* Main workspace */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="app-context-bar flex min-h-14 shrink-0 items-center justify-between gap-3 border-b px-4 sm:px-5">
-          <div className="flex min-w-0 items-center gap-3"><span className="text-sm text-slate-600">Ledger</span><span className="text-slate-300">/</span><div className="min-w-0"><p className="truncate text-[10px] text-slate-500">{activePage} / Workspace</p><h2 className="truncate text-sm font-semibold">{activePage === "Accounts" ? "Account management" : ["Budgeting", "Savings", "Subscriptions"].includes(activePage) ? "Financial planning" : activePage === "Transactions" ? "Transaction management" : activePage === "Imports" ? "Statement imports" : activePage}</h2></div><span className="hidden h-5 w-px bg-slate-200 sm:block"/><label className="hidden items-center gap-2 rounded-sm border border-slate-200 bg-violet-50/60 px-2.5 py-1.5 font-mono text-xs text-slate-700 sm:flex"><CalendarDays size={14}/><input aria-label="Planning month" type="month" value={planningMonth} onChange={(event) => setPlanningMonth(event.target.value)} className="w-36 border-0 bg-transparent p-0 text-xs outline-none"/></label></div>
-          <div className="flex shrink-0 items-center gap-2"><button type="button" title="Open statement import reconciliation" onClick={() => setActivePage("Imports")} className="hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-semibold sm:inline-flex">Reconcile statement</button><button type="button" onClick={() => setActivePage("Transactions")} className="rounded-sm bg-violet-700 px-3 py-2 text-xs font-semibold text-white">+ Add transaction</button></div>
+          <div className="flex min-w-0 items-center gap-3"><h2 className="truncate text-sm font-semibold">{activePage}</h2><label className="group relative hidden cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-600 transition-colors hover:bg-[#f1efe8] hover:text-emerald-800 focus-within:bg-[#f1efe8] focus-within:outline-none focus-within:ring-2 focus-within:ring-emerald-700/30 dark:text-slate-300 dark:hover:bg-white/5 dark:hover:text-emerald-300 dark:focus-within:bg-white/5 sm:flex"><CalendarDays size={15} className="shrink-0 text-slate-500 transition-colors group-hover:text-emerald-700 dark:text-slate-400 dark:group-hover:text-emerald-300" aria-hidden="true"/><span className="font-medium">{planningMonth ? new Intl.DateTimeFormat(undefined, { month: "short", year: "numeric" }).format(new Date(`${planningMonth}-15T12:00:00`)) : "Choose month"}</span><input aria-label="Planning month" type="month" value={planningMonth} onChange={(event) => setPlanningMonth(event.target.value)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0"/></label></div>
+          <div className="flex shrink-0 items-center gap-2"><button type="button" title="Open statement import reconciliation" onClick={() => setActivePage("Imports")} className="hidden items-center gap-2 rounded-sm border border-slate-200 bg-white px-3 py-2 text-xs font-semibold sm:inline-flex">Reconcile statement</button><button type="button" onClick={() => { setActivePage("Transactions"); setOpenTransactionEntry(true); }} className="rounded-sm bg-violet-700 px-3 py-2 text-xs font-semibold text-white">+ Add transaction</button></div>
         </div>
 
         <UpdateNotice />
@@ -207,7 +208,7 @@ function App() {
         </nav>
 
         <main className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 lg:px-6 ${activePage === "Dashboard" ? "app-dashboard-main" : ""} ${activePage === "Settings" ? "app-settings-main" : ""}`}>
-          {activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage /> : activePage === "Imports" ? <ImportsPage navigate={setActivePage} initialBatchId={selectedImportBatchId} onInitialBatchOpened={() => setSelectedImportBatchId("")} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
+          {activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage openEntryRequest={openTransactionEntry} onEntryRequestHandled={() => setOpenTransactionEntry(false)} /> : activePage === "Imports" ? <ImportsPage navigate={setActivePage} initialBatchId={selectedImportBatchId} onInitialBatchOpened={() => setSelectedImportBatchId("")} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
         </main>
       </div>
       </div>

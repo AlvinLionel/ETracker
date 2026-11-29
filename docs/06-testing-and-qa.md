@@ -36,11 +36,7 @@ Testing must establish that:
 
 ### 1.3 Current Testing Status
 
-This is a pre-implementation testing strategy.
-
-No application functionality has been implemented or tested as part of this document.
-
-All test scenarios below are planned tests. Test execution results will be recorded separately when implementation begins.
+This document defines the testing strategy; its original pre-implementation status is historical. Feature implementation and automated testing are underway. Current execution status and release gates are tracked in [known issues](development/known-issues.md) and [implementation progress](development/implementation-progress.md).
 
 ---
 
@@ -756,6 +752,8 @@ Verify that failure of optional external services does not disable core function
 
 ### 10.2 Security Tests
 
+Use [OWASP ASVS 5.0](https://owasp.org/www-project-application-security-verification-standard/) as a tailored verification checklist for the Tauri/WebView application boundary, and [NIST SSDF 1.1](https://csrc.nist.gov/pubs/sp/800/218/final) as secure-development guidance. These references do not imply certification or full ASVS conformance.
+
 **QA-SEC-001 — Sensitive logging**
 
 Verify that logs do not expose unnecessary transaction details, credentials or sensitive file contents.
@@ -784,7 +782,7 @@ Verify that dependencies are checked for known security issues as part of the ma
 
 ## 11. Performance Testing
 
-Performance tests should use representative datasets rather than only small demonstration records.
+Use a reproducible local benchmark dataset of 100,000 posted transactions, 20 accounts and 10,000 staged statement rows on a documented Windows reference device. Record the device, dataset size, warm/cold state, median and p95.
 
 Areas to evaluate:
 
@@ -800,9 +798,11 @@ Areas to evaluate:
 - Analytics generation.
 - Backup creation and restoration.
 
-Performance targets must be established after representative implementation benchmarks.
+Initial pass/fail budgets are: common control feedback within 100 ms; transaction search/filter p95 within 1 second; dashboard content p95 within 2 seconds. Operations expected to exceed 10 seconds must show progress or meaningful ongoing status while keeping the interface responsive. Record startup, statement extraction/finalization, reconciliation, and backup/restore timings and dataset sizes, but do not set absolute limits for those operations until representative runs establish achievable budgets. The targets are documented in the [decision log](decisions/decision-log.md) and [SRS](02-software-requirements-specification.md).
 
 A performance optimization must not compromise financial correctness.
+
+The approved accessibility target is WCAG 2.2 Level AA. Before release, combine automated checks with manual keyboard, visible-focus, contrast, screen-reader, zoom/reflow, and error/status-announcement review on supported Windows layouts. Passing automated checks alone is not evidence of conformance; do not make a conformance claim without a complete audit.
 
 ---
 
@@ -1152,6 +1152,8 @@ Automated test code and fixtures should remain alongside the relevant source cod
 
 ## 22. Open QA Decisions
 
+This table records the original QA planning baseline; current execution status is in [known issues](development/known-issues.md).
+
 | ID | Topic | Status |
 |---|---|---|
 | QA-001 | Final automated testing framework selection | Selected: Vitest, React Testing Library, Rust test framework and rustfmt |
@@ -1167,9 +1169,9 @@ Automated test code and fixtures should remain alongside the relevant source cod
 
 ---
 
-## 23. Current QA Status
+## 23. Historical QA Status
 
-As of 8 November 2026:
+Snapshot as of 8 November 2026; it is not the current test execution report. See the [current known issues and release gates](development/known-issues.md).
 
 | Area | Status |
 |---|---|

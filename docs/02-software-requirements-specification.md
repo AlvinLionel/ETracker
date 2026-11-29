@@ -530,12 +530,12 @@ These capabilities must be covered by the detailed database, architecture and de
 
 | ID | Requirement |
 |---|---|
-| NFR-013 | Common account and transaction operations should complete without noticeable delay under expected personal-use workloads. |
-| NFR-014 | Dashboard calculations should remain responsive as financial history grows. |
+| NFR-013 | Common control feedback shall complete within 100 ms under the documented benchmark workload. |
+| NFR-014 | Transaction search/filter shall meet a p95 of 1 second and dashboard content a p95 of 2 seconds under the documented benchmark workload. |
 | NFR-015 | Large imports should provide visible progress and must not make the application appear unresponsive. |
 | NFR-016 | Long-running extraction and processing operations should support progress reporting and recoverable failure handling. |
 
-Exact performance thresholds will be established through representative workload testing.
+The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 staged statement rows on a documented Windows reference device. Record dataset size and median/p95 for startup, search, dashboard, statement extraction/finalization, reconciliation, and backup/restore. Do not assign absolute thresholds to operations other than NFR-013/014 until representative measurements establish achievable limits. Operations expected to exceed 10 seconds shall show progress or meaningful status and keep the interface responsive. See the [decision log](decisions/decision-log.md) and [performance testing plan](06-testing-and-qa.md).
 
 ## 5.4 Security and Privacy
 
@@ -546,7 +546,7 @@ Exact performance thresholds will be established through representative workload
 | NFR-019 | External services shall not receive financial information without appropriate user authorization. |
 | NFR-020 | Optional AI processing shall require explicit user consent. |
 | NFR-021 | Backup and recovery mechanisms shall protect financial data from accidental loss. |
-| NFR-022 | Database and attachment encryption shall be evaluated and incorporated according to the finalized security design. |
+| NFR-022 | The active database and managed attachment contents shall be encrypted at rest using the approved platform key-protection design. |
 | NFR-023 | Sensitive credentials and external service configuration shall be handled securely. |
 
 ## 5.5 Reliability and Recovery
@@ -857,6 +857,8 @@ Dependencies must be evaluated before being adopted.
 
 The following items remain subject to detailed technical design or future approval.
 
+This list originated in the initial requirements baseline; check the current decision log for resolutions before treating an item as open.
+
 | ID | Open decision |
 |---|---|
 | OD-001 | Exact initial account types and account metadata |
@@ -871,7 +873,7 @@ The following items remain subject to detailed technical design or future approv
 | OD-010 | Detailed forecast models, evaluation metrics and confidence calculation |
 | OD-011 | Exact external AI provider, data handling and integration mechanism |
 | OD-012 | Attachment file limits and supported formats |
-| OD-013 | Final local data encryption and key-management approach |
+| OD-013 | Final local data encryption and key-management approach — resolved by DB-039 |
 | OD-014 | Exact backup retention and scheduling defaults |
 | OD-015 | Supported Windows versions and future Linux distribution targets |
 | OD-016 | Future synchronization architecture, conflict policy and authentication model |

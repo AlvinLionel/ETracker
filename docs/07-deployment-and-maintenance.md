@@ -478,7 +478,7 @@ The final credential-storage approach remains subject to security evaluation.
 
 Release packages should use appropriate integrity verification.
 
-Code signing and installer trust mechanisms must be evaluated before public distribution.
+Public Windows installers must be Authenticode-signed. Keep signing keys outside the repository and configure them only as protected release secrets. Signing does not guarantee immediate SmartScreen reputation (`ADR-020`).
 
 ### 10.4 Data Protection
 
@@ -769,9 +769,9 @@ The exact synchronization architecture must be designed and approved separately 
 
 | ID | Topic | Status |
 |---|---|---|
-| DM-001 | Supported Windows versions | Pending evaluation against a Windows version matrix |
-| DM-002 | Installer format | Approved: unsigned x64 MSI (primary) and NSIS (alternative) for 0.1.x preview (`DB-036`) |
-| DM-003 | Code signing and installer trust | Pending evaluation |
+| DM-001 | Supported Windows versions | Approved: x64 Windows 11 editions in Microsoft's supported lifecycle; clean-profile verification pending (`ADR-019`) |
+| DM-002 | Installer format | x64 MSI (primary) and NSIS (alternative); public installers must be Authenticode-signed; unsigned builds are private-preview only (`DB-036`, `ADR-020`) |
+| DM-003 | Code signing and installer trust | Approved public-release gate: Authenticode-sign Windows installers; protected signing-secret configuration and clean-profile verification remain (`ADR-020`) |
 | DM-004 | Update and distribution mechanism | Implemented: signed startup checks, user-confirmed installs, and draft GitHub releases; secrets, hosted release and install/upgrade checks remain (`DB-042`) |
 | DM-005 | Backup format and retention | Approved: manual encrypted exports, user-managed retention (`DB-030`) |
 | DM-006 | Backup encryption | Approved: passphrase-based authenticated encryption (`DB-030`) |
@@ -812,7 +812,7 @@ As of 8 November 2026:
 | First preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
 | Installer workflow | Configured to build signed MSI/NSIS update files and create a draft release; signing secrets and first hosted run pending |
 | Installation on this development profile | Not attempted because this machine already has data under the production app identifier; avoid replacing the existing local profile |
-| Stable release | Not produced; manual install/upgrade, native file prompts, OS matrix, signing and offline smoke checks remain |
+| Stable release | Not produced; signed install/upgrade, native file prompts, Windows 11 clean-profile checks and offline smoke checks remain |
 
 ---
 

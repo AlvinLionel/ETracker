@@ -219,8 +219,64 @@ body {
   background-color: var(--workspace-accent-soft);
 }
 
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is(
+  [class*="hover:bg-slate-"], [class*="hover:bg-gray-"], [class*="hover:bg-zinc-"], [class*="hover:bg-neutral-"]
+):hover:not(:disabled) {
+  background-color: var(--workspace-subtle-surface);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:bg-violet-"], [class*="hover:bg-purple-"]):hover:not(:disabled) {
+  background-color: var(--workspace-accent-soft);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:bg-emerald-"], [class*="hover:bg-green-"]):hover:not(:disabled) {
+  background-color: var(--workspace-positive-soft);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:bg-rose-"], [class*="hover:bg-red-"]):hover:not(:disabled) {
+  background-color: var(--workspace-negative-soft);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:bg-amber-"], [class*="hover:bg-yellow-"]):hover:not(:disabled) {
+  background-color: var(--workspace-warning-soft);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:bg-sky-"], [class*="hover:bg-blue-"]):hover:not(:disabled) {
+  background-color: var(--workspace-info-soft);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"])[class*="hover:bg-white"]:hover:not(:disabled) {
+  background-color: var(--workspace-subtle-surface);
+}
+
 :root[data-theme="dark"] .app-shell [class~="text-violet-700"] {
   color: var(--workspace-accent);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is(
+  [class*="hover:text-slate-"], [class*="hover:text-gray-"], [class*="hover:text-zinc-"], [class*="hover:text-neutral-"]
+):hover:not(:disabled) {
+  color: var(--workspace-text);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:text-violet-"], [class*="hover:text-purple-"]):hover:not(:disabled) {
+  color: var(--workspace-accent);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:text-emerald-"], [class*="hover:text-green-"]):hover:not(:disabled) {
+  color: var(--workspace-positive);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:text-rose-"], [class*="hover:text-red-"]):hover:not(:disabled) {
+  color: var(--workspace-negative);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:text-amber-"], [class*="hover:text-yellow-"]):hover:not(:disabled) {
+  color: var(--workspace-warning);
+}
+
+:root[data-theme="dark"] .app-shell :is(button, a, [role="button"]):is([class*="hover:text-sky-"], [class*="hover:text-blue-"]):hover:not(:disabled) {
+  color: var(--workspace-info);
 }
 
 .app-shell [class~="bg-emerald-50"],
@@ -242,11 +298,11 @@ body {
 .app-shell :is(input, select, textarea)::placeholder { color: var(--workspace-muted); opacity: 0.8; }
 .app-shell .command-search input { background-color: transparent; }
 .app-shell button.bg-emerald-700 { background-color: var(--workspace-accent); }
-.app-shell button.bg-emerald-700:hover { background-color: color-mix(in srgb, var(--workspace-accent) 88%, black); }
+.app-shell button.bg-emerald-700 { transition: background-color 140ms ease, box-shadow 140ms ease; }
+.app-shell button.bg-emerald-700:hover:not(:disabled) { background-color: color-mix(in srgb, var(--workspace-accent) 88%, black); }
 .app-shell button.bg-slate-800 { background-color: var(--workspace-text); }
-.app-shell button:not(:disabled):hover,
-.app-shell a:hover,
-.app-shell [role="button"]:hover { border-color: color-mix(in srgb, var(--workspace-accent) 35%, var(--workspace-line)); }
+.app-shell :is(button, a, [role="button"]) { transition-property: color, background-color, border-color, box-shadow; transition-duration: 140ms; transition-timing-function: ease; }
+.app-shell :is(button, a, [role="button"]):focus-visible { outline: 2px solid color-mix(in srgb, var(--workspace-accent) 70%, transparent); outline-offset: 2px; }
 .app-shell :is(button, a, [role="button"]) { cursor: pointer; }
 .app-shell [role="button"]:focus-visible { outline: 2px solid var(--workspace-accent); outline-offset: 2px; }
 .app-shell .app-dashboard-main { padding-top: clamp(1.25rem, 3vh, 2rem); padding-bottom: clamp(1.25rem, 3vh, 2rem); }
@@ -286,32 +342,19 @@ body {
 .settings-index { align-self: start; }
 .settings-content { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0.5rem 1.5rem 0; scrollbar-gutter: stable; }
 
-.app-shell [class~="text-slate-900"],
-.app-shell [class~="text-slate-800"],
-.app-shell [class~="text-slate-700"] {
+.app-shell :where([class~="text-slate-900"], [class~="text-slate-800"], [class~="text-slate-700"]) {
   color: var(--workspace-text);
 }
 
-.app-shell [class~="text-slate-600"],
-.app-shell [class~="text-slate-500"],
-.app-shell [class~="text-slate-400"] {
+.app-shell :where([class~="text-slate-600"], [class~="text-slate-500"], [class~="text-slate-400"]) {
   color: var(--workspace-muted);
 }
 
-.app-shell [class~="text-emerald-700"],
-.app-shell [class~="text-emerald-800"] { color: var(--workspace-positive); }
-.app-shell [class~="text-rose-700"],
-.app-shell [class~="text-rose-600"],
-.app-shell [class~="text-red-600"],
-.app-shell [class~="text-red-700"],
-.app-shell [class~="text-red-800"] { color: var(--workspace-negative); }
-.app-shell [class~="text-amber-700"],
-.app-shell [class~="text-amber-800"],
-.app-shell [class~="text-amber-900"] { color: var(--workspace-warning); }
-.app-shell [class~="text-sky-600"],
-.app-shell [class~="text-sky-700"],
-.app-shell [class~="text-sky-800"] { color: var(--workspace-info); }
-.app-shell [class~="text-violet-800"] { color: var(--workspace-accent); }
+.app-shell :where([class~="text-emerald-700"], [class~="text-emerald-800"]) { color: var(--workspace-positive); }
+.app-shell :where([class~="text-rose-700"], [class~="text-rose-600"], [class~="text-red-600"], [class~="text-red-700"], [class~="text-red-800"]) { color: var(--workspace-negative); }
+.app-shell :where([class~="text-amber-700"], [class~="text-amber-800"], [class~="text-amber-900"]) { color: var(--workspace-warning); }
+.app-shell :where([class~="text-sky-600"], [class~="text-sky-700"], [class~="text-sky-800"]) { color: var(--workspace-info); }
+.app-shell :where([class~="text-violet-800"]) { color: var(--workspace-accent); }
 
 .app-shell [class~="border-slate-100"],
 .app-shell [class~="border-slate-200"],
@@ -372,7 +415,8 @@ body {
 .statement-dropzone:hover, .statement-dropzone:focus-within { border-color: var(--workspace-accent); background: var(--workspace-accent-soft); }
 .statement-drop-title { color: var(--workspace-text); font-size: 15px; font-weight: 600; }
 .statement-pick-button { border: 1px solid var(--workspace-accent); border-radius: 4px; background: var(--workspace-accent); color: white; padding: 9px 18px; font-size: 13px; font-weight: 700; }
-.statement-pick-button:hover:not(:disabled) { filter: brightness(1.08); }
+.statement-pick-button { transition: background-color 140ms ease, border-color 140ms ease; }
+.statement-pick-button:hover:not(:disabled) { border-color: color-mix(in srgb, var(--workspace-accent) 82%, black); background: color-mix(in srgb, var(--workspace-accent) 82%, black); }
 .statement-pick-button:disabled { cursor: wait; opacity: 0.65; }
 .statement-file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .selected-statement-name { max-width: 100%; overflow-wrap: anywhere; color: var(--workspace-muted); font-size: 12px; }

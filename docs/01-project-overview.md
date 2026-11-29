@@ -475,6 +475,8 @@ The current project is based on the following assumptions:
 
 As of 4 November 2026:
 
+> Historical project snapshot. The application is now implemented as a Windows preview; see [implementation progress](development/implementation-progress.md) and [known issues and release gates](development/known-issues.md) for current status.
+
 | Area | Status |
 |---|---|
 | Initial requirements engineering | Completed |

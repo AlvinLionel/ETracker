@@ -1,6 +1,6 @@
 # ETracker — Implementation Progress
 
-**Last updated:** 2026-11-28
+**Last updated:** 2026-11-29
 
 ## 1. Project Status
 
@@ -151,6 +151,8 @@ Implementation progress should be updated as meaningful milestones are completed
 
 Completed work must be supported by actual implementation and verification rather than planned functionality or assumptions.
 
+- App-shell and documentation follow-up (29 November 2026): the header Add transaction action now opens the transaction form after navigation, and failed startup preference loading produces a visible alert. Historical status sections now point to the current progress and release-gate records; SRS encryption status and statement-reconciliation UI scope were clarified. Verified with the full frontend suite (139 tests across 22 files), `npm run build`, and `git diff --check`. The build still reports a large JavaScript chunk warning; native release gates remain open.
+
 - Backend UI alignment (11 November 2026): connected global search to a bounded SQLite query; added server-side transaction text/status/flow/date/account filters and pagination; added savings contribution history that excludes voided or reversed linked transfers. Search/journal checkpoint a799219; Rust 84 tests passed, focused frontend tests passed, full frontend 91 tests passed, and production build passed. Savings history is in current verification.
 
 - Savings contribution ledger and full-filter transaction export: added a persisted contribution history view that excludes linked transfers which are voided or reversed; transaction CSV now exports all matching results across pages up to 10,000 rows. Verified with 84 Rust tests, 11 transaction UI tests, 4 savings UI tests and a successful production build.
@@ -181,3 +183,5 @@ Completed work must be supported by actual implementation and verification rathe
 - Future-enhancement implementation (28 November 2026): added a Statement archive listing retained statement files, 90-day expiry and exact import-workspace review; added daily analytics with a full-width 366-day view, selected-day details, a two-week lens, and accessible exact values; collapsed transaction entry by default and regrouped journal filters/actions; added category display-name and identifying-phrase editing, phrase setup on creation, and guarded deletion that preserves categories referenced by history/plans. Added signed Tauri update checks at app startup, a user-controlled install/defer notice, and draft GitHub releases with a signed updater manifest; DB-042 supersedes the earlier manual-only update policy. Verified with 126 frontend tests across 19 files, 118 Rust tests, Rust formatting, production build, and locally signed MSI/NSIS bundles. GitHub signing-secret configuration, hosted release review, and clean-profile install/update tests remain.
 
 - Local receipt capture phase 1 (28 November 2026): added on-device OCR for JPEG/PNG receipts during expense entry, with reviewable merchant, labelled-total and unambiguous-date suggestions. Applying suggestions only fills the normal editable form; saving remains explicit, and the image is not retained automatically. Verified with the full frontend suite (132 tests across 21 files), targeted receipt/transaction tests, and production build. Direct attachment association, item/category extraction and statement duplicate matching remain future work; live M-Pesa sync remains deferred pending verified provider access.
+
+- Research-informed quality and scope decisions (29 November 2026): approved WCAG 2.2 Level AA as the accessibility target; established a reproducible 100,000-transaction/20-account/10,000-staged-row performance workload and initial response/search/dashboard budgets; confirmed statement-batch reconciliation as v1 scope, with account-wide reconciliation deferred; approved explicit user-controlled receipt retention and review-only receipt matching; and set supported x64 Windows 11 plus Authenticode-signed public installers as release policy. Supporting sources and consequences are recorded in the [decision log](../decisions/decision-log.md). These are approved policies, not completed audits or implementations: the import reconciliation UI, performance measurements, accessibility audit, signing-secret setup and clean-profile release checks remain outstanding.

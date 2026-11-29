@@ -268,10 +268,10 @@ export default function AccountsPage() {
 
                 <div className="flex flex-wrap gap-2">
                     {!showArchived && <button type="button" onClick={() => void exportPortfolioCsv()} disabled={isLoading || accounts.length === 0}
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Export portfolio CSV</button>}
+                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-700/50 hover:bg-emerald-50/70 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30 disabled:cursor-not-allowed disabled:opacity-50">Export portfolio CSV</button>}
                     <button type="button" onClick={showArchived ? () => setShowArchived(false) : handleShowArchived}
                         aria-pressed={showArchived}
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30">
                         {showArchived ? "Active accounts" : "Archived accounts"}
                     </button>
 
@@ -480,7 +480,7 @@ export default function AccountsPage() {
                                                     <div className="text-right"><strong className="block font-mono text-lg tabular-nums">{accountBalances[account.id] === undefined ? "Balance unavailable" : formatMoney(accountBalances[account.id], account.currency_code)}</strong><span className="workspace-muted text-xs">{account.currency_code}</span></div>
                                                     <div className="flex w-full justify-end gap-2 xl:w-auto">
                                                         <button type="button" onClick={() => setEditingAccount(account)} disabled={isMutating} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium">Edit</button>
-                                                        <button type="button" onClick={() => void handleOpenArchiveDialog(account)} disabled={isMutating} className="rounded-md border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700">Archive</button>
+                                                        <button type="button" onClick={() => void handleOpenArchiveDialog(account)} disabled={isMutating} className="rounded-md border border-rose-200 px-3 py-1.5 text-xs font-medium text-rose-700 transition-colors hover:border-rose-400 hover:bg-rose-50 hover:text-rose-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600/30 disabled:cursor-not-allowed disabled:opacity-50">Archive</button>
                                                     </div>
                                                 </div>)}</div>
                                             </section>;

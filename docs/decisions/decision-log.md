@@ -1251,7 +1251,6 @@ The following matters require additional research, technical validation or expli
 |---|---|---|---|
 | PEND-001 | Final physical SQLite schema and relationships | High | DOC-004 |
 | PEND-002 | Institution-specific statement normalization | High | DOC-004 |
-| PEND-004 | Treatment of pending transactions in reconciliation | High | DOC-004 |
 
 ## 8.2 User interface and experience
 
@@ -1262,7 +1261,7 @@ The following matters require additional research, technical validation or expli
 | PEND-011 | Main navigation structure and final wireframes | High | DOC-005 |
 | PEND-014 | Detailed table interactions and presentation | Medium | DOC-005 |
 | PEND-015 | Notification presentation and interaction | Medium | DOC-005 |
-| PEND-016 | Accessibility and responsive behaviour specifications | Medium | DOC-005 |
+| PEND-016 | Responsive behaviour specifications beyond the adopted accessibility target | Medium | DOC-005 |
 
 ## 8.3 Testing and quality assurance
 
@@ -1279,9 +1278,9 @@ The following matters require additional research, technical validation or expli
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
-| PEND-021 | Supported Windows versions | High | DOC-007 |
-| PEND-023 | Code signing and integrity verification | Medium | DOC-007 |
 | PEND-031 | Secure storage and handling of optional AI credentials | High | DOC-003, DOC-007 |
+
+`PEND-004` was resolved by `DB-043`. `PEND-016`'s accessibility target was resolved by `UX-013`; responsive layout verification remains. `PEND-021` and `PEND-023` were resolved by `ADR-019` and `ADR-020`; implementation and release verification remain.
 
 ---
 
@@ -1329,6 +1328,105 @@ Routine implementation details do not need separate decision records unless they
 
 ---
 
+### 9.4 Research-informed product decisions
+
+The project owner requested research-based choices on open quality and product questions. The following defaults are approved; they do not represent a claim of regulatory certification or completed implementation.
+
+#### UX-013 — WCAG 2.2 Level AA target
+
+**Status:** Approved
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-005, DOC-006
+
+**Decision:** Target WCAG 2.2 Level AA for ETracker's user-facing workflows. Verify keyboard operation, visible and unobscured focus, contrast, target sizes, accessible names, and status/error announcements. Do not claim conformance until the implemented app has been audited, including manual assistive-technology checks.
+
+**Rationale:** WCAG 2.2 is a W3C Recommendation and provides a current, testable baseline for users with visual, motor, hearing and cognitive disabilities. It is an accessibility target, not a legal-compliance determination.
+
+**Reference:** [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+#### NFR-013–NFR-016 — Initial performance budgets
+
+**Status:** Approved target; measurement pending
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-002, DOC-006
+
+**Decision:** Use a reproducible local benchmark dataset of 100,000 posted transactions, 20 accounts and 10,000 staged statement rows on a documented Windows reference device. Set these initial budgets:
+
+- Common control feedback: within 100 ms.
+- Transaction search and filtering: p95 within 1 second.
+- Dashboard content: p95 within 2 seconds, with a visible loading state when the result is not immediate.
+- Any operation expected to exceed 10 seconds: show progress or meaningful ongoing status and keep the interface responsive.
+
+Record cold-start, import/extraction, reconciliation, finalization and backup/restore timings and dataset sizes. Do not set absolute limits for those operations until representative runs establish achievable budgets. Revise any initial budget only with recorded benchmark evidence.
+
+**Rationale:** Nielsen Norman Group's response-time guidance describes 0.1 seconds as immediate feedback, 1 second as preserving flow, and 10 seconds as the point where progress feedback is important. These are usability heuristics, not a substitute for ETracker's own performance measurements.
+
+**Reference:** [Nielsen Norman Group — Response Times: The 3 Important Limits](https://www.nngroup.com/articles/response-times-3-important-limits/).
+
+#### DB-043 — Statement-batch reconciliation is the v1 scope
+
+**Status:** Approved
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-002, DOC-004, DOC-006
+
+**Decision:** ETracker v1 reconciliation is performed against an individual account statement during import review. When reliable opening and closing balances are available, calculate and display a reconciled or discrepancy outcome; a discrepancy blocks finalization until resolved, consistent with `DB-020` and `DB-024`. When required balance evidence is absent, record reconciliation as unavailable and allow finalization only after all other validations pass. Never invent an adjustment to force agreement.
+
+Only posted/settled statement activity is eligible for reconciliation. Pending activity is not counted toward the check and must remain unresolved in staging until its status is clear. A separate account-wide cleared/reconciled register is deferred; it needs its own transaction-state and correction model.
+
+**Implementation consequence:** Restore the optional statement-balance reconciliation controls and outcome in the import UI before describing FR-098–FR-103 as fully implemented. The persistence operations alone do not satisfy the user-visible requirement.
+
+**Rationale:** Statement-level reconciliation is a standard personal-finance workflow; GnuCash's user guide describes reconciling bank and other statement-backed accounts against their statements. Keeping the v1 boundary at the statement batch avoids introducing an unimplemented account-wide state model. A mismatch remains a hard stop, preserving the existing approved data-integrity decisions.
+
+**Reference:** [GnuCash Tutorial and Concepts Guide — Reconciling Your Accounts](https://www.gnucash.org/docs/v5/C/gnucash-guide/cbook-reconacct1.html).
+
+#### DB-044 — Receipt retention is explicit and user-controlled
+
+**Status:** Approved
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-002, DOC-003, DOC-004, DOC-006
+
+**Decision:** Receipt OCR is transient by default and does not retain the source image. A user may explicitly attach the image to a saved transaction using the existing attachment workflow. An attached receipt follows the existing encrypted attachment, backup, and user-removal rules; it has no separate automatic expiry. OCR suggestions never create a transaction or edit a ledger entry without user review and submission.
+
+Receipt-to-statement comparisons may only surface reviewable candidates. They must not automatically suppress, merge, or post transactions; apply the conservative duplicate policy in `DB-035`.
+
+**Rationale:** This minimizes retained sensitive data while preserving a deliberate path for users who want transaction evidence. It is a product privacy choice informed by NIST privacy-risk guidance, not a claim that the framework mandates a particular retention setting.
+
+**References:** [NIST Privacy Framework](https://www.nist.gov/privacy-framework); [NIST SP 800-218, Secure Software Development Framework](https://csrc.nist.gov/pubs/sp/800/218/final).
+
+#### ADR-019 — Supported Windows baseline
+
+**Status:** Approved
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-007
+
+**Decision:** The initial supported public release targets x64 editions of Windows 11 that remain in Microsoft's servicing lifecycle. Consumer Windows 10 Home and Pro are not supported; Microsoft ended their support on 14 October 2025. Revisit this policy only if a verified user need justifies a separately maintained and supported Windows 10/LTSC configuration.
+
+**Reference:** [Microsoft Windows 10 Home and Pro lifecycle](https://learn.microsoft.com/en-us/lifecycle/products/windows-10-home-and-pro).
+
+#### ADR-020 — Sign public Windows installers
+
+**Status:** Approved release gate; configuration pending
+
+**Date:** 29 November 2026
+
+**Related documents:** DOC-007
+
+**Decision:** Publicly distributed Windows installers must be Authenticode-signed. An unsigned build may be used for a clearly labelled private preview, but is not a public release. Signing the Tauri updater manifest does not replace signing the installer. Signing does not guarantee immediate SmartScreen reputation or eliminate all warnings. Keep signing keys outside the repository and configure them only as protected release secrets.
+
+**Rationale:** Tauri's Windows distribution guidance explains that signing affects SmartScreen trust and that Windows 11 Smart App Control can block unknown unsigned applications. This is a release-integrity and user-trust gate; it does not prescribe a certificate vendor or authorize spending.
+
+**Reference:** [Tauri 2 — Windows Code Signing](https://v2.tauri.app/distribute/sign/windows/).
+
 # 10. Current Decision Status Summary
 
 | Category | Status |
@@ -1343,6 +1441,12 @@ Routine implementation details do not need separate decision records unless they
 | Future cloud synchronization readiness | Approved |
 | Optional AI with explicit consent | Approved |
 | Modular monolith architecture | Approved |
+| WCAG 2.2 Level AA accessibility target | Approved; audit pending |
+| Performance budgets and benchmark workload | Approved; measurement pending |
+| Statement-batch reconciliation as v1 scope | Approved; import UI gap remains |
+| Explicit opt-in receipt retention | Approved |
+| Windows 11 x64 support baseline | Approved |
+| Authenticode signing for public Windows installers | Approved release gate; configuration pending |
 | Financial ledger and account-entry separation | Approved |
 | Import staging and atomic finalization | Approved |
 | Reconciliation and revised-statement handling | Approved |
@@ -1355,7 +1459,7 @@ Routine implementation details do not need separate decision records unless they
 | Import libraries and institution-specific processing | Pending |
 | Final UI design and component libraries | Pending |
 | Testing toolchain | Selected: Vitest, React Testing Library, Rust test framework and rustfmt; Selenium/tauri-driver/Edge for desktop E2E |
-| Installer, backup, encryption and update policies | Partially approved; installer and update details pending |
+| Installer, backup, encryption and update policies | Core policies approved; implementation, secret configuration and release verification remain |
 
 ---
 
@@ -1363,4 +1467,4 @@ Routine implementation details do not need separate decision records unless they
 
 **Document status:** Active  
 **Version:** 0.1  
-**Last updated:** 8 November 2026
+**Last updated:** 29 November 2026

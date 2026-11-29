@@ -1249,6 +1249,8 @@ Material architecture changes must be assessed against:
 
 As of 4 November 2026:
 
+> Historical architecture snapshot. Current implementation and release verification status are maintained in [implementation progress](development/implementation-progress.md) and [known issues](development/known-issues.md).
+
 | Area | Status |
 |---|---|
 | Architectural style | Approved direction: local-first modular monolith |

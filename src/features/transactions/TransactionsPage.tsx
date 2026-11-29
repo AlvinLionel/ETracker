@@ -17,7 +17,8 @@ function toMinorUnits(value:string):number|null {
 }
 function formatAmount(record:TransactionRecord){return formatMoney(record.amount_minor,record.currency_code)}
 function today(){const now=new Date();return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")}`}
-export default function TransactionsPage(){
+type TransactionsPageProps = { openEntryRequest?: boolean; onEntryRequestHandled?: () => void };
+export default function TransactionsPage({openEntryRequest=false,onEntryRequestHandled}:TransactionsPageProps){
   const [accounts,setAccounts]=useState<Account[]>([]); const [records,setRecords]=useState<TransactionRecord[]>([]);
   const [categories,setCategories]=useState<Category[]>([]);
   const [refundCandidates,setRefundCandidates]=useState<EligibleRefund[]>([]);const [refundOf,setRefundOf]=useState("");
@@ -34,6 +35,7 @@ export default function TransactionsPage(){
   const [attachmentError,setAttachmentError]=useState("");
   const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
   const refresh=useCallback(async()=>{const result=await searchTransactions({accountId,from,to,query,status:statusFilter,flow:flowFilter,offset:page*pageSize,limit:pageSize});setRecords(result.items);setTotal(result.total);},[accountId,from,to,query,statusFilter,flowFilter,page]);
+  useEffect(()=>{if(!openEntryRequest)return;setEntryOpen(true);document.getElementById("transaction-entry")?.scrollIntoView?.({behavior:"smooth",block:"start"});onEntryRequestHandled?.();},[openEntryRequest,onEntryRequestHandled]);
   useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));},[]);
   useEffect(()=>{if(kind==="refund"||kind==="transfer"){setCategories([]);setAllocations([]);return}listActiveCategories(kind).then(setCategories).catch(()=>setError("Categories could not be loaded."));setAllocations([]);},[kind]);
   useEffect(()=>{if(kind!=="refund"||!accountId){setRefundCandidates([]);return}listEligibleRefunds(accountId).then(setRefundCandidates).catch(()=>setError("Eligible refunds could not be loaded."));},[kind,accountId]);

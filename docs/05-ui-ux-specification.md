@@ -940,6 +940,8 @@ Charts should provide accessible textual summaries or equivalent data views.
 
 The final implementation must undergo accessibility testing.
 
+Approved verification target: [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/) (UX-013). This is a target, not a conformance claim. Do not claim conformance until keyboard, screen-reader, contrast, focus and responsive checks have been completed.
+
 ---
 
 ## 18. Desktop Responsiveness
@@ -1005,6 +1007,8 @@ The interface will be evaluated against the following expectations:
 
 ## 21. Open UI/UX Decisions
 
+This table records the original design baseline; use current [known issues](development/known-issues.md) for active implementation and verification status.
+
 | ID | Topic | Status |
 |---|---|---|
 | UX-001 | Exact production colour values | Pending contrast testing |
@@ -1015,7 +1019,7 @@ The interface will be evaluated against the following expectations:
 | UX-006 | Grid density and placement | Pending visual evaluation |
 | UX-007 | Detailed transaction table behaviour | Pending interaction design |
 | UX-008 | Notification presentation | Pending detailed design |
-| UX-009 | Accessibility verification approach | Pending implementation planning |
+| UX-009 | Accessibility verification approach | WCAG 2.2 Level AA target approved; audit pending |
 | UX-010 | Responsive desktop breakpoints | Pending implementation planning |
 | UX-011 | Live import activity and technical logs | Approved |
 
@@ -1024,6 +1028,8 @@ The interface will be evaluated against the following expectations:
 ## 22. Current UI/UX Status
 
 As of 4 November 2026:
+
+> Historical design snapshot. Current interface implementation and review gates are tracked in [implementation progress](development/implementation-progress.md) and [known issues](development/known-issues.md).
 
 | Area | Status |
 |---|---|
@@ -1044,7 +1050,7 @@ As of 4 November 2026:
 | Final wireframes | Not completed |
 | Design system implementation | Core theme tokens, background texture, navigation and shared surfaces implemented; screen-level refinement remains |
 | Usability testing | Not performed |
-| Accessibility testing | Not performed |
+| Accessibility testing | Not performed; WCAG 2.2 Level AA is the approved target and release audit remains open |
 
 ---
 

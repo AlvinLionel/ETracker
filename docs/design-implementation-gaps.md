@@ -7,7 +7,7 @@ This document records the behavior implied by the nine design screens that does 
 - **Dashboard:** `get_dashboard_summary` and `get_analytics_summary` provide balances, posted activity, accounts, budgets, savings progress, subscriptions, historical chart data, and a count of statement workspaces awaiting review with reconciliation discrepancies.
 - **Accounts:** account create, update, archive, reactivate, balance lookup, and account-list import are implemented.
 - **Transaction journal:** transaction create, edit, transfer, void, reversal, allocation, attachment, audit history, account filtering, and date filtering are implemented.
-- **Imports and reconciliation:** CSV/XLS/XLSX/PDF staging, review, duplicate/revision handling, allocation, reconciliation, finalization, and audit logs are implemented. Upload validation checks supported extensions and binary signatures, mapped transaction date/amount evidence in spreadsheets, and statement cues plus transaction evidence in extracted PDFs before creating a workspace. Budget plans, account lists, unrelated documents and unsupported formats are rejected. Provider-specific normalization remains open pending verified samples.
+- **Imports:** CSV/XLS/XLSX/PDF staging, review, duplicate/revision handling, finalization, and audit logs are implemented. Upload validation checks supported extensions and binary signatures, mapped transaction date/amount evidence in spreadsheets, and statement cues plus transaction evidence in extracted PDFs before creating a workspace. Budget plans, account lists, unrelated documents and unsupported formats are rejected. Provider-specific normalization remains open pending verified samples. The approved v1 reconciliation scope is statement-batch reconciliation (DB-043), but the current import UI does not expose that workflow; restore its review controls before treating FR-098–FR-103 as complete.
 - **Budgeting:** reusable templates, monthly periods, planned items, actual totals, and CSV/XLSX plan import are implemented.
 - **Savings:** goals, manual contributions, eligible incoming-transfer linking, and goal status changes are implemented.
 - **Analytics:** filtered summaries, trends, category breakdown, account comparisons, budget performance, savings progress, recurring expenses, and unusual expenses are implemented.
@@ -24,7 +24,7 @@ This document records the behavior implied by the nine design screens that does 
 
 ### Dashboard
 
-- Dashboard statement-workspace triage is implemented with discrepancy counts and a direct route to Imports. A separate account-wide balance reconciliation workflow remains open; current reconciliation compares a selected statement batch with ledger activity.
+- Dashboard statement-workspace triage is implemented with discrepancy counts and a direct route to Imports. Account-wide cleared/reconciled register remains deferred; statement-batch reconciliation is the approved v1 scope (DB-043) and its import UI remains to be restored.
 - Account-level yield, sync uptime, liquidity trajectory, and monthly burn pacing require sources and calculation definitions; they must not be inferred from the design mock's sample values.
 
 ### Accounts

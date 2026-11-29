@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
 import App from "./App";
 
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn().mockResolvedValue({ theme: "system" }),
+  invoke: vi.fn((command: string) => Promise.resolve(
+    command === "get_user_preferences" ? { theme: "system" } : [],
+  )),
   isTauri: () => false,
 }));
 
@@ -45,7 +48,24 @@ describe("application navigation shell", () => {
     expect(await screen.findByRole("heading", { name: "Categories", level: 1 })).toBeInTheDocument();
     fireEvent.click(within(compactNavigation).getByRole("button", { name: "Accounts" }));
 
-    expect(screen.getByRole("heading", { name: "Account management" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Accounts & Balance Portfolio", level: 1 })).toBeInTheDocument();
     expect(within(compactNavigation).getByRole("button", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("opens transaction entry from the app header action", async () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add transaction" }));
+
+    expect(await screen.findByRole("heading", { name: "Transaction Journal & Audit Ledger" })).toBeInTheDocument();
+    expect(await screen.findByLabelText("Type")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("reports when saved appearance preferences cannot be loaded", async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("Preference load failed"));
+    render(<App />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Saved appearance preferences could not be loaded. Default appearance is being used.");
   });
 });
