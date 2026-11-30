@@ -1089,6 +1089,14 @@ impl ImportRepository for SqliteImportRepository<'_> {
         if !active {
             return Err(ImportError::InvalidBatch);
         }
+        refresh_finalization_duplicates(&tx, batch_id)?;
+        let already_exists: i64 = tx
+            .query_row(
+                "SELECT COUNT(*) FROM imported_records WHERE batch_id=?1 AND duplicate_status='high_confidence'",
+                [batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
         if revision_of_batch_id.is_none() {
             let imported = tx
                 .execute(
@@ -1102,14 +1110,23 @@ impl ImportRepository for SqliteImportRepository<'_> {
                     [batch_id],
                 )
                 .map_err(|e| ImportError::Database(e.to_string()))?;
-            if imported > 0 || excluded > 0 {
+            if imported > 0 || excluded > 0 || already_exists > 0 {
+                let message = if imported == 0 && excluded == 0 && already_exists > 0 {
+                    format!(
+                        "Recognized {already_exists} records as already imported; no transactions were added"
+                    )
+                } else {
+                    format!(
+                        "Prepared {imported} eligible transactions; excluded {excluded} invalid, uncertain, or possible-duplicate rows"
+                    )
+                };
                 tx.execute(
                     "INSERT INTO import_logs(id,batch_id,stage,severity,message,corrective_action) VALUES (?1,?2,'review',?3,?4,?5)",
                     params![
                         Uuid::new_v4().to_string(),
                         batch_id,
                         if excluded > 0 { "WARNING" } else { "INFO" },
-                        format!("Prepared {imported} eligible transactions; excluded {excluded} invalid, uncertain, or possible-duplicate rows"),
+                        message,
                         "Only valid, direction-classified, unmatched rows are imported automatically. Excluded rows are kept in the workspace history and are not posted.",
                     ],
                 )
@@ -1242,7 +1259,7 @@ impl ImportRepository for SqliteImportRepository<'_> {
             .collect::<rusqlite::Result<Vec<_>>>()
             .map_err(|e| ImportError::Database(e.to_string()))?
         };
-        if rows.is_empty() && revision_of_batch_id.is_none() {
+        if rows.is_empty() && revision_of_batch_id.is_none() && already_exists != staged_count {
             return Err(ImportError::InvalidBatch);
         }
         let rules = active_import_category_rules(&tx)?;
@@ -1583,6 +1600,36 @@ pub struct ImportCategoryRuleRecord {
     pub category_type: String,
     pub match_text: String,
 }
+
+const MARK_EXACT_SOURCE_DUPLICATES_SQL: &str = "UPDATE imported_records AS candidate SET duplicate_status='high_confidence',review_status='skipped' WHERE candidate.batch_id=?1 AND candidate.validation_status='valid' AND candidate.transaction_type IN ('income','expense') AND candidate.review_status='pending' AND candidate.duplicate_status IN ('probable','unmatched') AND EXISTS(SELECT 1 FROM import_batches current_batch JOIN import_batches prior_batch ON prior_batch.account_id=current_batch.account_id AND prior_batch.source_file_hash=current_batch.source_file_hash AND prior_batch.id<>current_batch.id AND prior_batch.status='finalized' JOIN imported_records prior_record ON prior_record.batch_id=prior_batch.id AND prior_record.source_row_reference=candidate.source_row_reference AND prior_record.normalized_amount_minor=candidate.normalized_amount_minor AND prior_record.transaction_type=candidate.transaction_type AND date(prior_record.normalized_date)=date(candidate.normalized_date) AND lower(trim(COALESCE(prior_record.normalized_description,'')))=lower(trim(COALESCE(candidate.normalized_description,''))) JOIN financial_transactions t ON t.id=prior_record.linked_transaction_id AND t.status='posted' AND t.source_type='import' JOIN account_entries e ON e.transaction_id=t.id AND e.account_id=current_batch.account_id WHERE current_batch.id=candidate.batch_id AND current_batch.source_file_hash IS NOT NULL AND current_batch.status='review' AND current_batch.revision_of_batch_id IS NULL)";
+
+const MARK_POSSIBLE_DUPLICATES_SQL: &str = "UPDATE imported_records AS candidate SET duplicate_status=CASE WHEN EXISTS(SELECT 1 FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN import_batches b ON b.id=candidate.batch_id JOIN accounts a ON a.id=b.account_id WHERE e.account_id=a.id AND t.status='posted' AND t.currency_code=a.currency_code AND t.amount_minor=candidate.normalized_amount_minor AND t.transaction_type=candidate.transaction_type AND date(t.occurred_at)=date(candidate.normalized_date) AND lower(trim(COALESCE(t.description,'')))=lower(trim(COALESCE(candidate.normalized_description,'')))) OR EXISTS(SELECT 1 FROM imported_records other WHERE other.batch_id=candidate.batch_id AND other.id<>candidate.id AND other.validation_status='valid' AND other.normalized_amount_minor=candidate.normalized_amount_minor AND other.transaction_type=candidate.transaction_type AND date(other.normalized_date)=date(candidate.normalized_date) AND lower(trim(COALESCE(other.normalized_description,'')))=lower(trim(COALESCE(candidate.normalized_description,'')))) THEN 'probable' ELSE 'unmatched' END WHERE candidate.batch_id=?1 AND candidate.validation_status='valid' AND candidate.transaction_type IN ('income','expense') AND candidate.review_status='pending' AND candidate.duplicate_status IN ('probable','unmatched') AND EXISTS(SELECT 1 FROM import_batches current_batch WHERE current_batch.id=candidate.batch_id AND current_batch.status='review' AND current_batch.revision_of_batch_id IS NULL)";
+
+const MARK_POSTED_TRANSACTION_DUPLICATES_SQL: &str = "UPDATE imported_records AS candidate SET duplicate_status='probable' WHERE candidate.batch_id=?1 AND candidate.validation_status='valid' AND candidate.transaction_type IN ('income','expense') AND candidate.review_status='pending' AND candidate.duplicate_status IN ('probable','unmatched') AND EXISTS(SELECT 1 FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN import_batches b ON b.id=candidate.batch_id JOIN accounts a ON a.id=b.account_id WHERE e.account_id=a.id AND t.status='posted' AND t.currency_code=a.currency_code AND t.amount_minor=candidate.normalized_amount_minor AND t.transaction_type=candidate.transaction_type AND date(t.occurred_at)=date(candidate.normalized_date) AND lower(trim(COALESCE(t.description,'')))=lower(trim(COALESCE(candidate.normalized_description,'')))) AND EXISTS(SELECT 1 FROM import_batches current_batch WHERE current_batch.id=candidate.batch_id AND current_batch.status='review' AND current_batch.revision_of_batch_id IS NULL)";
+
+fn refresh_duplicate_statuses(connection: &Connection, batch_id: &str) -> Result<(), ImportError> {
+    connection
+        .execute(MARK_EXACT_SOURCE_DUPLICATES_SQL, [batch_id])
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+    connection
+        .execute(MARK_POSSIBLE_DUPLICATES_SQL, [batch_id])
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+    Ok(())
+}
+
+fn refresh_finalization_duplicates(
+    connection: &Connection,
+    batch_id: &str,
+) -> Result<(), ImportError> {
+    connection
+        .execute(MARK_EXACT_SOURCE_DUPLICATES_SQL, [batch_id])
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+    connection
+        .execute(MARK_POSTED_TRANSACTION_DUPLICATES_SQL, [batch_id])
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+    Ok(())
+}
+
 impl SqliteImportRepository<'_> {
     pub fn list_category_rules(&self) -> Result<Vec<ImportCategoryRuleRecord>, ImportError> {
         let connection = self
@@ -1802,11 +1849,7 @@ impl SqliteImportRepository<'_> {
             .lock()
             .map_err(|_| ImportError::ConnectionPoisoned)?;
         refresh_source_retention(&c, batch_id)?;
-        c.execute(
-            "UPDATE imported_records AS candidate SET duplicate_status=CASE WHEN EXISTS(SELECT 1 FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN import_batches b ON b.id=candidate.batch_id JOIN accounts a ON a.id=b.account_id WHERE e.account_id=a.id AND t.status='posted' AND t.currency_code=a.currency_code AND t.amount_minor=candidate.normalized_amount_minor AND t.transaction_type=candidate.transaction_type AND date(t.occurred_at)=date(candidate.normalized_date) AND lower(trim(COALESCE(t.description,'')))=lower(trim(COALESCE(candidate.normalized_description,'')))) OR EXISTS(SELECT 1 FROM imported_records other WHERE other.batch_id=candidate.batch_id AND other.id<>candidate.id AND other.validation_status='valid' AND other.normalized_amount_minor=candidate.normalized_amount_minor AND other.transaction_type=candidate.transaction_type AND date(other.normalized_date)=date(candidate.normalized_date) AND lower(trim(COALESCE(other.normalized_description,'')))=lower(trim(COALESCE(candidate.normalized_description,'')))) THEN 'probable' ELSE 'unmatched' END WHERE candidate.batch_id=?1 AND candidate.validation_status='valid' AND candidate.transaction_type IN ('income','expense') AND candidate.review_status='pending' AND candidate.duplicate_status IN ('probable','unmatched') AND EXISTS(SELECT 1 FROM import_batches current_batch WHERE current_batch.id=candidate.batch_id AND current_batch.status='review' AND current_batch.revision_of_batch_id IS NULL)",
-            [batch_id],
-        )
-        .map_err(|e| ImportError::Database(e.to_string()))?;
+        refresh_duplicate_statuses(&c, batch_id)?;
         let mut s=c.prepare("SELECT id,source_row_reference,original_date,normalized_date,original_description,normalized_description,original_amount,normalized_amount_minor,transaction_type,validation_status,duplicate_status,review_status FROM imported_records WHERE batch_id=?1 ORDER BY CAST(source_row_reference AS INTEGER)").map_err(|e|ImportError::Database(e.to_string()))?;
         let mut records = s
             .query_map([batch_id], |r| {
@@ -3672,6 +3715,70 @@ mod tests {
             .query_row("SELECT COUNT(*) FROM account_entries", [], |r| r.get(0))
             .unwrap();
         assert_eq!(entries, 1);
+    }
+
+    #[test]
+    fn reimporting_the_exact_statement_marks_all_posted_rows_as_already_existing() {
+        let db = db();
+        account(&db);
+        let repo = SqliteImportRepository::new(&db);
+        let statement = b"date,memo,amount\n2026-11-05,Groceries,12.50\n2026-11-06,Bus fare,2.00\n";
+        let mapping = CsvImportMapping {
+            date_column: "date".into(),
+            description_column: Some("memo".into()),
+            amount_column: "amount".into(),
+            positive_amount_type: "expense".into(),
+            date_format: "iso_date".into(),
+        };
+        let original = repo
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "statement.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: statement.to_vec(),
+            })
+            .unwrap();
+        let statement_text = std::str::from_utf8(statement).unwrap();
+        repo.stage_csv(&original, statement_text, &mapping).unwrap();
+        assert_eq!(repo.finalize(&original).unwrap(), 2);
+
+        let repeated = repo
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "statement-copy.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: statement.to_vec(),
+            })
+            .unwrap();
+        repo.stage_csv(&repeated, statement_text, &mapping).unwrap();
+        let records = repo.list_records(&repeated).unwrap();
+        assert_eq!(records.len(), 2);
+        assert!(records.iter().all(|record| {
+            record.duplicate_status == "high_confidence" && record.review_status == "skipped"
+        }));
+
+        assert_eq!(repo.finalize(&repeated).unwrap(), 0);
+        let connection = db.connection().lock().unwrap();
+        let (entry_count, status): (i64, String) = connection
+            .query_row(
+                "SELECT (SELECT COUNT(*) FROM account_entries),status FROM import_batches WHERE id=?1",
+                [&repeated],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(entry_count, 2);
+        assert_eq!(status, "finalized");
+        let log: (String, String) = connection
+            .query_row(
+                "SELECT severity,message FROM import_logs WHERE batch_id=?1 AND stage='review' ORDER BY timestamp DESC LIMIT 1",
+                [&repeated],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(log.0, "INFO");
+        assert!(log.1.contains("2 records as already imported"));
     }
 
     #[test]

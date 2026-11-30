@@ -62,6 +62,37 @@ describe("ImportsPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("2 staged rows");
   });
 
+  it("silently finishes an exact repeated statement as an informational no-op", async () => {
+    const existingRecords = [{
+      id: "already-imported-1", source_row_reference: "2", original_date: "2026-11-01", normalized_date: "2026-11-01T00:00:00Z",
+      original_description: "Shop", normalized_description: "Shop", original_amount: "10.00", normalized_amount_minor: 1000,
+      transaction_type: "expense", validation_status: "valid", duplicate_status: "high_confidence", review_status: "skipped", allocations: [],
+    }];
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_batches") return Promise.resolve([]);
+      if (command === "list_import_category_rules" || command === "list_active_categories") return Promise.resolve([]);
+      if (command === "csv_headers") return Promise.resolve(["Date", "Amount", "Memo"]);
+      if (command === "csv_rows") return Promise.resolve([["Date", "Amount", "Memo"], ["2026-11-01", "10.00", "Shop"]]);
+      if (command === "create_import_batch") return Promise.resolve("batch-repeat");
+      if (command === "stage_csv_import") return Promise.resolve(1);
+      if (command === "list_staged_import_records") return Promise.resolve(existingRecords);
+      if (command === "list_import_logs") return Promise.resolve([]);
+      if (command === "finalize_import_batch") return Promise.resolve(0);
+      if (command === "get_import_reconciliation") return Promise.resolve({ opening_balance_minor: null, closing_balance_minor: null, expected_closing_balance_minor: null, difference_minor: null, outcome: "unavailable", explanation: "No statement balances provided." });
+      return Promise.resolve(undefined);
+    });
+    render(<ImportsPage />);
+    fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Statement file"), { target: { files: [new File(["Date,Amount,Memo\n2026-11-01,10.00,Shop"], "statement.csv", { type: "text/csv" })] } });
+    await screen.findByLabelText("Date column");
+    fireEvent.click(screen.getByRole("button", { name: "Create import workspace" }));
+
+    expect(await screen.findByText(/This statement was already imported\. All 1 transactions are already in your ledger/)).toBeInTheDocument();
+    expect(mocks.invoke).toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-repeat" });
+    expect(mocks.confirmAction).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("opens a saved import's audit log directly", async () => {
     const batch = { id: "batch-audit", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
     mocks.invoke.mockImplementation((command: string) => {
