@@ -68,16 +68,31 @@ describe("CategoriesPage", () => {
 
   it("shows and applies imported category suggestions from the Categories page", async () => {
     invoke.mockImplementation((command: string, args?: { categoryType?: string; matchText?: string }) => {
-      if (command === "list_active_categories") return Promise.resolve([{ id: "food", name: "Food", category_type: "expense", is_system: false }]);
+      if (command === "list_active_categories") return Promise.resolve(args?.categoryType === "expense" ? [{ id: "food", name: "Food", category_type: "expense", is_system: false }] : []);
       if (command === "list_import_category_rules") return Promise.resolve([]);
       if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Green Valley Hotel", category_type: "expense", match_text: "green valley hotel", occurrence_count: 3 }]);
-      if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Green Valley Hotel", category_type: "expense", match_text: args?.matchText, occurrence_count: 3, categorized_transaction_count: 3 });
+      if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Green Valley Hotel", category_type: "expense", match_text: args?.matchText, occurrence_count: 3, updated_existing_category: false, categorized_transaction_count: 3 });
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
     expect(await screen.findByText(/appears in 3 uncategorized imported transactions/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel" }));
+  });
+
+  it("offers to update a matching existing category and add the suggested phrase", async () => {
+    invoke.mockImplementation((command: string, args?: { categoryType?: string; matchText?: string }) => {
+      if (command === "list_active_categories") return Promise.resolve(args?.categoryType === "expense" ? [{ id: "bundles", name: "Bundles", category_type: "expense", is_system: false }] : []);
+      if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Bundle", category_type: "expense", match_text: "bundle", occurrence_count: 4 }]);
+      if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Bundles", category_type: "expense", match_text: args?.matchText, occurrence_count: 4, updated_existing_category: true, categorized_transaction_count: 4 });
+      return Promise.resolve(undefined);
+    });
+    render(<CategoriesPage />);
+    expect(await screen.findByText(/It will be added as an identifying phrase to Bundles/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Update Bundles & categorize matches" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "bundle" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Updated “Bundles” with “bundle”");
   });
 
   it("offers archive when history prevents category deletion", async () => {

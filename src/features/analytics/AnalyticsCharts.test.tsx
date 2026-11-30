@@ -11,9 +11,26 @@ const points: AnalyticsPoint[] = Array.from({ length: 50 }, (_, index) => {
 describe("cash flow charts", () => {
   it("plots daily income and expenses as two lines on a month-marked axis", () => {
     const { container } = render(<DashboardCashFlowChart points={points} currency="KES" />);
-    expect(screen.getByRole("img", { name: /Daily income and expenses from/ })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Daily income and expenses across/ })).toBeInTheDocument();
     expect(container.querySelectorAll("polyline")).toHaveLength(2);
-    expect(screen.getByRole("table", { name: "Daily income and gross expenses in KES" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: /Daily income and gross expenses in KES/ })).toBeInTheDocument();
+  });
+
+  it("expands active months across the graph and lets the user focus a day", () => {
+    const sparse: AnalyticsPoint[] = [
+      { period: "2026-01-01", income_minor: 100_000, expense_minor: 0, refund_minor: 0 },
+      { period: "2026-01-02", income_minor: 0, expense_minor: 25_000, refund_minor: 0 },
+      { period: "2026-02-01", income_minor: 0, expense_minor: 0, refund_minor: 0 },
+      { period: "2026-03-01", income_minor: 75_000, expense_minor: 0, refund_minor: 0 },
+    ];
+    render(<DashboardCashFlowChart points={sparse} currency="KES" />);
+    expect(screen.getByRole("img", { name: /across 2 active months/ })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: /days in months with no activity are omitted/ }).querySelectorAll("tbody tr")).toHaveLength(3);
+    const focus = screen.getByRole("slider", { name: "Focus a day on the dashboard cash flow graph" });
+    expect(focus).toHaveAttribute("aria-valuenow", "2");
+    fireEvent.keyDown(focus, { key: "ArrowLeft" });
+    expect(focus).toHaveAttribute("aria-valuenow", "1");
+    expect(focus).toHaveAttribute("aria-valuetext", expect.stringContaining("2026-01-02"));
   });
 
   it("zooms to a clicked location and resets when clicking outside the chart", () => {

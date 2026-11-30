@@ -96,33 +96,51 @@ export function MonthlyTrendChart({ points, currency }: { points: AnalyticsPoint
 }
 
 export function DashboardCashFlowChart({ points, currency }: { points: AnalyticsPoint[]; currency: string }) {
-  if (!points.length) return <p className="workspace-muted rounded-lg bg-slate-50 p-4 text-sm">No daily activity is available for this period.</p>;
+  const activeMonths = new Set(points.filter((point) => point.income_minor > 0 || point.expense_minor > 0).map((point) => point.period.slice(0, 7)));
+  const visiblePoints = points.filter((point) => activeMonths.has(point.period.slice(0, 7)));
+  const [selectedIndex, setSelectedIndex] = useState(Math.max(0, visiblePoints.length - 1));
+  if (!visiblePoints.length) return <p className="workspace-muted rounded-lg bg-slate-50 p-4 text-sm">No daily activity is available for this period.</p>;
+  const selected = visiblePoints[Math.min(selectedIndex, visiblePoints.length - 1)];
   const width = 1200, height = 320, left = 82, right = 22, top = 20, bottom = 38;
   const plotWidth = width - left - right, plotHeight = height - top - bottom;
-  const maximum = Math.max(1, ...points.flatMap((point) => [point.income_minor, point.expense_minor]));
+  const maximum = Math.max(1, ...visiblePoints.flatMap((point) => [point.income_minor, point.expense_minor]));
   const step = Math.pow(10, Math.floor(Math.log10(maximum)));
   const axisMaximum = Math.max(step, Math.ceil(maximum / step) * step);
   const y = (value: number) => top + plotHeight - value / axisMaximum * plotHeight;
-  const x = (index: number) => left + (index / Math.max(1, points.length - 1)) * plotWidth;
-  const spansYears = points.some((point) => point.period.slice(0, 4) !== points[0].period.slice(0, 4));
+  const x = (index: number) => left + (index / Math.max(1, visiblePoints.length - 1)) * plotWidth;
+  const spansYears = visiblePoints.some((point) => point.period.slice(0, 4) !== visiblePoints[0].period.slice(0, 4));
   const monthLabel = (date: string) => new Intl.DateTimeFormat(undefined, { month: "short", year: spansYears ? "2-digit" : undefined }).format(new Date(`${date}T00:00:00`));
-  const ticks = points.map((point, index) => ({ point, index })).filter(({ point, index }) => index === 0 || point.period.slice(8, 10) === "01" || index === points.length - 1);
+  const ticks = visiblePoints.map((point, index) => ({ point, index })).filter(({ point, index }) => index === 0 || point.period.slice(8, 10) === "01" || index === visiblePoints.length - 1);
   const paths = [
     { key: "income", label: "Daily income", color: "var(--workspace-positive)", field: "income_minor" as const },
     { key: "expenses", label: "Daily expenses", color: "var(--workspace-negative)", field: "expense_minor" as const },
   ];
+  const focusAtPointer = (event: PointerEvent<SVGRectElement>) => {
+    const bounds = event.currentTarget.ownerSVGElement?.getBoundingClientRect();
+    if (!bounds || bounds.width === 0) return;
+    const svgX = (event.clientX - bounds.left) * width / bounds.width;
+    setSelectedIndex(Math.min(visiblePoints.length - 1, Math.max(0, Math.round((svgX - left) / plotWidth * Math.max(1, visiblePoints.length - 1)) )));
+  };
+  const moveFocus = (event: KeyboardEvent<SVGRectElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowUp") { event.preventDefault(); setSelectedIndex((value) => Math.min(visiblePoints.length - 1, value + 1)); }
+    if (event.key === "ArrowLeft" || event.key === "ArrowDown") { event.preventDefault(); setSelectedIndex((value) => Math.max(0, value - 1)); }
+    if (event.key === "Home") { event.preventDefault(); setSelectedIndex(0); }
+    if (event.key === "End") { event.preventDefault(); setSelectedIndex(visiblePoints.length - 1); }
+  };
   return <>
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-[var(--workspace-subtle-surface)] px-3 py-2 text-sm" aria-live="polite"><span className="workspace-muted">Focused day</span><strong>{new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(`${selected.period}T00:00:00`))}</strong><span className="text-emerald-800">Income {formatMoney(selected.income_minor, currency)}</span><span className="text-rose-800">Expenses {formatMoney(selected.expense_minor, currency)}</span></div>
     <div className="overflow-x-auto" role="region" aria-label="Daily cash flow chart" tabIndex={0}>
-      <svg className="block min-w-[760px] w-full" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Daily income and expenses from ${points[0].period} through ${points[points.length - 1].period}, in ${currency}`}>
+      <svg className="block w-full min-w-[760px]" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Daily income and expenses across ${activeMonths.size} active months, from ${visiblePoints[0].period} through ${visiblePoints[visiblePoints.length - 1].period}, in ${currency}`}>
         <title>Daily income and expenses</title>
-        <desc>Two line series show daily income and gross expenses. The horizontal axis marks months; the vertical axis shows daily amounts in {currency}. Exact daily values are available in the accessible table.</desc>
         {[0, 1, 2, 3, 4].map((index) => { const value = axisMaximum * (1 - index / 4); const yy = y(value); return <g key={index}><line x1={left} x2={width - right} y1={yy} y2={yy} stroke="var(--workspace-line)" strokeDasharray={index === 4 ? undefined : "3 4"}/><text x={left - 8} y={yy + 4} textAnchor="end" fill="var(--workspace-muted)" fontSize="10">{compactMoney(value, currency)}</text></g>; })}
-        {paths.map((path) => <g key={path.key}><polyline fill="none" stroke={path.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={points.map((point, index) => `${x(index)},${y(point[path.field])}`).join(" ")}/>{points.map((point, index) => <circle key={`${path.key}-${point.period}`} cx={x(index)} cy={y(point[path.field])} r={points.length > 180 ? 1.5 : 2.5} fill={path.color}><title>{point.period} · {path.label}: {formatMoney(point[path.field], currency)}</title></circle>)}</g>)}
+        {paths.map((path) => <g key={path.key}><polyline fill="none" stroke={path.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={visiblePoints.map((point, index) => `${x(index)},${y(point[path.field])}`).join(" ")}/>{visiblePoints.map((point, index) => <circle key={`${path.key}-${point.period}`} cx={x(index)} cy={y(point[path.field])} r={visiblePoints.length > 180 ? 1.5 : 2.5} fill={path.color}><title>{point.period} · {path.label}: {formatMoney(point[path.field], currency)}</title></circle>)}</g>)}
+        <line x1={x(Math.min(selectedIndex, visiblePoints.length - 1))} x2={x(Math.min(selectedIndex, visiblePoints.length - 1))} y1={top} y2={height - bottom} stroke="var(--workspace-accent)" strokeWidth="1.5" strokeDasharray="4 4" />
         {ticks.map(({ point, index }) => <text key={point.period} x={x(index)} y={height - 11} textAnchor={index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"} fill="var(--workspace-muted)" fontSize="10">{monthLabel(point.period)}</text>)}
+        <rect x={left} y={top} width={plotWidth} height={plotHeight} fill="transparent" role="slider" tabIndex={0} aria-label="Focus a day on the dashboard cash flow graph" aria-valuemin={0} aria-valuemax={visiblePoints.length - 1} aria-valuenow={Math.min(selectedIndex, visiblePoints.length - 1)} aria-valuetext={`${selected.period}, income ${formatMoney(selected.income_minor, currency)}, expenses ${formatMoney(selected.expense_minor, currency)}`} onPointerMove={focusAtPointer} onKeyDown={moveFocus} />
       </svg>
     </div>
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-hidden="true">{paths.map((path) => <span key={path.key} className="inline-flex items-center gap-2"><span className="h-0.5 w-5" style={{ backgroundColor: path.color }}/>{path.label}</span>)}</div>
-    <table className="sr-only"><caption>Daily income and gross expenses in {currency}</caption><thead><tr><th scope="col">Date</th><th scope="col">Income</th><th scope="col">Gross expenses</th></tr></thead><tbody>{points.map((point) => <tr key={point.period}><th scope="row">{point.period}</th><td>{formatMoney(point.income_minor, currency)}</td><td>{formatMoney(point.expense_minor, currency)}</td></tr>)}</tbody></table>
+    <table className="sr-only"><caption>Daily income and gross expenses in {currency}; days in months with no activity are omitted</caption><thead><tr><th scope="col">Date</th><th scope="col">Income</th><th scope="col">Gross expenses</th></tr></thead><tbody>{visiblePoints.map((point) => <tr key={point.period}><th scope="row">{point.period}</th><td>{formatMoney(point.income_minor, currency)}</td><td>{formatMoney(point.expense_minor, currency)}</td></tr>)}</tbody></table>
   </>;
 }
 

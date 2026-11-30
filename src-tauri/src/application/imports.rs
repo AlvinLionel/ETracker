@@ -80,6 +80,7 @@ pub struct AppliedImportCategorySuggestion {
     pub category_name: String,
     pub category_type: String,
     pub match_text: String,
+    pub updated_existing_category: bool,
     pub categorized_transaction_count: usize,
 }
 #[derive(Debug)]

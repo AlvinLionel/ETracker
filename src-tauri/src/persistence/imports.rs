@@ -768,16 +768,36 @@ impl ImportRepository for SqliteImportRepository<'_> {
             })
             .ok_or(ImportError::InvalidBatch)?;
 
-        let category_id: Option<String> = tx
-            .query_row(
-                "SELECT id FROM categories WHERE lower(name)=lower(?1) AND category_type=?2 AND archived_at IS NULL",
-                params![suggestion.category_name, category_type],
-                |row| row.get(0),
-            )
-            .optional()
+        let mut category_statement = tx
+            .prepare("SELECT id, name FROM categories WHERE category_type=?1 AND archived_at IS NULL ORDER BY name")
             .map_err(|error| ImportError::Database(error.to_string()))?;
-        let category_id = if let Some(category_id) = category_id {
-            category_id
+        let categories = category_statement
+            .query_map([category_type], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|error| ImportError::Database(error.to_string()))?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        drop(category_statement);
+        let category_key = |value: &str| {
+            let normalized = normalize_category_match_text(value);
+            if normalized.ends_with('s') && !normalized.ends_with("ss") {
+                normalized[..normalized.len() - 1].to_string()
+            } else {
+                normalized
+            }
+        };
+        let exact = categories
+            .iter()
+            .find(|(_, name)| name.eq_ignore_ascii_case(&suggestion.category_name));
+        let similar = categories
+            .iter()
+            .filter(|(_, name)| category_key(name) == category_key(&suggestion.category_name))
+            .collect::<Vec<_>>();
+        let matching = exact.or_else(|| (similar.len() == 1).then(|| similar[0]));
+        let updated_existing_category = matching.is_some();
+        let (category_id, category_name) = if let Some((id, name)) = matching {
+            (id.clone(), name.clone())
         } else {
             let category_id = Uuid::new_v4().to_string();
             tx.execute(
@@ -785,7 +805,7 @@ impl ImportRepository for SqliteImportRepository<'_> {
                 params![category_id, suggestion.category_name, category_type],
             )
             .map_err(|error| ImportError::Database(error.to_string()))?;
-            category_id
+            (category_id, suggestion.category_name.clone())
         };
         let existing_term: Option<String> = tx
             .query_row(
@@ -866,9 +886,10 @@ impl ImportRepository for SqliteImportRepository<'_> {
         tx.commit()
             .map_err(|error| ImportError::Database(error.to_string()))?;
         Ok(AppliedImportCategorySuggestion {
-            category_name: suggestion.category_name,
+            category_name,
             category_type: suggestion.category_type,
             match_text: suggestion.match_text,
+            updated_existing_category,
             categorized_transaction_count,
         })
     }
@@ -4180,17 +4201,22 @@ mod tests {
                 .any(|suggestion| { suggestion.match_text == "one off shop" })
         );
 
+        db.connection().lock().unwrap().execute(
+            "INSERT INTO categories(id,name,category_type,is_system) VALUES ('green-valley-hotels','Green Valley Hotels','expense',0)",
+            [],
+        ).unwrap();
         let applied = repository
             .apply_category_suggestion("expense", "green valley hotel")
             .unwrap();
-        assert_eq!(applied.category_name, "Green Valley Hotel");
+        assert_eq!(applied.category_name, "Green Valley Hotels");
+        assert!(applied.updated_existing_category);
         assert_eq!(applied.categorized_transaction_count, 3);
         let category_id: String = db
             .connection()
             .lock()
             .unwrap()
             .query_row(
-                "SELECT id FROM categories WHERE name='Green Valley Hotel' AND category_type='expense'",
+                "SELECT id FROM categories WHERE name='Green Valley Hotels' AND category_type='expense'",
                 [],
                 |row| row.get(0),
             )
@@ -4206,6 +4232,18 @@ mod tests {
             )
             .unwrap();
         assert_eq!(categorized_count, 3);
+        let term_category: String = db.connection().lock().unwrap().query_row(
+            "SELECT category_id FROM import_category_rule_terms WHERE category_type='expense' AND match_text='green valley hotel'",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(term_category, category_id);
+        let duplicate_category_count: i64 = db.connection().lock().unwrap().query_row(
+            "SELECT COUNT(*) FROM categories WHERE category_type='expense' AND lower(name) IN ('green valley hotel','green valley hotels') AND archived_at IS NULL",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(duplicate_category_count, 1);
         assert!(
             !repository
                 .list_category_suggestions()
