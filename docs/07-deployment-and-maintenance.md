@@ -149,7 +149,7 @@ Build configuration must prevent accidental use of test settings in production r
 
 ### 4.1 Packaging
 
-Tauri builds Windows x64 MSI and NSIS setup packages. For the 0.1.x preview, MSI is the primary managed-install option and NSIS is an alternative. The release workflow builds signed updater artifacts and retains workflow artifacts. A pushed `v*` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`).
+Tauri builds Windows x64 MSI and NSIS setup packages plus Linux x64 `.deb` and AppImage packages. For the 0.1.x preview, MSI is the primary managed-install option and NSIS is an alternative on Windows. The tagged release workflow merges signed Linux `.deb` and AppImage updater entries into the Windows update manifest and attaches both packages to the same draft release. A pushed `v*` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). Linux update installation remains unverified on a Linux desktop.
 
 ### 4.2 Installation Requirements
 

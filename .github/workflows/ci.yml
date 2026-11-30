@@ -81,6 +81,9 @@ jobs:
       - name: Run frontend tests
         run: npm run test:run
 
+      - name: Test Linux updater manifest merging
+        run: node --test scripts/merge-linux-updater-manifest.test.mjs
+
       - name: Build frontend
         run: npm run build
 
