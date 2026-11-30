@@ -28,6 +28,23 @@ impl DataKey {
     }
 
     pub fn load_or_create(path: &Path, database_path: &Path) -> Result<Self, String> {
+        #[cfg(windows)]
+        if path.exists() {
+            return read_key(path);
+        }
+
+        #[cfg(target_os = "linux")]
+        match read_key(path) {
+            Ok(key) => return Ok(key),
+            Err(error) if error.contains("The local encryption key is missing") => {
+                if is_encrypted_database(database_path)? {
+                    return Err(error);
+                }
+            }
+            Err(error) => return Err(error),
+        }
+
+        #[cfg(not(any(windows, target_os = "linux")))]
         if path.exists() {
             return read_key(path);
         }
@@ -88,7 +105,39 @@ fn read_key(path: &Path) -> Result<DataKey, String> {
 
 #[cfg(not(windows))]
 fn read_key(_path: &Path) -> Result<DataKey, String> {
-    Err("Local data encryption is currently supported only on Windows.".into())
+    #[cfg(target_os = "linux")]
+    {
+        use keyring::{Entry, Error};
+
+        let entry = Entry::new("com.etracker.app", "local-database-key")
+            .map_err(|_| "The Linux desktop keyring is unavailable. Unlock or enable Secret Service and restart ETracker.".to_string())?;
+        let mut secret = match entry.get_secret() {
+            Ok(secret) => secret,
+            Err(Error::NoEntry) => {
+                return Err(
+                    "The local encryption key is missing. Restore an encrypted ETracker backup."
+                        .into(),
+                );
+            }
+            Err(_) => {
+                return Err(
+                    "The local encryption key could not be read from the Linux desktop keyring."
+                        .into(),
+                );
+            }
+        };
+        if secret.len() != KEY_BYTES {
+            secret.fill(0);
+            return Err("The local encryption key in the Linux desktop keyring is invalid.".into());
+        }
+        let mut bytes = [0; KEY_BYTES];
+        bytes.copy_from_slice(&secret);
+        secret.fill(0);
+        return Ok(DataKey::from_bytes(bytes));
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    Err("Local data encryption is currently supported only on Windows and Linux.".into())
 }
 
 #[cfg(windows)]
@@ -117,8 +166,21 @@ fn persist_key(path: &Path, key: &DataKey) -> Result<(), String> {
 }
 
 #[cfg(not(windows))]
-fn persist_key(_path: &Path, _key: &DataKey) -> Result<(), String> {
-    Err("Local data encryption is currently supported only on Windows.".into())
+fn persist_key(_path: &Path, key: &DataKey) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let entry = keyring::Entry::new("com.etracker.app", "local-database-key")
+            .map_err(|_| "The Linux desktop keyring is unavailable. Unlock or enable Secret Service and restart ETracker.".to_string())?;
+        return entry.set_secret(key.bytes()).map_err(|_| {
+            "The local encryption key could not be stored in the Linux desktop keyring.".to_string()
+        });
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = key;
+        Err("Local data encryption is currently supported only on Windows and Linux.".into())
+    }
 }
 
 fn temporary_key_path(path: &Path) -> PathBuf {

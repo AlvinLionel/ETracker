@@ -68,7 +68,7 @@ The implemented technology direction is:
 | Database | SQLCipher (SQLite-compatible) |
 | Styling | Tailwind CSS |
 
-The frontend is React with TypeScript and the backend is Rust. The database is SQLCipher with a key protected by current-user Windows DPAPI. Release packaging and clean-profile installation still require final verification.
+The frontend is React with TypeScript and the backend is Rust. The database is SQLCipher. Windows protects its key with current-user DPAPI; Linux stores it in the user's Secret Service keyring (such as GNOME Keyring or KWallet). Linux startup fails closed when that keyring is unavailable. Linux packages and hosted verification are being added; installation and runtime checks on a Linux desktop remain outstanding.
 
 ### 2.2 Local-First Operation
 
@@ -97,11 +97,7 @@ Financial data must not be stored in temporary installation directories or locat
 
 ### 2.4 Platform Direction
 
-Windows desktop is the initial deployment target.
-
-The architecture should avoid unnecessary Windows-specific assumptions so that Linux support can be evaluated later.
-
-Linux support is a future compatibility objective, not a commitment to release on Linux in the initial version.
+Windows remains the initial release platform. Linux x64 is now an additional supported build target, with hosted checks and `.deb` and AppImage package generation. Linux runtime key protection requires a working Secret Service provider; package installation, native dialogs and updater behavior still require desktop verification.
 
 ---
 
@@ -735,9 +731,7 @@ The README should remain a concise entry point, while detailed technical informa
 
 ### 16.1 Linux Compatibility
 
-Linux support is a future objective.
-
-The application should avoid unnecessary dependencies on Windows-only behaviour.
+Linux builds target Ubuntu 24.04 CI and produce `.deb` and AppImage packages. The SQLCipher key is stored in Secret Service rather than in a plaintext sidecar file. Linux users need a Secret Service provider, commonly supplied by GNOME Keyring or KWallet; ETracker must not create or open its encrypted database when the keyring cannot safely supply the key. Hosted build verification is configured, while clean-profile installation, file dialogs, updater behavior and other distribution checks remain release gates.
 
 Platform-specific installation, storage and integration concerns must be isolated where practical.
 
@@ -803,7 +797,7 @@ As of 8 November 2026:
 | Semantic versioning | Approved for 0.x preview tags (`DB-036`) |
 | CI strategy | Defined conceptually |
 | Maintenance categories | Defined |
-| Linux compatibility direction | Approved for future consideration |
+| Linux x64 build and package workflow | Configured for hosted CI; Linux desktop installation and runtime verification pending |
 | Cloud synchronization | Future requirement; implementation deferred |
 | x64 MSI and NSIS installer packages | Built; manual install/upgrade verification pending |
 | Database migrations | Implemented and tested |
