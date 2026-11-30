@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import UpdateNotice from "./UpdateNotice";
 
-const mocks = vi.hoisted(() => ({ check: vi.fn(), isTauri: vi.fn() }));
+const mocks = vi.hoisted(() => ({ check: vi.fn(), isTauri: vi.fn(), exit: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: mocks.isTauri }));
+vi.mock("@tauri-apps/api/app", () => ({ exit: mocks.exit }));
 vi.mock("@tauri-apps/plugin-updater", () => ({ check: mocks.check }));
 
 describe("UpdateNotice", () => {
@@ -42,8 +43,19 @@ describe("UpdateNotice", () => {
     mocks.check.mockResolvedValue(update);
     render(<UpdateNotice />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Install and restart" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Install update" }));
     expect(await screen.findByText("The update could not be installed. Check your connection and try again.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Install and restart" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Install update" })).toBeInTheDocument();
+  });
+
+  it("asks the user to close and reopen after a successful desktop update", async () => {
+    const update = { version: "0.2.0", downloadAndInstall: vi.fn().mockResolvedValue(undefined), close: vi.fn() };
+    mocks.check.mockResolvedValue(update);
+    render(<UpdateNotice />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Install update" }));
+    expect(await screen.findByText("Close and reopen ETracker to use the updated version.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close ETracker" }));
+    expect(mocks.exit).toHaveBeenCalledWith(0);
   });
 });
