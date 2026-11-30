@@ -1,90 +1,283 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7f7f2" />
-    <meta name="description" content="ETracker is a private, local-first finance workspace for statement imports, everyday spending, and thoughtful money planning." />
-    <title>ETracker — Your money, in good order</title>
-    <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./personality.css" />
-    <script src="./site.js" defer></script>
-  </head>
-  <body>
-    <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
-      <a class="brand" href="#top" aria-label="ETracker home"><img class="brand-mark" src="./icon.svg" alt="" /><span>ETracker</span></a>
-      <button class="menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="Open navigation"><span></span><span></span></button>
-      <nav id="site-nav" class="site-nav" aria-label="Main navigation">
-        <a href="#why">Why ETracker</a><a href="#how">How it works</a><a href="#privacy">Your privacy</a><a href="#install">Installation</a>
-      </nav>
-      <a class="header-download" href="#install">Get ETracker <span aria-hidden="true">↗</span></a>
-    </header>
 
-    <main id="main">
-      <section class="hero paper-grid" id="top">
-        <div class="hero-copy">
-          <p class="eyebrow">A local-first finance workspace</p>
-          <h1>Your money,<br /><em>in good order.</em><svg class="headline-swoop" viewBox="0 0 300 19" aria-hidden="true"><path d="M4 12 C55 4 92 17 143 10 S230 3 296 9"/></svg></h1>
-          <p class="hero-intro">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your Windows computer.</p>
-          <div class="hero-actions"><a class="button button-primary" href="#install">Download for Windows <span aria-hidden="true">↓</span></a><a class="text-link" href="#how">Take a quick tour <span aria-hidden="true">→</span></a></div>
-          <div class="hero-note"><span class="lock-icon" aria-hidden="true">⌑</span> Private by design <i></i> Works offline <i></i> Your ledger stays on your device</div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#101116" />
+  <meta name="description"
+    content="ETracker is a private, local-first finance workspace for statement imports, everyday spending, and thoughtful money planning." />
+  <title>ETracker — Your money, in good order</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="preload" href="./fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="./fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <script>
+    document.documentElement.classList.add("js");
+    try {
+      if (localStorage.getItem("etracker-theme") === "light")
+        document.documentElement.dataset.theme = "light"
+    } catch (error) {
+      console.warn("Saved theme preference could not be read; using the default dark theme.", error)
+    }
+  </script>
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./site.js" defer></script>
+</head>
+
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top" id="top">
+    <a class="brand" href="#top" aria-label="ETracker home"><img src="./icon.svg" alt="" width="30"
+        height="30" />ETracker</a>
+    <button class="menu" aria-expanded="false" aria-controls="nav"
+      aria-label="Open navigation"><span></span><span></span></button>
+    <nav id="nav" aria-label="Main navigation">
+      <a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="#first-use">First use</a><a href="#faq">FAQ</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
+          <path
+            d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"
+            stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg><svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z" stroke="currentColor" stroke-width="1.7"
+            stroke-linejoin="round" />
+        </svg><span id="theme-label">Light mode</span></button>
+      <a class="btn btn-sm" href="#install">Download</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>
+          <span class="ln" style="--i:0">
+            <span>Your money,</span>
+          </span><span class="ln" style="--i:1">
+            <span>in good order.</span>
+          </span>
+        </h1>
+        <p class="lede">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your Windows computer.</p>
+        <div class="actions">
+          <a class="btn" href="#install">Download for Windows <span class="arr" aria-hidden="true">↓</span></a>
+          <a class="link" href="#how">See how it works</a>
         </div>
-        <div class="hero-art" aria-label="Illustrative ledger preview showing a monthly cash flow chart, budget worksheet and recent statement import" role="img">
-          <div class="ledger-window">
-            <div class="window-top"><div class="mini-brand"><img class="mini-mark" src="./icon.svg" alt="" /><span>Household ledger</span></div><span class="window-month">NOVEMBER&nbsp; 2026</span></div>
-            <div class="ledger-content">
-              <div class="ledger-greeting"><div><small>YOUR FINANCES AT A GLANCE</small><strong>A little more in balance.</strong></div><span class="round-check">✓</span></div>
-              <div class="balance-card"><div><small>MONTHLY CASH FLOW</small><strong>+ KES 18,420</strong></div><span class="balance-chip">↗&nbsp; Looking steady</span>
-                <svg class="flow-chart" viewBox="0 0 540 150" role="presentation" aria-hidden="true"><defs><linearGradient id="wash" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#0d8062" stop-opacity=".14"/><stop offset="1" stop-color="#0d8062" stop-opacity="0"/></linearGradient></defs><path d="M0 115 C45 102 44 89 86 96 S140 116 180 80 S225 74 262 86 S312 45 354 60 S411 85 448 48 S500 55 540 20 V150 H0Z" fill="url(#wash)"/><path d="M0 115 C45 102 44 89 86 96 S140 116 180 80 S225 74 262 86 S312 45 354 60 S411 85 448 48 S500 55 540 20" fill="none" stroke="#0d8062" stroke-width="3" stroke-linecap="round"/><path d="M0 54 C45 64 44 75 86 69 S140 54 180 82 S225 96 262 89 S312 107 354 101 S411 89 448 115 S500 110 540 128" fill="none" stroke="#cc8b3d" stroke-width="2.5" stroke-linecap="round"/><circle cx="448" cy="48" r="5" fill="#fff" stroke="#0d8062" stroke-width="3"/><circle cx="448" cy="115" r="4" fill="#fff" stroke="#cc8b3d" stroke-width="3"/></svg>
-                <div class="chart-months"><span>JUN</span><span>JUL</span><span>AUG</span><span>SEP</span><span>OCT</span><span>NOV</span></div>
-              </div>
-              <div class="ledger-bottom"><div class="mini-sheet"><div class="sheet-heading"><span>THIS MONTH'S PLAN</span><span>•••</span></div><div class="sheet-row"><span>Everyday spending</span><b>KES 12,800</b></div><div class="sheet-track"><i style="width:64%"></i></div><div class="sheet-row"><span>Set aside</span><b>KES 8,000</b></div><div class="sheet-track amber"><i style="width:42%"></i></div><div class="sheet-row"><span>Still to plan</span><b>KES 4,500</b></div></div><div class="mini-note"><small>RECENT ACTIVITY</small><strong>Statement reviewed</strong><span class="note-date">M-PESA · sample import</span><span class="note-arrow">→</span></div></div>
-            </div>
+        <p class="meta">Windows · x64 · Free preview</p>
+      </div>
+
+      <figure class="shot hero-shot"><img src="./assets/dashboard.webp"
+          alt="ETracker's dark-mode dashboard showing account balances, monthly cash flow, savings, expenses and a daily cash-flow chart."
+          width="1920" height="1008"></figure>
+    </section>
+
+    <section class="facts" aria-label="Key facts">
+      <p class="rv"><b>Works offline</b>Core features don’t need an internet connection.</p>
+      <p class="rv" style="--d:.08s"><b>Encrypted on your device</b>Your ledger is stored locally, not on a server.</p>
+      <p class="rv" style="--d:.16s"><b>No account required</b>You choose what to import and when.</p>
+    </section>
+
+    <section class="how" id="how">
+      <div class="how-steps">
+        <h2 class="rv">From statement<br>to plan.</h2>
+        <article class="step on" data-n="1">
+          <span class="num">1</span>
+          <div>
+            <h3>Bring in a statement</h3>
+            <p>Choose a CSV, Excel workbook or PDF. Bring in a mobile money or bank statement</p>
+            <span class="tag">CSV · XLSX · PDF</span>
           </div>
-          <div class="paper-tab"><span>ILLUSTRATIVE PREVIEW</span><b>11 / 26</b></div>
+          <figure class="shot"><img src="./assets/imports.webp"
+              alt="ETracker's import page with an account selector, statement file drop area and previous-statement comparison selector."
+              width="1920" height="1008" loading="lazy" decoding="async"></figure>
+        </article>
+        <article class="step" data-n="2">
+          <span class="num">2</span>
+          <div>
+            <h3>Review what ETracker found</h3>
+            <p>Check dates, descriptions, amounts and categories. Resolve duplicates or statement differences before
+              posting.</p><span class="tag">You stay in control</span>
+          </div>
+          <figure class="shot"><img src="./assets/reviews.webp"
+              alt="ETracker's statement review table showing transaction dates, descriptions, categories, amounts, import status, duplicate checks and correction actions."
+              width="1920" height="1008" loading="lazy" decoding="async"></figure>
+        </article>
+        <article class="step" data-n="3">
+          <span class="num">3</span>
+          <div>
+            <h3>Make your monthly plan</h3>
+            <p>Set out what is coming in, what needs to go out and what you would like to save. Adjust it as life
+              changes.</p><span class="tag">Monthly worksheet</span>
+          </div>
+          <figure class="shot"><img src="./assets/worksheet.webp"
+              alt="ETracker's monthly budgeting page showing planned income, actual spending, unallocated actuals and budget categories."
+              width="1920" height="1008" loading="lazy" decoding="async"></figure>
+        </article>
+        <article class="step" data-n="4">
+          <span class="num">4</span>
+          <div>
+            <h3>Learn from the picture</h3>
+            <p>Use the dashboard, cash-flow charts and forecasts to make your next decision with a little more
+              confidence.</p><span class="tag">Dashboard · Reports</span>
+          </div>
+          <figure class="shot"><img src="./assets/reports.webp"
+              alt="ETracker's analytics page showing cash flow over time, an expense-category breakdown and cash flow by account."
+              width="1920" height="1008" loading="lazy" decoding="async"></figure>
+        </article>
+      </div>
+      <div class="stage" aria-hidden="true">
+        <div class="stage-in">
+          <figure class="shot on"><img src="./assets/imports.webp" alt="" width="1920" height="1008" loading="lazy"
+              decoding="async"></figure>
+          <figure class="shot"><img src="./assets/reviews.webp" alt="" width="1920" height="1008" loading="lazy"
+              decoding="async"></figure>
+          <figure class="shot"><img src="./assets/worksheet.webp" alt="" width="1920" height="1008" loading="lazy"
+              decoding="async"></figure>
+          <figure class="shot"><img src="./assets/reports.webp" alt="" width="1920" height="1008" loading="lazy"
+              decoding="async"></figure>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="section why-section" id="why">
-        <div class="section-heading"><p class="eyebrow">Built around the way people actually manage money</p><h2>Start with the records<br /><em>you already have.</em></h2><p>Statements are the starting point. Manual entry, budgets and cash-flow reports fill in the rest.</p></div>
-        <div class="feature-grid">
-          <article class="feature-card"><span class="feature-number">01 / IMPORT</span><h3>Bring in a statement</h3><p>Choose a CSV, Excel workbook or PDF. Password-protected PDFs can be unlocked during import. Scanned pages use on-device English OCR.</p><a href="#how">How statement review works <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card"><span class="feature-number">02 / REVIEW</span><h3>Decide what belongs</h3><p>Check extracted dates, descriptions, amounts and categories. Correct uncertain rows and resolve duplicates before posting.</p><a href="#how">See the four steps <span aria-hidden="true">→</span></a></article>
-          <article class="feature-card"><span class="feature-number">03 / PLAN</span><h3>Work from your ledger</h3><p>Use the monthly worksheet to plan income, spending and savings, then compare your plan with posted activity.</p><a href="#privacy">Where your records live <span aria-hidden="true">→</span></a></article>
-        </div>
-      </section>
+    <section class="privacy" id="privacy">
+      <h2 class="rv">Your ledger stays on your device.</h2>
+      <div class="rv" style="--d:.1s">
+        <p>ETracker is designed to work locally on your Windows computer. Your financial ledger is stored on your device
+          and protected with encryption.</p>
+        <dl>
+          <div>
+            <dt>Storage</dt>
+            <dd>Encrypted local database and attachments</dd>
+          </div>
+          <div>
+            <dt>Backups</dt>
+            <dd>Passphrase-protected and encrypted</dd>
+          </div>
+          <div>
+            <dt>Network</dt>
+            <dd>Not needed for core features</dd>
+          </div>
+          <div>
+            <dt>Imports</dt>
+            <dd>Statement files stay on your device</dd>
+          </div>
+        </dl>
+        <p class="fine">ETracker does not connect to banks or M-PESA automatically. You choose when to import a
+          statement and what to add to your ledger.</p>
+      </div>
+    </section>
 
-      <section class="workflow-section paper-grid" id="how">
-        <div class="workflow-title"><p class="eyebrow">From statement to understanding</p><h2>A simple rhythm<br /><em>for your money.</em></h2><p>Use the records you already have. Keep what is useful. Make a plan that feels like yours.</p><a class="text-link" href="#install">Get started in a few minutes <span aria-hidden="true">→</span></a></div>
-        <div class="steps">
-          <article class="step"><span class="step-num">01</span><div><h3>Bring in a statement</h3><p>Choose a CSV, Excel workbook or PDF. Password-protected PDFs can be unlocked on your device during import.</p><span class="step-tag">CSV · XLSX · PDF</span></div></article>
-          <article class="step"><span class="step-num">02</span><div><h3>Review what ETracker found</h3><p>Check dates, descriptions, amounts and categories. Resolve duplicates or statement differences before posting.</p><span class="step-tag">YOU STAY IN CONTROL</span></div></article>
-          <article class="step"><span class="step-num">03</span><div><h3>Make your monthly plan</h3><p>Set out what is coming in, what needs to go out and what you would like to save. Adjust it as life changes.</p><span class="step-tag">A FLEXIBLE WORKSHEET</span></div></article>
-          <article class="step"><span class="step-num">04</span><div><h3>Learn from the picture</h3><p>Use the dashboard, cash-flow charts and forecasts to make your next decision with a little more confidence.</p><span class="step-tag">YOUR FINANCIAL STORY</span></div></article>
-        </div>
-      </section>
+    <section class="install" id="install">
+      <div class="install-copy rv">
+        <h2>Install ETracker.</h2>
+        <p>Available as a Windows desktop app. Install it, open your local ledger and bring in your first statement when
+          you’re ready.</p>
+        <p class="warn"><b>Heads up:</b> Windows may show a security prompt because the installer is not signed by a
+          verified publisher. Only install a release downloaded from this official page.</p>
+      </div>
+      <div class="install-dl rv" style="--d:.1s">
+        <a class="dl dl-main installer-option" data-installer="exe" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Setup for
+              Windows</b><small>Recommended · .exe installer</small></span><span class="arr"
+            aria-hidden="true">↓</span></a>
+        <a class="dl installer-option" data-installer="msi" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Windows
+              Installer</b><small>.msi package</small></span><span class="arr" aria-hidden="true">↓</span></a>
+        <details class="installer-help">
+          <summary>Not sure which to download?</summary>
+          <div>
+            <p><b>For most people, choose Setup for Windows (.exe).</b> It walks you through the installation and is the recommended option for a personal computer.</p>
+            <p><b>Choose the Windows Installer (.msi)</b> if you specifically need a Windows Installer package, for example when installing through an organization’s managed software tools. Both install the same ETracker app.</p>
+          </div>
+        </details>
+        <p class="download-status" id="download-status" role="status" aria-live="polite"></p>
+        <a class="link" href="https://github.com/AlvinLionel/ETracker/releases/latest">Release notes and all downloads
+          ↗</a>
+      </div>
+      <ol class="after rv">
+        <li><b>Download</b>Choose the .exe or the .msi above.</li>
+        <li><b>Install</b>Follow the Windows setup prompts.</li>
+        <li><b>Open your ledger</b>Create an account or import a statement. Records stay on this computer.</li>
+        <li><b>Back up</b>In Settings, make an encrypted backup and keep the passphrase safe.</li>
+      </ol>
+      <a class="link guide" href="#first-use">Read the first-use guide ↓</a>
+    </section>
 
-      <section class="privacy-section" id="privacy"><div class="privacy-illustration"><div class="privacy-paper"><span class="privacy-lock" aria-hidden="true">⌑</span><span class="privacy-label">YOUR LEDGER</span><div class="privacy-lines"><i></i><i></i><i></i><i></i></div><strong>At home<br />on your device.</strong><div class="privacy-seal">LOCAL<br />BY DESIGN</div></div><div class="privacy-orbit orbit-one"></div><div class="privacy-orbit orbit-two"></div></div><div class="privacy-copy"><p class="eyebrow">A more personal kind of finance tool</p><h2>Your finances<br /><em>stay yours.</em></h2><p>ETracker is designed to work locally on your Windows computer. Your financial ledger is stored on your device and protected with encryption. Core features work without an internet connection.</p><ul><li><span>✓</span> No account or cloud sync required</li><li><span>✓</span> Encrypted local database and attachments</li><li><span>✓</span> Passphrase-protected encrypted backups</li><li><span>✓</span> Statement files stay on your device</li></ul><p class="privacy-footnote">ETracker does not connect to banks or M-PESA automatically. You choose when to import a statement and what to add to your ledger.</p></div></section>
+    <section class="first-use" id="first-use" aria-labelledby="first-use-title">
+      <div class="first-use-heading">
+        <p class="meta">A calm start</p>
+        <h2 id="first-use-title">Your first few minutes.</h2>
+        <p>There’s no account to connect and no rush to import everything. Start with one account and one statement; review the details before adding them to your ledger.</p>
+      </div>
+      <ol class="first-use-steps">
+        <li>
+          <span class="first-use-number">01</span>
+          <h3>Create or import an account</h3>
+          <p>Open <b>Accounts</b> in ETracker and add the account that your statement belongs to.</p>
+        </li>
+        <li>
+          <span class="first-use-number">02</span>
+          <h3>Choose a statement</h3>
+          <p>Go to <b>Statement imports</b>, select the account, and choose a CSV, Excel workbook, or PDF. If a PDF is password-protected, enter its password when prompted.</p>
+        </li>
+        <li>
+          <span class="first-use-number">03</span>
+          <h3>Review before posting</h3>
+          <p>Check the dates, descriptions, amounts, and income or expense direction. Correct uncertain rows and leave duplicates or unclear entries unposted until they’re resolved.</p>
+        </li>
+        <li>
+          <span class="first-use-number">04</span>
+          <h3>Make a plan and a backup</h3>
+          <p>Use <b>Budgeting</b> to sketch out a monthly plan. When you’re ready, create an encrypted backup in <b>Settings</b> and keep its passphrase somewhere safe.</p>
+        </li>
+      </ol>
+      <p class="first-use-note">Your ledger stays on this computer. ETracker does not connect to your bank or M-PESA automatically.</p>
+    </section>
 
-      <section class="install-section" id="install"><div class="install-heading"><p class="eyebrow">Your next step</p><h2>Start with a clean<br /><em>piece of paper.</em></h2><p>ETracker is available as a Windows desktop app. Install it, open your local ledger and bring in your first statement when you’re ready.</p></div><div class="download-card"><div class="download-top"><span class="windows-mark" aria-hidden="true">⊞</span><div><span class="download-kicker">FOR WINDOWS · X64</span><h3>Choose your installer</h3></div><span class="version-chip">Latest release</span></div><a class="installer-option" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span class="installer-icon">↓</span><span><b>Setup for Windows</b><small>Recommended · .exe installer</small></span><span class="installer-arrow">↗</span></a><a class="installer-option" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span class="installer-icon">↓</span><span><b>Windows Installer</b><small>.msi package</small></span><span class="installer-arrow">↗</span></a><a class="release-link" href="https://github.com/AlvinLionel/ETracker/releases/latest">View release notes and all downloads <span aria-hidden="true">↗</span></a><p class="download-note"><span aria-hidden="true">ⓘ</span> Windows may show a security prompt because the installer is not signed by a verified publisher. Only install a release downloaded from this official page.</p></div></section>
+    <section class="faq" id="faq">
+      <h2 class="rv">Before you get started.</h2>
+      <div class="faq-list rv" style="--d:.1s">
+        <details>
+          <summary>Does ETracker connect directly to my bank or M-PESA?</summary>
+          <p>No. The first release works with statements you download and import yourself. Live bank and M-PESA sync is
+            not included.</p>
+        </details>
+        <details>
+          <summary>Do I need an internet connection?</summary>
+          <p>No account or internet connection is needed for the core app. Statement reading and OCR run locally. An
+            internet connection is needed to check for app updates or download the installer.</p>
+        </details>
+        <details>
+          <summary>What happens to my financial data?</summary>
+          <p>Your ledger is stored locally in an encrypted database on your Windows profile. ETracker does not upload
+            your transactions to a server. Backups are encrypted with a passphrase you choose.</p>
+        </details>
+        <details>
+          <summary>Which statements can I import?</summary>
+          <p>CSV, Excel and PDF statements are supported. Table-aware extraction currently recognizes the supported
+            M-PESA statement layout; other PDFs may need more manual review. Scanned PDFs use on-device English OCR.</p>
+        </details>
+        <details>
+          <summary>Is ETracker free?</summary>
+          <p>ETracker is currently distributed as a free preview. Check the latest release page for the current version,
+            notes and package details.</p>
+        </details>
+        <details>
+          <summary>Can I use the app on another computer?</summary>
+          <p>Install ETracker on the other computer and restore an encrypted backup. Keep your backup passphrase safe;
+            it cannot be recovered by ETracker.</p>
+        </details>
+      </div>
+    </section>
+  </main>
 
-      <section class="install-guide"><div class="install-guide-heading"><p class="eyebrow">A few easy steps</p><h2>From download<br />to first plan.</h2></div><div class="install-instructions"><ol><li><span>1</span><div><b>Download an installer</b><p>Choose the recommended setup file or the MSI package above.</p></div></li><li><span>2</span><div><b>Open the downloaded file</b><p>Follow the Windows setup prompts to install ETracker.</p></div></li><li><span>3</span><div><b>Open your local ledger</b><p>Create an account or import a statement to begin. Your records stay on this computer.</p></div></li><li><span>4</span><div><b>Make a backup you can recover</b><p>In Settings, create an encrypted backup and keep the passphrase somewhere safe.</p></div></li></ol><a class="text-link" href="https://github.com/AlvinLionel/ETracker/blob/main/docs/first-use-guide.md">Read the first-use guide <span aria-hidden="true">↗</span></a></div></section>
+  <footer class="foot">
+    <nav aria-label="Footer navigation"><a href="#how">How it works</a><a href="#first-use">First use</a><a href="#privacy">Privacy</a>
+      <a href="https://github.com/AlvinLionel/ETracker">GitHub</a>
+      <a href="https://github.com/AlvinLionel/ETracker/issues/new?template=contact-support.yml" target="_blank" rel="noopener noreferrer">Contact &amp; support</a>
+    </nav>
+    <p class="foot-mark" aria-hidden="true">ETracker</p>
+    <small>© <span id="year">2026</span> ETracker. Your money, in good order.</small>
+  </footer>
+</body>
 
-      <section class="faq-section"><div><p class="eyebrow">Good questions</p><h2>Before you<br /><em>get started.</em></h2><p>Here are a few things people often want to know first.</p></div><div class="faq-list">
-        <details><summary>Does ETracker connect directly to my bank or M-PESA?<span></span></summary><p>No. The first release works with statements you download and import yourself. Live bank and M-PESA sync is not included.</p></details>
-        <details><summary>Do I need an internet connection?<span></span></summary><p>No account or internet connection is needed for the core app. Statement reading and OCR run locally. An internet connection is needed to check for app updates or download the installer.</p></details>
-        <details><summary>What happens to my financial data?<span></span></summary><p>Your ledger is stored locally in an encrypted database on your Windows profile. ETracker does not upload your transactions to a server. Backups are encrypted with a passphrase you choose.</p></details>
-        <details><summary>Which statements can I import?<span></span></summary><p>CSV, Excel and PDF statements are supported. Table-aware extraction currently recognizes the supported M-PESA statement layout; other PDFs may need more manual review. Scanned PDFs use on-device English OCR.</p></details>
-        <details><summary>Is ETracker free?<span></span></summary><p>ETracker is currently distributed as a free preview. Check the latest release page for the current version, notes and package details.</p></details>
-        <details><summary>Can I use the app on another computer?<span></span></summary><p>Install ETracker on the other computer and restore an encrypted backup. Keep your backup passphrase safe; it cannot be recovered by ETracker.</p></details>
-      </div></section>
-
-      <section class="closing-cta paper-grid"><p class="eyebrow">The first step is a clearer picture</p><h2>Make room for a better<br /><em>money conversation.</em></h2><a class="button button-primary" href="#install">Download ETracker <span aria-hidden="true">↓</span></a></section>
-    </main>
-
-    <footer class="site-footer"><a class="brand" href="#top" aria-label="ETracker home"><img class="brand-mark" src="./icon.svg" alt="" /><span>ETracker</span></a><p>Your money, in good order.</p><nav aria-label="Footer navigation"><a href="#why">About</a><a href="#privacy">Privacy</a><a href="https://github.com/AlvinLionel/ETracker">GitHub</a><a href="https://github.com/AlvinLionel/ETracker/issues">Contact & support</a></nav><small>© <span id="year">2026</span> ETracker. A personal finance workspace.</small></footer>
-  </body>
 </html>
-

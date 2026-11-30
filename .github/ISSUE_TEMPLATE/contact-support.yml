@@ -1,0 +1,47 @@
+name: Contact and support
+description: Ask a question, report a problem, or suggest an improvement for ETracker. Submissions are public GitHub issues.
+title: "[Support]: "
+body:
+  - type: dropdown
+    id: request_type
+    attributes:
+      label: What do you need help with?
+      options:
+        - Something is not working
+        - I have a question
+        - I would like to suggest an improvement
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Tell us what happened
+      description: Include the steps you took and what you expected to happen.
+      placeholder: What were you doing when you ran into this?
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: ETracker version
+      description: Find the version in Settings → About.
+      placeholder: e.g. 0.1.0
+    validations:
+      required: false
+  - type: dropdown
+    id: windows_version
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Other / not sure
+    validations:
+      required: false
+  - type: checkboxes
+    id: sensitive_data
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have removed account numbers, personal details, and other sensitive financial information from this report.
+          required: true
