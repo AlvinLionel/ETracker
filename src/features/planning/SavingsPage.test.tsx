@@ -2,18 +2,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import SavingsPage from "./SavingsPage";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), accounts: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), accounts: vi.fn(), save: vi.fn(), writeFile: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: mocks.save }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: mocks.writeFile }));
 vi.mock("../accounts/api/accounts", () => ({ listActiveAccounts: mocks.accounts }));
 
 describe("SavingsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.save.mockResolvedValue("C:\\Users\\Test\\savings.csv");
+    mocks.writeFile.mockResolvedValue(undefined);
     localStorage.clear();
     mocks.accounts.mockResolvedValue([]);
     mocks.invoke.mockImplementation(async (command: string) => command === "list_savings_goals" ? [{ id: "goal", name: "Emergency fund", target_amount_minor: 100000, contributed_minor: 12500, currency_code: "KES", target_date: null, status: "active", account_id: null }] : command === "list_eligible_savings_transfers" ? [] : "created");
   });
   it("shows saved progress", async () => { render(<SavingsPage />); expect(await screen.findByText(/\/ KES/)).toBeInTheDocument(); });
+  it("saves the savings ledger as a CSV file", async () => {
+    mocks.invoke.mockImplementation(async (command: string) => command === "list_savings_goals" ? [{ id: "goal", name: "Emergency fund", target_amount_minor: 100000, contributed_minor: 12500, currency_code: "KES", target_date: null, status: "active", account_id: null }] : command === "list_savings_contributions" ? [] : command === "list_eligible_savings_transfers" ? [] : "created");
+    render(<SavingsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ledger" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    await waitFor(() => expect(mocks.writeFile).toHaveBeenCalled());
+    expect(String(mocks.writeFile.mock.calls[0][0])).toMatch(/savings\.csv$/);
+    expect(new TextDecoder().decode(mocks.writeFile.mock.calls[0][1])).toContain('"date","goal","source"');
+    expect(await screen.findByText("Savings ledger CSV saved.")).toBeInTheDocument();
+  });
   it("keeps foreign-currency goals out of the KES reserve summary", async () => {
     mocks.invoke.mockImplementation(async (command: string) => command === "list_savings_goals" ? [
       { id: "goal", name: "Emergency fund", target_amount_minor: 100000, contributed_minor: 12500, currency_code: "KES", target_date: null, status: "active", account_id: null },

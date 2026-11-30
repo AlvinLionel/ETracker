@@ -4,6 +4,7 @@ import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { applyAppearancePreferences } from "./theme";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
+import { saveTextFile } from "../../shared/saveTextFile";
 import { Bell, FileText, HardDrive, Palette, ShieldCheck } from "lucide-react";
 
 type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
@@ -105,13 +106,9 @@ export default function SettingsPage() {
     setDiagnosticsBusy(true); setError(""); setMessage("");
     try {
       const report = await invoke<DiagnosticReport>("get_diagnostic_report");
-      const blob = new Blob([JSON.stringify({ generated_at: new Date().toISOString(), ...report }, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url; link.download = `ETracker_diagnostics_${new Date().toISOString().slice(0, 10)}.json`; link.click();
-      URL.revokeObjectURL(url);
-      setMessage("Support report saved. It includes app and database health plus redacted app events; it does not include financial records and is not sent automatically.");
-    } catch { setError("A diagnostic report could not be created."); }
+      const result = await saveTextFile(JSON.stringify({ generated_at: new Date().toISOString(), ...report }, null, 2), `ETracker_diagnostics_${new Date().toISOString().slice(0, 10)}.json`, "JSON support report", "json");
+      setMessage(result === "saved" ? "Support report saved. It includes app and database health plus redacted app events; it does not include financial records and is not sent automatically." : "Report save cancelled; no file was written.");
+    } catch { setError("A diagnostic report could not be saved. Check the selected location and try again."); }
     finally { setDiagnosticsBusy(false); }
   }
 

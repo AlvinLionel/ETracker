@@ -9,6 +9,7 @@ import { formatMoney } from "../../shared/formatMoney";
 import { useAccounts } from "./hooks/useAccounts";
 import type { Account, AccountType, CreateAccountInput, UpdateAccountInput } from "./types";
 import { serializeCsv } from "../analytics/csv";
+import { saveTextFile } from "../../shared/saveTextFile";
 
 type AccountImportDraft = { row: number; name: string; account_type: AccountType; institution_name: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
 function parseAccountAmount(value: string): number | null {
@@ -70,6 +71,8 @@ export default function AccountsPage() {
     const [accountBalances, setAccountBalances] = useState<Record<string, number>>({});
     const [selectedAccountId, setSelectedAccountId] = useState("");
     const [portfolioExportError, setPortfolioExportError] = useState("");
+    const [portfolioExportMessage, setPortfolioExportMessage] = useState("");
+    const [portfolioExportBusy, setPortfolioExportBusy] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -88,7 +91,9 @@ export default function AccountsPage() {
         .reduce((sum, account) => sum + (accountBalances[account.id] ?? 0), 0);
 
     async function exportPortfolioCsv() {
+        setPortfolioExportBusy(true);
         setPortfolioExportError("");
+        setPortfolioExportMessage("");
         try {
             const asOf = new Date().toISOString();
             const rows = await Promise.all(accounts.map(async (account) => [account, await getBalance(account.id)] as const));
@@ -96,10 +101,12 @@ export default function AccountsPage() {
                 ["account", "type", "institution", "currency", "balance_minor", "balance_as_of"],
                 ...rows.map(([account, balance]) => [account.name, accountTypeLabels[account.account_type], account.institution_name ?? "", account.currency_code, String(balance), asOf]),
             ], [0, 1, 2, 3]);
-            const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-            const link = document.createElement("a"); link.href = url; link.download = `etracker-account-portfolio-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(url);
+            const result = await saveTextFile(csv, `etracker-account-portfolio-${new Date().toISOString().slice(0, 10)}.csv`, "CSV spreadsheet", "csv");
+            setPortfolioExportMessage(result === "saved" ? "Account portfolio CSV saved." : "CSV export cancelled; no file was written.");
         } catch {
-            setPortfolioExportError("Portfolio export could not retrieve every account balance. Try again after checking account data.");
+            setPortfolioExportError("Portfolio CSV could not be saved. Check account data and the selected location, then try again.");
+        } finally {
+            setPortfolioExportBusy(false);
         }
     }
 
@@ -267,8 +274,8 @@ export default function AccountsPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-2">
-                    {!showArchived && <button type="button" onClick={() => void exportPortfolioCsv()} disabled={isLoading || accounts.length === 0}
-                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-700/50 hover:bg-emerald-50/70 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30 disabled:cursor-not-allowed disabled:opacity-50">Export portfolio CSV</button>}
+                    {!showArchived && <button type="button" onClick={() => void exportPortfolioCsv()} disabled={isLoading || portfolioExportBusy || accounts.length === 0}
+                        className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-emerald-700/50 hover:bg-emerald-50/70 hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30 disabled:cursor-not-allowed disabled:opacity-50">{portfolioExportBusy ? "Saving CSV…" : "Export portfolio CSV"}</button>}
                     <button type="button" onClick={showArchived ? () => setShowArchived(false) : handleShowArchived}
                         aria-pressed={showArchived}
                         className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700/30">
@@ -282,6 +289,7 @@ export default function AccountsPage() {
                 </div>
             </div>
             {portfolioExportError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{portfolioExportError}</p>}
+            {portfolioExportMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{portfolioExportMessage}</p>}
 
             {!showArchived && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <MetricCard label="Total portfolio assets" value={formatMoney(portfolioBalanceMinor, portfolioCurrency)} detail="KES accounts only; other currencies shown per account" />

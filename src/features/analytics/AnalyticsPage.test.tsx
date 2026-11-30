@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AnalyticsPage from "./AnalyticsPage";
 
 const invoke = vi.fn();
+const saveMocks = vi.hoisted(() => ({ save: vi.fn(), writeFile: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: saveMocks.save }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: saveMocks.writeFile }));
 const confirmMock = vi.hoisted(() => vi.fn());
 vi.mock("../../shared/confirmAction", () => ({ confirmAction: (...args: unknown[]) => confirmMock(...args) }));
 vi.setConfig({ testTimeout: 15000 });
@@ -27,7 +30,7 @@ const sample = {
 };
 
 describe("AnalyticsPage", () => {
-  beforeEach(() => { invoke.mockReset(); confirmMock.mockReset().mockResolvedValue(true); invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : Promise.resolve(sample)); });
+  beforeEach(() => { invoke.mockReset(); saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\etracker-analytics.csv"); saveMocks.writeFile.mockReset().mockResolvedValue(undefined); confirmMock.mockReset().mockResolvedValue(true); invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : Promise.resolve(sample)); });
   it("loads summaries with filters and exports reports", async () => {
     render(<AnalyticsPage />);
     expect(await screen.findByText("Daily cash flow")).toBeInTheDocument();
@@ -41,14 +44,24 @@ describe("AnalyticsPage", () => {
     expect(screen.getByText("October Plan")).toBeInTheDocument();
     expect(screen.getByText("Reserve")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Additional simulated income"), { target: { value: "100" } });
-    expect(screen.getByText(/Simulated net:/).textContent).toContain("1,725");
+    expect(screen.getByText(/New net/).parentElement).toHaveTextContent(/1,725/);
     fireEvent.change(screen.getByLabelText("Account"), { target: { value: "cash" } });
     await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("get_analytics_summary", expect.objectContaining({ accountId: "cash" })));
-    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
-    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     fireEvent.click(screen.getByRole("button", { name: "Export statement CSV" }));
-    expect(create).toHaveBeenCalled();
-    expect(revoke).toHaveBeenCalledWith("blob:test");
+    await waitFor(() => expect(saveMocks.save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: expect.stringMatching(/^etracker-analytics-\d{4}-\d{2}-\d{2}\.csv$/), filters: [{ name: "CSV spreadsheet", extensions: ["csv"] }] })));
+    await waitFor(() => expect(saveMocks.writeFile).toHaveBeenCalled());
+    expect(String(saveMocks.writeFile.mock.calls[0][0])).toMatch(/etracker-analytics\.csv$/);
+    expect(new TextDecoder().decode(saveMocks.writeFile.mock.calls[0][1])).toContain('"trend","2026-11","income","250000","KES"');
+    expect(await screen.findByRole("status")).toHaveTextContent("Analytics CSV saved.");
+  });
+
+  it("reports when the user cancels the CSV save dialog", async () => {
+    saveMocks.save.mockResolvedValue(null);
+    render(<AnalyticsPage />);
+    await screen.findByText("Daily cash flow");
+    fireEvent.click(screen.getByRole("button", { name: "Export statement CSV" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("CSV export cancelled; no file was written.");
+    expect(saveMocks.writeFile).not.toHaveBeenCalled();
   });
 
   it("maps the six-month preset to an inclusive calendar range", async () => {

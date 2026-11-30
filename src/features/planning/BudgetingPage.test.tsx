@@ -2,13 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import BudgetingPage from "./BudgetingPage";
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), categories: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), categories: vi.fn(), save: vi.fn(), writeFile: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: mocks.save }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: mocks.writeFile }));
 vi.mock("../transactions/api/transactions", () => ({ listActiveCategories: mocks.categories }));
 
 describe("BudgetingPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.save.mockResolvedValue("C:\\Users\\Test\\budget.csv");
+    mocks.writeFile.mockResolvedValue(undefined);
     mocks.categories.mockImplementation(async (type: string) => type === "expense" ? [{ id: "food", name: "Food", category_type: "expense" }] : []);
     mocks.invoke.mockImplementation(async (command: string) => {
       if (command === "list_budget_templates") return [{ id: "template", name: "Household", currency_code: "KES" }];
@@ -31,6 +35,16 @@ describe("BudgetingPage", () => {
     expect(screen.getAllByText(/170\.00/)).toHaveLength(2);
     expect(screen.getAllByText("Unallocated actual")).toHaveLength(2);
     expect(screen.getAllByText(/99\.99/)).toHaveLength(2);
+  });
+
+  it("saves the selected monthly plan as a CSV file", async () => {
+    render(<BudgetingPage />);
+    expect(await screen.findByText("Food", { selector: "td" })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Export this plan" }));
+    await waitFor(() => expect(mocks.writeFile).toHaveBeenCalled());
+    expect(String(mocks.writeFile.mock.calls[0][0])).toMatch(/budget\.csv$/);
+    expect(new TextDecoder().decode(mocks.writeFile.mock.calls[0][1])).toContain('"Food","expense","Food","25000"');
+    expect(await screen.findByRole("status")).toHaveTextContent("Budget plan CSV saved.");
   });
 
   it("creates an independent monthly budget from a template", async () => {

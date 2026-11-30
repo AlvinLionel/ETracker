@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listActiveCategories } from "../transactions/api/transactions";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { serializeCsv } from "../analytics/csv";
+import { saveTextFile } from "../../shared/saveTextFile";
 
 type Category = { id: string; name: string; category_type: string };
 const matchesBudgetCategory = (category: Category, itemType: Draft["item_type"]) =>
@@ -153,12 +154,13 @@ export default function BudgetingPage({ initialMonth, navigate }: { initialMonth
     } catch (reason) { setError(reason instanceof Error ? reason.message : typeof reason === "string" ? reason : "The monthly plan could not be saved."); }
   }
 
-  function exportPeriodCsv() {
+  async function exportPeriodCsv() {
     if (!selectedPeriod) return;
     const rows = [["label", "type", "category", "planned_minor", "actual_minor", "variance_minor", "currency"], ...tableLines.map((line) => [line.label, line.item_type, categories.find((category) => category.id === line.category_id)?.name ?? "", String(line.planned_minor), String(line.actual_minor), String(line.item_type === "expense" ? line.planned_minor - line.actual_minor : 0), currency])];
     const csv = serializeCsv(rows, [0, 1, 2, 6]);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `etracker-budget-${month}.csv`; link.click(); URL.revokeObjectURL(url);
+    setError(""); setMessage("");
+    try { const result = await saveTextFile(csv, `etracker-budget-${month}.csv`, "CSV spreadsheet", "csv"); setMessage(result === "saved" ? "Budget plan CSV saved." : "CSV export cancelled; no file was written."); }
+    catch { setError("Budget plan CSV could not be saved. Check the selected location and try again."); }
   }
 
   return <section className="budgeting-screen space-y-5">

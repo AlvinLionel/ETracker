@@ -3,7 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import AccountsPage from "./AccountsPage";
 
 const invoke = vi.fn();
+const saveMocks = vi.hoisted(() => ({ save: vi.fn(), writeFile: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({ save: saveMocks.save }));
+vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: saveMocks.writeFile }));
 
 const activeAccount = {
   id: "active-1",
@@ -27,6 +30,8 @@ const archivedAccount = {
 describe("AccountsPage", () => {
   beforeEach(() => {
     invoke.mockReset();
+    saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\etracker-portfolio.csv");
+    saveMocks.writeFile.mockReset().mockResolvedValue(undefined);
     invoke.mockImplementation((command: string) => {
       if (command === "list_active_accounts") return Promise.resolve([activeAccount]);
       if (command === "list_archived_accounts") return Promise.resolve([archivedAccount]);
@@ -71,12 +76,10 @@ describe("AccountsPage", () => {
       if (command === "get_account_balance") return Promise.resolve(args?.id === "active-1" ? 12500 : 9000000);
       return Promise.resolve(0);
     });
-    const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:portfolio");
-    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
     render(<AccountsPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Export portfolio CSV" }));
-    await waitFor(() => expect(create).toHaveBeenCalled());
-    const csv = await (create.mock.calls[0][0] as Blob).text();
+    await waitFor(() => expect(saveMocks.writeFile).toHaveBeenCalled());
+    const csv = new TextDecoder().decode(saveMocks.writeFile.mock.calls[0][1]);
     expect(csv).toContain('"Everyday account","Bank","Example Bank","KES","12500"');
     expect(csv).toContain('"Dollar account","Bank","Example Bank","USD","9000000"');
   });

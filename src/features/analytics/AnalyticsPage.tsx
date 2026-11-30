@@ -5,6 +5,7 @@ import { AccountActivityChart, DailyTrendChart, ExpenseCategoryDonut } from "./A
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { confirmAction } from "../../shared/confirmAction";
 import { deleteSavedAnalyticsReport, listSavedAnalyticsReports, saveAnalyticsReport, type SavedAnalyticsReport } from "./api/savedReports";
+import { saveTextFile } from "../../shared/saveTextFile";
 
 const today = new Date().toISOString().slice(0, 10);
 const yearAgo = new Date(new Date().setMonth(new Date().getMonth() - 11)).toISOString().slice(0, 7) + "-01";
@@ -41,6 +42,8 @@ export default function AnalyticsPage() {
   const [savedReportBusy, setSavedReportBusy] = useState(false);
   const [scenarioIncome, setScenarioIncome] = useState("");
   const [scenarioExpenseReduction, setScenarioExpenseReduction] = useState("");
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportMessage, setExportMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
@@ -129,15 +132,19 @@ export default function AnalyticsPage() {
   const scenarioNet = data ? data.total_income_minor + data.total_refund_minor + Math.max(0, Math.round((Number(scenarioIncome) || 0) * 100)) - Math.max(0, data.total_expense_minor - Math.max(0, Math.round((Number(scenarioExpenseReduction) || 0) * 100))) : 0;
   const periodNet = data ? data.total_income_minor + data.total_refund_minor - data.total_expense_minor : 0;
   const scenarioChange = scenarioNet - periodNet;
-  const exportCsv = () => {
+  const exportCsv = async () => {
     if (!data) return;
+    setExportBusy(true); setExportMessage(""); setError("");
     const rows = [["section","period_or_name","type","amount_minor","currency"], ...data.trends.map((x) => ["trend",x.period,"income",String(x.income_minor),currency]), ...data.trends.map((x) => ["trend",x.period,"expense",String(x.expense_minor),currency]), ...data.trends.map((x) => ["trend",x.period,"refund",String(x.refund_minor),currency]), ...data.category_breakdown.map((x) => ["category",x.name,x.transaction_type,String(x.amount_minor),currency]), ...data.account_comparison.flatMap((x) => [["account",x.name,"income",String(x.income_minor),currency],["account",x.name,"expense",String(x.expense_minor),currency],["account",x.name,"refund",String(x.refund_minor),currency]]), ...data.recurring_expenses.map((x) => ["recurring",x.name,x.transaction_type,String(x.amount_minor),currency]), ...data.unusual_expenses.map((x) => ["unusual",x.occurred_at.slice(0,10),x.category_name,String(x.amount_minor),currency]), ...data.budget_performance.flatMap((x) => [["budget",x.name,"planned expense",String(x.planned_expense_minor),currency],["budget",x.name,"actual expense",String(x.actual_expense_minor),currency],["budget",x.name,"planned savings",String(x.planned_savings_minor),currency],["budget",x.name,"actual savings",String(x.actual_savings_minor),currency]]), ...data.savings_progress.map((x) => ["savings",x.name,"contributed",String(x.contributed_minor),currency])];
     const csv = serializeCsv(rows, [1, 2]);
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a"); link.href = url; link.download = `etracker-analytics-${today}.csv`; link.click(); URL.revokeObjectURL(url);
+    try {
+      const result = await saveTextFile(csv, `etracker-analytics-${today}.csv`, "CSV spreadsheet", "csv");
+      setExportMessage(result === "saved" ? "Analytics CSV saved." : "CSV export cancelled; no file was written.");
+    } catch { setError("Analytics CSV could not be saved. Check the selected location and try again."); }
+    finally { setExportBusy(false); }
   };
   return <section className="analytics-screen space-y-5">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="workspace-accent font-mono text-xs font-semibold uppercase tracking-[0.1em]">Ledger / Insights / Analytics &amp; Reporting</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Financial Analytics &amp; Ledger Intelligence</h1><p className="workspace-muted mt-2 text-sm">Historical posted activity for the selected period. Transfers and reversed or voided entries are excluded.</p></div><button type="button" onClick={exportCsv} disabled={!data} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Export statement CSV</button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="workspace-accent font-mono text-xs font-semibold uppercase tracking-[0.1em]">Ledger / Insights / Analytics &amp; Reporting</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Financial Analytics &amp; Ledger Intelligence</h1><p className="workspace-muted mt-2 text-sm">Historical posted activity for the selected period. Transfers and reversed or voided entries are excluded.</p></div><button type="button" onClick={() => void exportCsv()} disabled={!data || busy || exportBusy} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{exportBusy ? "Saving CSV…" : "Export statement CSV"}</button></header>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Report period">
         {([ ["30d", "30 days"], ["6m", "6 months"], ["12m", "12 months"], ["custom", "Custom range"] ] as const).map(([value, label]) => (
@@ -161,6 +168,7 @@ export default function AnalyticsPage() {
       <label className="text-xs font-semibold text-slate-600">Category<select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm"><option value="">All categories</option>{data?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     </div>
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
+    {exportMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{exportMessage}</p>}
     {busy && !data ? <p className="text-sm text-slate-600">Loading analytics…</p> : data && <>
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4"><Metric title="Total income" value={money(data.total_income_minor,currency)} /><Metric title="Gross expenses" value={money(data.total_expense_minor,currency)} /><Metric title="Refunds" value={money(data.total_refund_minor,currency)} /><Metric title="Net spending" value={money(data.total_net_spending_minor,currency)} /></div>
       {comparePrevious && (comparisonError ? <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{comparisonError}</p> : comparison && <section aria-label="Comparison with previous period" className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Change from previous period</h2><p className="workspace-muted text-xs">Previous range: {comparisonRange}</p></div><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{comparisonMetrics.map(([title, current, previous]) => { const delta = current - previous; return <div key={title} className="rounded-lg border border-emerald-100 bg-white p-3"><p className="text-xs text-slate-500">{title}</p><p className={`mt-1 font-semibold tabular-nums ${delta > 0 ? "text-amber-800" : delta < 0 ? "text-emerald-800" : "text-slate-700"}`}>{delta > 0 ? "+" : delta < 0 ? "−" : ""}{money(Math.abs(delta), currency)}</p><p className="mt-1 text-xs text-slate-500">Previous {money(previous, currency)}</p></div>; })}</div></section>)}
