@@ -28,7 +28,7 @@ The deployment and maintenance strategy must ensure that:
 7. Releases are tested and traceable.
 8. Application failures can be diagnosed without exposing unnecessary financial information.
 9. Dependencies and security issues are maintained responsibly.
-10. The architecture remains suitable for future Linux support and cloud synchronization.
+10. The architecture remains suitable for future platform expansion and cloud synchronization.
 
 ### 1.3 Scope
 
@@ -152,6 +152,8 @@ Build configuration must prevent accidental use of test settings in production r
 Tauri builds Windows x64 MSI and NSIS setup packages plus Linux x64 `.deb` and AppImage packages. For the 0.1.x preview, MSI is the primary managed-install option and NSIS is an alternative on Windows. The tagged release workflow merges signed Linux `.deb` and AppImage updater entries into the Windows update manifest and attaches both packages to the same draft release. After a Linux update installs, ETracker asks the user to close and reopen the app. A pushed `v*` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). Linux update installation remains unverified on a Linux desktop.
 
 ### 4.2 Installation Requirements
+
+See the [Linux installation guide](linux-installation.md) for package selection, keyring requirements and current verification limits.
 
 The installation process should:
 
