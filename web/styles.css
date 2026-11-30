@@ -34,7 +34,7 @@ h3{font-size:1.2rem;font-weight:600;letter-spacing:-.01em;line-height:1.3}
 .theme-toggle:hover{border-color:var(--green);background:var(--raised)}
 .theme-toggle svg{width:17px;height:17px;flex:none}
 html:not([data-theme="light"]) .theme-toggle .moon,html[data-theme="light"] .theme-toggle .sun{display:none}
-.menu{display:none;margin-left:auto;background:none;border:0;width:40px;height:40px;position:relative}
+.menu{display:none;margin-left:auto;background:none;border:0;width:44px;height:44px;position:relative}
 .menu span{position:absolute;left:9px;right:9px;height:2px;background:var(--ink);transition:transform .25s}.menu span:first-child{top:15px}.menu span:last-child{top:23px}
 .menu[aria-expanded=true] span:first-child{transform:translateY(4px) rotate(45deg)}.menu[aria-expanded=true] span:last-child{transform:translateY(-4px) rotate(-45deg)}
 
@@ -94,7 +94,7 @@ h1{font-size:clamp(3rem,6.2vw,6rem);font-weight:360}
 .privacy{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:clamp(32px,7vw,110px);margin-top:clamp(80px,11vw,160px);padding:clamp(72px,10vw,130px) var(--pad);background:var(--surface);color:var(--ink)}
 .privacy h2{color:var(--ink);font-size:clamp(2.6rem,5.6vw,5rem)}
 .privacy p{color:var(--soft)}
-dl{margin:28px 0}dl div{display:grid;grid-template-columns:7.5rem 1fr;gap:12px;padding:15px 0;border-top:1px solid var(--rule)}
+dl{margin:28px 0}dl div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:12px;padding:15px 0;border-top:1px solid var(--rule)}
 dt{color:var(--green);padding-top:4px}dd{color:var(--ink)}
 .fine{font-size:14px;color:var(--mute)!important}
 
@@ -174,7 +174,7 @@ details p{padding:0 3rem 24px 0;color:var(--soft);animation:fade .45s both}
 @media(max-width:900px){
  .menu{display:block}
  .top nav{position:absolute;top:68px;left:0;right:0;flex-direction:column;align-items:flex-start;gap:0;padding:8px var(--pad) 20px;background:var(--paper);border-bottom:1px solid var(--rule);display:none}
- .top nav.is-open{display:flex}.top nav a{padding:12px 0}.top nav .theme-toggle{margin:8px 0}
+ .top nav.is-open{display:flex}.top nav a{padding:12px 0}.top nav .theme-toggle{min-height:44px;margin:8px 0}
  .hero,.how,.privacy,.install,.faq{grid-template-columns:1fr}
  .hero{padding-right:var(--pad)}.hero-shot{margin-right:0}
  .facts{grid-template-columns:1fr}.facts p,.facts p+p{padding:18px 0;border-left:0;border-top:1px solid var(--rule)}.facts p:first-child{border-top:0}
@@ -187,4 +187,7 @@ details p{padding:0 3rem 24px 0;color:var(--soft);animation:fade .45s both}
  .foot-intro{grid-column:1/-1}
  .foot-mark{font-size:clamp(4rem,20vw,7.5rem)}
  .foot-bottom{align-items:flex-start;flex-direction:column;gap:8px}
+}
+@media(max-width:280px){
+ dl div{grid-template-columns:1fr;gap:4px}
 }
