@@ -2,6 +2,8 @@
 
 Linux x64 packages are built by the tagged release workflow. They are not ready for general use until that workflow passes and the packages have been installed and checked on a Linux desktop. Published release downloads will include a Debian package (`.deb`) and an AppImage.
 
+Local verification on Ubuntu 24.04 under WSL passed: both packages built, the `.deb` installed, and ETracker opened and reopened an encrypted database using a temporary GNOME Secret Service keyring under a virtual display. The AppImage runtime also starts. This does not replace checks on a native Linux desktop; native dialogs, desktop keyring integration, upgrades and updater installation remain unverified.
+
 ## Choose a package
 
 - **Debian or Ubuntu:** use the `.deb` package. It registers ETracker with the desktop and asks the package manager to install its declared system dependencies.
