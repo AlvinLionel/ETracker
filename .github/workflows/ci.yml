@@ -92,3 +92,16 @@ jobs:
 
       - name: Build Linux packages
         run: npm run tauri -- build --bundles deb,appimage --config src-tauri/tauri.ci-linux.conf.json
+
+      - name: Verify Linux updater bundle markers
+        shell: bash
+        run: |
+          deb_binary="$(find "$GITHUB_WORKSPACE/src-tauri/target/release/bundle/deb" -type f -path '*/data/usr/bin/etracker' -print -quit)"
+          appimage="$(find "$GITHUB_WORKSPACE/src-tauri/target/release/bundle/appimage" -maxdepth 1 -type f -name '*.AppImage' -print -quit)"
+          test -n "$deb_binary"
+          test -n "$appimage"
+          grep -a -qF '__TAURI_BUNDLE_TYPE_VAR_DEB' "$deb_binary"
+          extract_dir="$RUNNER_TEMP/etracker-appimage-check"
+          mkdir -p "$extract_dir"
+          (cd "$extract_dir" && "$appimage" --appimage-extract >/dev/null)
+          grep -a -qF '__TAURI_BUNDLE_TYPE_VAR_APP' "$extract_dir/squashfs-root/usr/bin/etracker"
