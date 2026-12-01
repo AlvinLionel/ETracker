@@ -1,12 +1,12 @@
 use sha2::{Digest, Sha256};
-use std::{
-    fs::{self, OpenOptions},
-    io::{Read, Write},
-    path::{Path, PathBuf},
-};
+use std::{fs, io::Read, path::Path};
+#[cfg(windows)]
+use std::{fs::OpenOptions, io::Write, path::PathBuf};
+#[cfg(windows)]
 use uuid::Uuid;
 
 const KEY_BYTES: usize = 32;
+#[cfg(windows)]
 const KEY_FILE_LIMIT: u64 = 4096;
 
 pub struct DataKey([u8; KEY_BYTES]);
@@ -183,6 +183,7 @@ fn persist_key(_path: &Path, key: &DataKey) -> Result<(), String> {
     }
 }
 
+#[cfg(windows)]
 fn temporary_key_path(path: &Path) -> PathBuf {
     path.with_extension(format!("key-new-{}", Uuid::new_v4()))
 }

@@ -733,7 +733,7 @@ The README should remain a concise entry point, while detailed technical informa
 
 ### 16.1 Linux Compatibility
 
-Linux builds use Ubuntu 22.04 as the compatibility baseline and produce `.deb` and AppImage packages. The SQLCipher key is stored in Secret Service rather than in a plaintext sidecar file. Linux users need a Secret Service provider, commonly supplied by GNOME Keyring or KWallet; ETracker must not create or open its encrypted database when the keyring cannot safely supply the key. Hosted build verification is configured, while clean-profile installation, file dialogs, updater behavior and other distribution checks remain release gates.
+Linux builds use Ubuntu 22.04 as the compatibility baseline and produce `.deb` and AppImage packages. A local Ubuntu 24.04 WSL build has verified Rust tests, frontend tests, the Tauri binary and both package formats; hosted Ubuntu 22.04 CI and release artifacts still need verification. The SQLCipher key is stored in Secret Service rather than in a plaintext sidecar file. Linux users need a Secret Service provider, commonly supplied by GNOME Keyring or KWallet; ETracker must not create or open its encrypted database when the keyring cannot safely supply the key. Clean-profile installation, desktop keyring and native-dialog behavior, updater behavior and other distribution checks remain release gates.
 
 Platform-specific installation, storage and integration concerns must be isolated where practical.
 
