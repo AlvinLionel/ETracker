@@ -1,13 +1,13 @@
 # ETracker 0.1.0 — First-use guide
 
-ETracker is a Windows x64 desktop finance workspace. Accounts, statements and plans stay on this computer; core workflows do not need an online account or service.
+ETracker is a local-first desktop finance workspace with a Windows x64 release and an early Linux x64 preview. Accounts, statements and plans stay on this computer; core workflows do not need an online account or service. Linux setup and keyring requirements are covered in the [Linux installation guide](linux-installation.md).
 
 ## Start with your history
 
 1. Create or import an account in **Accounts**.
 2. Open **Statement imports** and choose the account and statement file.
 3. CSV files support comma, semicolon, tab and pipe delimiters. Excel files support `.xls` and `.xlsx`. PDF text is extracted locally, including password-protected files after you enter a password. Image-only pages use the bundled English OCR model and require careful review.
-4. Optionally add automatic category rules using category names and phrases found in descriptions. Check the detected date and money-in/money-out fields, then choose **Import** once to post all eligible transactions. Income/expense direction comes from separate direction columns or signed amounts. An unsigned generic amount has no reliable direction and stays excluded. Invalid rows, unclear-direction rows and possible duplicates remain unposted; you can correct rows if needed. Categories are optional, and statement balance checks are not required.
+4. Optionally add automatic category rules using category names and phrases found in descriptions. Check the detected date and money-in/money-out fields. If your statement provides opening and closing balances, enter both in the import workspace and check them before importing. A balance difference blocks finalization until you correct the staged rows or balances and check again. If the statement has no balance figures, leave both fields blank and continue; reconciliation is recorded as unavailable. Income/expense direction comes from separate direction columns or signed amounts. An unsigned generic amount has no reliable direction and stays excluded. Invalid rows, unclear-direction rows and possible duplicates remain unposted; you can correct rows if needed. Categories are optional.
 5. In **Suggested categories**, review recurring phrases found in at least three uncategorized transactions from finalized statement imports. Income and expense suggestions are kept separate. Approving a suggestion creates or reuses its category and rule, then categorizes matching existing imports; future imports use that rule automatically.
 6. Use **Budgeting** to build an editable monthly plan. Use Analytics to inspect income, gross expenses, refunds and net spending.
 

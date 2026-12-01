@@ -31,23 +31,23 @@ A decision being documented does not automatically make it approved.
 
 ADR- for architectural and product-level decisions, DB- for the existing database decisions, and UX- for the existing UX decision IDs
 
-# 2. Approved Project and Product Decisions
+## 2. Approved Project and Product Decisions
 
-## ADR-001 — Personal-first financial management application
+### ADR-001 — Personal-first financial management application
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-001, DOC-002
 
-### Context
+#### Context
 ETracker originated from the need to understand and manage personal finances more accurately, particularly where money moves through multiple accounts and payment channels.
 
-### Decision
+#### Decision
 ETracker will be developed as a personal-first financial management application.
 
 The initial product will prioritize dependable personal financial tracking and management rather than a commercial multi-user or SaaS model.
 
-### Rationale and implications
+#### Rationale and implications
 - Prioritize the user's own financial workflows.
 - Avoid premature multi-user infrastructure.
 - Keep the design adaptable to potential future use by other people.
@@ -55,19 +55,19 @@ The initial product will prioritize dependable personal financial tracking and m
 
 ---
 
-## ADR-002 — Local-first application
+### ADR-002 — Local-first application
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-001, DOC-002, DOC-003, DOC-007
 
-### Context
+#### Context
 Personal financial information is sensitive, and the application must remain useful without an internet connection.
 
-### Decision
+#### Decision
 ETracker will follow a local-first design. Core financial operations and access to locally stored financial data must work offline.
 
-### Rationale and implications
+#### Rationale and implications
 - Financial records remain available without internet access.
 - Core financial calculations do not depend on external services.
 - External integrations must not become dependencies for ordinary application use.
@@ -75,19 +75,19 @@ ETracker will follow a local-first design. Core financial operations and access 
 
 ---
 
-## ADR-003 — Windows desktop as the initial platform
+### ADR-003 — Windows desktop as the initial platform
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-001, DOC-002, DOC-003, DOC-007
 
-### Context
+#### Context
 The initial development and intended deployment target is a desktop environment.
 
-### Decision
+#### Decision
 Windows desktop will be the initial supported platform.
 
-### Rationale and implications
+#### Rationale and implications
 - Prioritize Windows development and testing.
 - Avoid delaying the first release by targeting several operating systems simultaneously.
 - Preserve architectural portability where reasonably practical.
@@ -96,40 +96,40 @@ Linux support remains a future compatibility objective, not an initial release c
 
 ---
 
-## ADR-004 — Initial financial currency: KES
+### ADR-004 — Initial financial currency: KES
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-001, DOC-002, DOC-004
 
-### Context
+#### Context
 The initial financial environment is based on Kenyan financial accounts and transactions.
 
-### Decision
+#### Decision
 Kenyan Shillings (KES) will be the initial currency used by ETracker.
 
-### Rationale and implications
+#### Rationale and implications
 - Initial financial displays and calculations use KES.
 - Monetary values must be stored and calculated precisely.
 - The architecture should avoid unnecessarily preventing future multi-currency support.
 
 ---
 
-## ADR-005 — No live bank or M-Pesa API integration in v1
+### ADR-005 — No live bank or M-Pesa API integration in v1
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-001, DOC-002, DOC-003
 
-### Context
+#### Context
 Statement-based data acquisition is the primary method of importing historical and ongoing financial activity.
 
-### Decision
+#### Decision
 The initial release will not depend on live M-Pesa or bank API integrations.
 
 Statement imports and manual entry will provide the initial transaction acquisition workflows.
 
-### Rationale and implications
+#### Rationale and implications
 - Avoid dependency on financial institution APIs.
 - Keep the application functional without network connectivity.
 - Concentrate on reliable statement processing and transaction management.
@@ -137,21 +137,21 @@ Statement imports and manual entry will provide the initial transaction acquisit
 
 ---
 
-## ADR-006 — Manual and imported transactions coexist
+### ADR-006 — Manual and imported transactions coexist
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-004
 
-### Context
+#### Context
 Not every financial transaction will appear in an imported statement. Cash spending, additional income and backdated transactions may require manual entry.
 
-### Decision
+#### Decision
 ETracker will support both manual and imported transactions as part of the same financial record system.
 
 Manual transactions must be supported at any point, including backdated entries.
 
-### Rationale and implications
+#### Rationale and implications
 - Users can record financial activity not captured by statements.
 - Manual and imported records must participate in the same account and financial calculations.
 - Source and provenance information must distinguish how a record entered the system.
@@ -159,19 +159,19 @@ Manual transactions must be supported at any point, including backdated entries.
 
 ---
 
-## ADR-007 — Future Linux compatibility
+### ADR-007 — Future Linux compatibility
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-003, DOC-007
 
-### Context
+#### Context
 Although Windows is the initial target, the architecture should not unnecessarily lock ETracker to Windows.
 
-### Decision
+#### Decision
 The application should be designed with future Linux compatibility in mind.
 
-### Rationale and implications
+#### Rationale and implications
 - Prefer portable application and domain logic.
 - Avoid unnecessary platform-specific dependencies.
 - Evaluate platform-specific functionality before adopting it.
@@ -179,21 +179,21 @@ The application should be designed with future Linux compatibility in mind.
 
 ---
 
-## ADR-008 — Future cloud synchronization readiness
+### ADR-008 — Future cloud synchronization readiness
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-003, DOC-004, DOC-007
 
-### Context
+#### Context
 Future use across multiple devices will require a way to synchronize financial records.
 
-### Decision
+#### Decision
 The architecture should preserve the possibility of future cloud synchronization.
 
 Cloud synchronization will not be implemented as part of the initial local-first release.
 
-### Rationale and implications
+#### Rationale and implications
 - Use stable record identifiers.
 - Maintain clear domain and persistence boundaries.
 - Avoid tightly coupling business logic to a single device.
@@ -202,19 +202,19 @@ Cloud synchronization will not be implemented as part of the initial local-first
 
 ---
 
-## ADR-009 — Optional AI assistance requires explicit consent
+### ADR-009 — Optional AI assistance requires explicit consent
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-005
 
-### Context
+#### Context
 AI may provide additional forecasting or financial analysis capabilities, but financial information is sensitive and the application must remain useful offline.
 
-### Decision
+#### Decision
 AI functionality may be offered as an optional external capability. It must require explicit user consent before financial information is sent to an external service.
 
-### Rationale and implications
+#### Rationale and implications
 - Core financial operations remain local.
 - AI is not a dependency for the application's essential functionality.
 - Users must understand when information leaves the local environment.
@@ -222,21 +222,21 @@ AI functionality may be offered as an optional external capability. It must requ
 
 ---
 
-# 3. Approved Architecture and Financial Data Decisions
+## 3. Approved Architecture and Financial Data Decisions
 
-## ADR-010 — Modular monolith architecture
+### ADR-010 — Modular monolith architecture
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-003
 
-### Context
+#### Context
 ETracker requires several interconnected financial modules, but the initial product does not justify distributed services and their operational complexity.
 
-### Decision
+#### Decision
 ETracker will follow a local-first modular monolith architecture with clear domain boundaries.
 
-### Rationale and implications
+#### Rationale and implications
 - Keep deployment and maintenance manageable.
 - Separate financial domains and application responsibilities.
 - Avoid premature microservices.
@@ -246,19 +246,19 @@ The exact technology implementation remains provisional.
 
 ---
 
-## DB-003 — Separate financial transactions from account entries
+### DB-003 — Separate financial transactions from account entries
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-004, DOC-006
 
-### Context
+#### Context
 A financial event can affect more than one account. Treating every account movement as an independent transaction can distort consolidated financial reporting.
 
-### Decision
+#### Decision
 A financial transaction will have a transaction header containing shared event information and one or more associated account entries representing actual account balance movements.
 
-### Example
+#### Example
 A KSh 1,000 transfer from M-Pesa to a bank account consists of:
 
 - One financial transaction.
@@ -269,7 +269,7 @@ The transfer principal must not be counted as consolidated income or expense.
 
 If the transfer incurs a KSh 10 fee, that fee is recorded separately as an expense.
 
-### Rationale and implications
+#### Rationale and implications
 - Represent one financial event consistently.
 - Support transfers between accounts.
 - Separate account balances from consolidated income and expense reporting.
@@ -277,21 +277,21 @@ If the transfer incurs a KSh 10 fee, that fee is recorded separately as an expen
 
 ---
 
-## DB-013 — Opening balances as special ledger transactions
+### DB-013 — Opening balances as special ledger transactions
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Accounts may be added after financial activity has already taken place. ETracker needs a reliable starting balance without falsely recording it as income.
 
-### Decision
+#### Decision
 Opening balances will be represented as special ledger transactions with an effective date.
 
 Each account will have one controlled opening-balance transaction.
 
-### Rationale and implications
+#### Rationale and implications
 - Opening balances are not ordinary income.
 - Transactions before the opening date must not be counted again on top of the opening position.
 - Corrections to opening balances must use controlled adjustments rather than casual rewrites.
@@ -299,43 +299,43 @@ Each account will have one controlled opening-balance transaction.
 
 ---
 
-## DB-014 — Split-category transactions
+### DB-014 — Split-category transactions
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 One purchase may contain items belonging to several expense categories.
 
-### Decision
+#### Decision
 ETracker will support transactions whose amounts are allocated across multiple categories.
 
-### Example
+#### Example
 A KSh 2,000 purchase may be classified as:
 - Food: KSh 1,500.
 - Household: KSh 500.
 
-### Rationale and implications
+#### Rationale and implications
 - Improve category-level financial reporting.
 - Support more accurate budget comparisons.
 - Ensure allocations reconcile to the amount being classified.
 
 ---
 
-## DB-015 — Controlled financial corrections
+### DB-015 — Controlled financial corrections
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Financial records may contain errors or require correction after import or manual entry.
 
-### Decision
+#### Decision
 Financial corrections will use controlled edits, voids and reversals with an audit trail.
 
-### Rationale and implications
+#### Rationale and implications
 - Preserve the history of financial changes.
 - Retain original imported information.
 - Exclude voided transactions from active balances.
@@ -345,19 +345,19 @@ Financial corrections will use controlled edits, voids and reversals with an aud
 
 ---
 
-## DB-016 — Historical account balances
+### DB-016 — Historical account balances
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Users need to understand their financial position at a previous date, not only the current balance.
 
-### Decision
+#### Decision
 ETracker will support historical account balance calculations for any relevant historical date.
 
-### Rationale and implications
+#### Rationale and implications
 - Effective transaction dates must be distinct from creation and import timestamps.
 - Historical calculations must exclude voided entries.
 - Corrections must affect the appropriate historical periods.
@@ -365,21 +365,21 @@ ETracker will support historical account balance calculations for any relevant h
 
 ---
 
-## DB-017 — Separate account entries from category allocations
+### DB-017 — Separate account entries from category allocations
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-003, DOC-004, DOC-006
 
-### Context
+#### Context
 Actual account movements and financial classification represent different concepts.
 
-### Decision
+#### Decision
 Account entries will represent actual account balance movements. Category allocations will represent how an entry is classified.
 
 One account entry may have multiple category allocations.
 
-### Rationale and implications
+#### Rationale and implications
 - Prevent classification from being confused with actual money movement.
 - Support split-category transactions.
 - Allow transfers and opening balances without ordinary income or expense allocations.
@@ -387,23 +387,23 @@ One account entry may have multiple category allocations.
 
 ---
 
-# 4. Approved Import and Reconciliation Decisions
+## 4. Approved Import and Reconciliation Decisions
 
-## DB-018 — Duplicate detection during import validation
+### DB-018 — Duplicate detection during import validation
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Statements may overlap or contain transactions already recorded manually or through previous imports.
 
-### Decision
+#### Decision
 Duplicate detection will occur during import validation.
 
 The system will identify likely duplicates and offer automatic handling for sufficiently confident matches or manual review where necessary.
 
-### Rationale and implications
+#### Rationale and implications
 - Avoid double-counting financial activity.
 - Compare imported records against existing financial records.
 - Preserve the user's ability to review uncertain matches.
@@ -411,21 +411,21 @@ The system will identify likely duplicates and offer automatic handling for suff
 
 ---
 
-## DB-019 — Uncertain and invalid records remain in staging
+### DB-019 — Uncertain and invalid records remain in staging
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Statement extraction and normalization may produce incomplete, ambiguous or invalid records.
 
-### Decision
+#### Decision
 Uncertain and invalid records will be held for review in the import staging area.
 
 No subset of an import may be committed prematurely when the batch has unresolved records that prevent valid finalization.
 
-### Rationale and implications
+#### Rationale and implications
 - Users can correct extraction or mapping errors before finalization.
 - Uncertain financial data must not silently enter the ledger.
 - Import validation must cover the entire batch.
@@ -433,35 +433,35 @@ No subset of an import may be committed prematurely when the batch has unresolve
 
 ---
 
-## DB-020 — Reconciliation discrepancies block finalization
+### DB-020 — Reconciliation discrepancies block finalization
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Statement balances provide an important verification mechanism for imported account activity.
 
-### Decision
+#### Decision
 When reconciliation is available and a discrepancy is detected, the import cannot be finalized until the discrepancy is resolved.
 
-### Rationale and implications
+#### Rationale and implications
 - Avoid accepting unexplained differences in account balances.
 - Provide a clear path for investigating missing, duplicated or incorrectly extracted records.
 - Never invent adjustments merely to force a reconciliation result.
 
 ---
 
-## UX-011 — Live import activity and technical logs
+### UX-011 — Live import activity and technical logs
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Statement imports can involve several processing stages and may take time, especially when OCR or complex document extraction is required.
 
-### Decision
+#### Decision
 The import workspace will provide live processing activity and technical logs.
 
 The workspace will include three tabs:
@@ -469,7 +469,7 @@ The workspace will include three tabs:
 2. Records.
 3. Logs.
 
-### Rationale and implications
+#### Rationale and implications
 Logs should support troubleshooting and transparency. Relevant log information includes:
 - Timestamp.
 - Processing stage.
@@ -482,19 +482,19 @@ Logs must avoid unnecessary exposure of sensitive financial information. Complet
 
 ---
 
-## UX-012 — Statement-first finance workspace and restrained visualizations
+### UX-012 — Statement-first finance workspace and restrained visualizations
 
 **Status:** Approved  
 **Date:** 7 November 2026  
 **Related documents:** DOC-002, DOC-005
 
-### Context
+#### Context
 Historical spending should be captured primarily from financial statements, while users also need a practical way to plan budgets and understand spending patterns.
 
-### Decision
+#### Decision
 Statement imports are the primary route for adding past spending. Manual transaction entry remains available for cash spending and other gaps. The finance workspace will include an editable, spreadsheet-style monthly plan, with actuals alongside planned amounts. Analytics charts may use accessible native SVG components; a separate charting or UI-generation tool is not required. Large page backgrounds use the user's subtle, low-contrast accounting grid direction in both light and dark themes, while content surfaces remain clear.
 
-### Rationale and implications
+#### Rationale and implications
 - Prioritize reviewable statement data and reconciliation for historical records.
 - Keep manual entry for activity that does not appear on statements.
 - Present plans and actuals together in a finance-focused worksheet.
@@ -503,21 +503,21 @@ Statement imports are the primary route for adding past spending. Manual transac
 
 ---
 
-## DB-021 — Separate persistent import staging area
+### DB-021 — Separate persistent import staging area
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Import processing may require multiple rounds of review and correction.
 
-### Decision
+#### Decision
 Imported records will be stored in a separate staging area before entering the authoritative financial ledger.
 
 Unfinished imports must survive application closure and reopening.
 
-### Rationale and implications
+#### Rationale and implications
 - Unfinished batches do not affect account balances.
 - Users can resume interrupted imports.
 - Staging records remain separate from finalized financial records.
@@ -525,21 +525,21 @@ Unfinished imports must survive application closure and reopening.
 
 ---
 
-## DB-022 — Atomic import finalization
+### DB-022 — Atomic import finalization
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-003, DOC-004, DOC-006
 
-### Context
+#### Context
 A failed import must not leave the financial ledger partially updated.
 
-### Decision
+#### Decision
 Finalizing an import will be performed as one atomic database commit.
 
 The system must revalidate the batch and commit the applicable financial records and completion status within a single database transaction.
 
-### Rationale and implications
+#### Rationale and implications
 - If finalization fails, the ledger commit must roll back.
 - Staging information may persist incrementally before finalization.
 - A batch must not be finalized twice.
@@ -547,16 +547,16 @@ The system must revalidate the batch and commit the applicable financial records
 
 ---
 
-## DB-023 — Multi-factor duplicate detection
+### DB-023 — Multi-factor duplicate detection
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Statement formats differ, and individual fields may be missing or inconsistent.
 
-### Decision
+#### Decision
 Duplicate detection will use a hierarchy of multiple identifying factors, including:
 
 - Account identity.
@@ -567,7 +567,7 @@ Duplicate detection will use a hierarchy of multiple identifying factors, includ
 - Description or merchant.
 - Transaction type.
 
-### Rationale and implications
+#### Rationale and implications
 Matches will be classified into:
 - High-confidence duplicate.
 - Probable match requiring manual review.
@@ -579,23 +579,23 @@ Institution-specific normalization and duplicate confidence thresholds remain pe
 
 ---
 
-## DB-024 — Three reconciliation outcomes
+### DB-024 — Three reconciliation outcomes
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 Not all financial statements contain sufficient information to verify their opening and closing balances.
 
-### Decision
+#### Decision
 Reconciliation will have three distinct outcomes:
 
 1. **Reconciled:** Required balance checks agree. The batch may proceed if other validations pass.
 2. **Discrepancy detected:** A balance difference exists. Finalization is blocked until resolved.
 3. **Reconciliation unavailable:** The statement does not provide sufficient information to perform the required balance check. Other validations still apply, and the limitation must be recorded.
 
-### Rationale and implications
+#### Rationale and implications
 - Missing reconciliation information is not equivalent to failed reconciliation.
 - The system must account for statement conventions, pending transactions, fees and transaction ordering.
 - Reconciliation must not fabricate missing financial information.
@@ -603,16 +603,16 @@ Reconciliation will have three distinct outcomes:
 
 ---
 
-## DB-025 — Revised statement handling
+### DB-025 — Revised statement handling
 
 **Status:** Approved  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Context
+#### Context
 A financial institution may issue a revised statement after an earlier version has already been imported.
 
-### Decision
+#### Decision
 When a revised statement is imported, ETracker will compare it with the earlier version and ask the user how to handle the differences.
 
 The user will be able to choose:
@@ -622,7 +622,7 @@ The user will be able to choose:
 3. Merge compatible records.
 4. Review differences individually.
 
-### Rationale and implications
+#### Rationale and implications
 - Identify additions, removals and modifications.
 - Retain unchanged records without duplication.
 - Merge complementary information where compatible.
@@ -634,7 +634,7 @@ The user will be able to choose:
 
 ---
 
-## DB-026 — Local source-file retention
+### DB-026 — Local source-file retention
 
 **Status:** Approved
 **Date:** 6 November 2026
@@ -642,13 +642,13 @@ The user will be able to choose:
 
 **Owner confirmation:** Confirmed by the project owner on 7 November 2026: retain original imported statement files for 90 days from latest relevant batch activity and clean up expired source rows at startup. This is the policy implemented below; it does not claim secure physical erasure.
 
-### Context
+#### Context
 Original statement files are needed for traceability and review, while long-term retention of sensitive source files should be bounded.
 
-### Decision
+#### Decision
 Store the original uploaded bytes locally with the import batch and calculate a SHA-256 content hash. Retain and make the source downloadable for 90 days after the latest import-batch activity. Remove expired source bytes during application startup; staged and finalized financial records and import history remain intact.
 
-### Rationale and implications
+#### Rationale and implications
 - Import processing remains local and available offline.
 - Activity refreshes the retention deadline so active workspaces keep their source file.
 - Source-file expiration does not delete ledger entries, staged rows or audit history.
@@ -657,19 +657,19 @@ Store the original uploaded bytes locally with the import batch and calculate a 
 
 ---
 
-## DB-027 — Controlled revised statement resolutions
+### DB-027 — Controlled revised statement resolutions
 
 **Status:** Approved
 **Date:** 6 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Revised imports can conflict with posted imported transactions and with later manual edits to those transactions. A user must be able to apply a corrected statement while preserving audit history and ledger traceability.
 
-### Decision
+#### Decision
 Compare a newly staged statement with the finalized same-account batch selected by the user. Require row-level resolution for changed and ambiguous candidates. Permit keep-original, use-revised and compatible merge. A use-revised decision may reverse a posted imported transaction, including one the user manually edited, and apply the revised staged transaction in the same atomic finalization. The reversal links to the original and records the revision batch in its audit reason. Do not create a second reversal for an already voided or reversed original. Compatible merges may fill missing descriptions only when date, amount, type and confirmed allocations already agree. Unchanged matches remain linked to the earlier imported record and do not post twice.
 
-### Rationale and implications
+#### Rationale and implications
 - Revised imports remain staged and must pass existing validation and reconciliation gates.
 - A user explicitly choosing revised values authorizes the reversal and replacement operation.
 - Ambiguous matching candidates remain individually visible and unresolved until the user acts.
@@ -678,19 +678,19 @@ Compare a newly staged statement with the finalized same-account batch selected 
 
 ---
 
-## DB-028 — Local text extraction for selectable PDF statements
+### DB-028 — Local text extraction for selectable PDF statements
 
 **Status:** Approved
 **Date:** 6 November 2026
 **Related documents:** DOC-002, DOC-003, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 The requirements support text-based PDF statements while keeping import processing local. Generic PDFs do not provide a consistent row layout, so inferred dates and amounts cannot safely be posted without format-specific parsing.
 
-### Decision
+#### Decision
 Use locally bundled PDF.js in the app frontend for page-level selectable text extraction, including password-protected files. Prompt in the current import and retry on the existing workspace; never send, persist or log the password. Send only extracted page text to the Rust backend. Stage each non-empty text line as an uncertain record with its page and line reference. Do not infer or post date, amount, direction, category or transaction reference from generic PDF text. Users must correct each transaction line or skip non-transaction content. If a PDF contains no extractable text, retain the workspace and pass image-only pages to the local OCR workflow in `DB-037`. Cap extracted text at 100 MiB. Institution-specific PDF parsers remain separate work.
 
-### Rationale and implications
+#### Rationale and implications
 - PDF statements remain usable for manual correction without claiming a provider parser.
 - Headings, balances and summaries cannot silently become ledger entries.
 - Selectable line text is retained in the staged description for traceability.
@@ -698,87 +698,87 @@ Use locally bundled PDF.js in the app frontend for page-level selectable text ex
 
 ---
 
-## DB-029 — Refund reporting and KES-only v1 planning
+### DB-029 — Refund reporting and KES-only v1 planning
 
 **Status:** Approved
 **Date:** 7 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Refunds are represented as tagged positive ledger inflows, and the initial release is KES-only. Reports must communicate their effect without misclassifying them or changing the approved ledger representation.
 
-### Decision
+#### Decision
 - Preserve refunds as tagged income inflows with optional original-expense linkage; do not add a separate financial transaction type.
 - Analytics presents gross expenses and refunds separately and also shows net spending calculated as gross expenses minus refunds. Monthly net cash flow includes refund inflows.
 - Budget actual expense and category comparisons remain gross; refunds are not silently reassigned as income or netted against category budgets.
 - New planning and forecasting records in v1 use KES. Existing records with other currency codes are preserved and shown only in their own currency context; no exchange-rate conversion or cross-currency summation is performed.
 - Forecast income baselines and evaluations exclude tagged refunds from ordinary income; future refunds are not projected.
 
-### Rationale and implications
+#### Rationale and implications
 - Keeps the ledger and audit trail intact while making refund effects visible.
 - Leaves linked refunds’ original category attribution available for separate refund analysis without changing gross budget actuals.
 - Maintains compatibility with existing currency codes without expanding KES-only v1 or rewriting stored data.
 
-## DB-033 — Audit linked refund lifecycle on the original expense
+### DB-033 — Audit linked refund lifecycle on the original expense
 
 **Status:** Approved
 **Date:** 8 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Decision
+#### Decision
 Every linked refund keeps its own audit history and also records a corresponding event in the original expense's audit history. Record receipt, void and reversal events with the linked refund identifier and amount where applicable; receipt events also include the description for readability. Write both sides atomically with the associated ledger operation. Unlinked refunds remain auditable from their own transaction only.
 
-### Rationale and implications
+#### Rationale and implications
 Users can trace a refund from the expense it relates to while preserving an independent history for the refund transaction. Migration 0015 adds the lifecycle action names while preserving earlier audit records.
 
-## DB-034 — Discard unfinished statement workspaces
+### DB-034 — Discard unfinished statement workspaces
 
 **Status:** Approved
 **Date:** 8 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Decision
+#### Decision
 Users may discard an unfinished statement workspace. Discarding makes the workspace read-only and prevents staged-record changes or finalization; it does not delete its history or source file. Retain its source bytes under the existing 90-day retention policy, then remove them during normal expiry cleanup. Finalized workspaces cannot be discarded.
 
-### Rationale and implications
+#### Rationale and implications
 This supports safe recovery from mistaken or abandoned imports without erasing an audit trail or changing the approved source-file retention period. Migration 0016 records discard time and database triggers enforce read-only state.
 
-## DB-035 — Conservative statement duplicate review
+### DB-035 — Conservative statement duplicate review
 
 **Status:** Approved
 **Date:** 8 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Decision
+#### Decision
 Use exact account, date, transaction type and amount as a candidate signal only. Never automatically suppress or discard a candidate. Require explicit per-record confirmation or skip before finalization. Defer provider references, fuzzy matching and confidence scores until provider-specific formats are backed by sanitized statement samples.
 
-### Rationale and implications
+#### Rationale and implications
 False positives can hide legitimate repeated purchases, while false negatives can create duplicate ledger entries. The current review-first workflow favors transparency and explicit user choice. The candidate signal is a baseline, not a claim that the row is a duplicate.
 
-## DB-036 — First Windows preview distribution
+### DB-036 — First Windows preview distribution
 
 **Status:** Approved
 **Date:** 8 November 2026
 **Related documents:** DOC-006, DOC-007
 
-### Decision
+#### Decision
 For the 0.1.x preview, produce unsigned Windows x64 MSI and NSIS installers. Treat MSI as the primary managed-install option and NSIS as an alternate setup package. Use SemVer with `vMAJOR.MINOR.PATCH` source tags; keep preview releases in `0.x`. Updates are manual and versioned. CI may build and retain installer artifacts for 30 days, but must not publish a public release automatically. Do not claim stable status until install/upgrade, backup file selection, OS support and the other release checks are verified.
 
-### Rationale and implications
+#### Rationale and implications
 This makes the first product build installable while avoiding reliance on an unconfigured signing identity or release service. Unsigned packages may show a Windows publisher warning. A separate later decision is needed before public distribution or automatic updates.
 
 ---
 
-## DB-030 — Encrypted local backup and restore
+### DB-030 — Encrypted local backup and restore
 
 **Status:** Approved
 **Date:** 7 November 2026
 **Related documents:** DOC-002, DOC-004, DOC-005, DOC-006, DOC-007
 
-### Context
+#### Context
 The application stores financial records and retained statement source files locally. Users need a portable recovery copy without exposing that data in an unprotected backup file.
 
-### Decision
+#### Decision
 - Users explicitly create and download a complete SQLite backup; ETracker does not keep a separate backup archive or impose a retention period on downloaded files.
 - Encrypt backups with AES-256-GCM and derive the encryption key using PBKDF2-HMAC-SHA256 with 600,000 iterations, a random per-backup salt and nonce. Require a passphrase of at least 12 characters. Never save or transmit the passphrase; a forgotten passphrase cannot be recovered.
 - Restore only after authenticating and validating the database. Apply supported older migrations to an isolated in-memory copy, reject unsupported future schemas, run integrity and foreign-key checks, then replace the current database.
@@ -787,7 +787,7 @@ The application stores financial records and retained statement source files loc
 - Before database replacement, preserve a validated rollback copy and recover an interrupted replacement at startup. Attachment files are re-encrypted on restore.
 - Opening an attachment in an external application creates a temporary decrypted copy, removed at next startup or through Settings. Physical erasure from filesystem snapshots or SSD blocks is not guaranteed.
 
-### Rationale and implications
+#### Rationale and implications
 - Authenticated encryption protects downloaded copies against disclosure and tampering.
 - Isolated validation and migration ensure invalid files and unsupported schemas are rejected before replacement begins.
 - Backups and restores currently buffer the database in memory and pass base64 data over local IPC; large database behavior requires desktop validation and may need a streaming/size-limit design.
@@ -795,38 +795,38 @@ The application stores financial records and retained statement source files loc
 
 ---
 
-## DB-031 — Privacy-safe diagnostic export
+### DB-031 — Privacy-safe diagnostic export
 
 **Status:** Approved
 **Date:** 7 November 2026
 **Related documents:** DOC-005, DOC-006, DOC-007
 
-### Decision
+#### Decision
 The encrypted local database may retain up to 100 recent diagnostic events from a fixed allowlist, with automatic cleanup after 30 days. Events use fixed codes and timestamps only; do not record free-form, financial, account, statement, attachment or personal data. Settings may create a user-requested local JSON support report containing application/platform versions, SQLite/schema versions, redacted database integrity and foreign-key status, and recent allowlisted events. The report is saved only where the user chooses and is never transmitted by ETracker.
 
-### Rationale and implications
+#### Rationale and implications
 This offers useful first-line support details while limiting sensitive data exposure. It does not replace detailed local integrity results or desktop workflow verification.
 
 ---
 
-## DB-032 — Statement source-file size limit
+### DB-032 — Statement source-file size limit
 
 **Status:** Approved  
 **Date:** 7 November 2026  
 **Related documents:** DOC-004, DOC-006
 
-### Context
+#### Context
 Statement source files are read into memory, passed to the local desktop backend, and retained in the database for up to 90 days. Unbounded inputs can cause high memory and storage use.
 
-### Decision
+#### Decision
 Limit each imported statement source file to 25 MiB. Reject larger files in the interface before reading them and enforce the same limit in the application service before saving a batch. For ZIP-based Excel workbooks, cap the total uncompressed entry size at 100 MiB before parsing; legacy OLE `.xls` files remain protected by the compressed source limit and parser validation. Users can divide larger statements into smaller files. At startup, remove expired source BLOB rows with SQLite secure-delete enabled, then request a truncate checkpoint of the WAL. This reduces recoverable data in SQLite pages and the WAL but is not a physical-erasure guarantee.
 
-### Rationale and implications
+#### Rationale and implications
 - Bound routine memory, IPC and retained database use for local statement imports.
 - Keep the limit consistent between user interface and backend validation.
 - The workbook cap bounds declared uncompressed entry sizes without extracting archive contents to disk. PDF parser memory behavior remains subject to separate review.
 
-## DB-037 — Offline OCR for scanned statement PDFs
+### DB-037 — Offline OCR for scanned statement PDFs
 
 **Status:** Approved and implemented
 
@@ -834,10 +834,10 @@ Limit each imported statement source file to 25 MiB. Reject larger files in the 
 
 **Related documents:** DOC-001, DOC-003, DOC-004, DOC-005, DOC-006
 
-### Decision
+#### Decision
 Use PDF.js to render image-only PDF pages and Tesseract.js with its bundled English `best_int` trained data to recognize text locally in the frontend. Bundle the worker, WebAssembly core variants and model with the application; OCR must not fetch code or trained data from a network service. Reuse one OCR worker per PDF, report page-level progress, and terminate it after extraction. Selectable text continues through PDF.js. Stage both paths as uncertain page/line review text; do not infer dates, amounts, types, categories or references from OCR output and never auto-post OCR results. Limit each PDF to 200 pages and combined extracted text to 100 MiB. Scanned text in languages other than English is unsupported or may be inaccurate.
 
-### Rationale and implications
+#### Rationale and implications
 - Local processing preserves the import privacy and offline requirements.
 - A real Edge desktop workflow verified OCR of a generated scanned statement fixture and staging as uncertain text.
 - Recognition quality varies with scan resolution, orientation, contrast and language; users must inspect every result. Provider-specific field extraction remains separate work.
@@ -845,7 +845,7 @@ Use PDF.js to render image-only PDF pages and Tesseract.js with its bundled Engl
 
 ---
 
-## DB-038 — Savings withdrawal ledger behavior
+### DB-038 — Savings withdrawal ledger behavior
 
 **Status:** Approved and implemented
 
@@ -853,17 +853,17 @@ Use PDF.js to render image-only PDF pages and Tesseract.js with its bundled Engl
 
 **Related documents:** DOC-002, DOC-004, DOC-006
 
-### Decision
+#### Decision
 Withdrawals are permitted only from active goals linked to active, same-currency accounts. A withdrawal creates an expense transaction and negative account entry atomically, cannot exceed either the goal's available saved balance or the linked account balance, and reduces the goal's actual savings. Voiding or reversing the expense restores the amount to the goal balance. A withdrawal transaction cannot be edited independently of its goal linkage.
 
-### Rationale and implications
+#### Rationale and implications
 - Goal withdrawals must reflect real cash movement in both the ledger and account balance.
 - Reuse ordinary transaction void/reversal behavior to preserve audit history and consistent balances.
 - Manual contributions remain goal-only records; they do not create an account movement.
 
 ---
 
-## DB-039 — Encrypt local financial data at rest
+### DB-039 — Encrypt local financial data at rest
 
 **Status:** Approved and implemented
 
@@ -871,10 +871,10 @@ Withdrawals are permitted only from active goals linked to active, same-currency
 
 **Related documents:** DOC-004, DOC-007
 
-### Decision
+#### Decision
 Encrypt the live Windows database with SQLCipher using a random key protected by current-user DPAPI. Encrypt managed attachment bytes with AES-256-GCM. Migrate legacy plaintext database and attachment data at startup without replacing existing encrypted data when the protected key is missing or invalid. Encrypted passphrase backups are the recovery route if the Windows profile or protected key is lost. Before backup restore replaces the current database, preserve and validate a rollback copy; recover an interrupted replacement at startup. Opening an attachment in an external application may create a temporary decrypted copy, removed at next startup or through Settings. Do not promise physical erasure from filesystem snapshots or SSD blocks.
 
-### Rationale and implications
+#### Rationale and implications
 - Protect local financial data at rest while retaining offline operation and avoiding a service-managed key.
 - Tie key access to the current Windows user; make encrypted backup recovery requirements explicit.
 - Legacy migration and backup restore must preserve recoverability and never treat a missing key as authorization to overwrite an existing encrypted database.
@@ -882,7 +882,7 @@ Encrypt the live Windows database with SQLCipher using a random key protected by
 
 ---
 
-## DB-040 — Initial reporting basis and fiscal year
+### DB-040 — Initial reporting basis and fiscal year
 
 **Status:** Approved
 
@@ -890,17 +890,17 @@ Encrypt the live Windows database with SQLCipher using a random key protected by
 
 **Related documents:** DOC-002, DOC-004, DOC-007
 
-### Decision
+#### Decision
 Use KES as the initial reporting currency, cash-basis accounting for actuals, and a fiscal year starting 1 January. Preserve records in other currencies without conversion or cross-currency aggregation. The initial release uses the fixed January start; user-selectable fiscal-year starts are not part of this release.
 
-### Rationale and implications
+#### Rationale and implications
 - Keep initial reporting consistent with the KES planning and forecasting scope.
 - Cash-basis actuals are derived from posted ledger transactions rather than accrued obligations.
 - January aligns the fiscal year with the calendar year and the current calendar-quarter navigation.
 
 ---
 
-## DB-041 — Header-aware local PDF table import
+### DB-041 — Header-aware local PDF table import
 
 **Status:** Implemented
 
@@ -908,10 +908,10 @@ Use KES as the initial reporting currency, cash-basis accounting for actuals, an
 
 **Related documents:** DOC-002, DOC-003, DOC-004
 
-### Decision
+#### Decision
 When selectable PDF text contains recognizable table headers for date/time, details and transaction amounts, detect the columns from their page positions and stage only dated rows with a clear transaction amount. For the supported M-PESA layout, use Paid In or Withdrawn values and never use the Balance column as a transaction amount. Infer income or expense only when a Completed row has exactly one non-zero Paid In or Withdrawn value. Such rows remain pending until the user explicitly bulk-confirms eligible, unmatched records; ambiguous rows and possible duplicates stay in individual review. Confirmation does not post transactions; only finalization does. Categories remain optional. If table structure is not recognized, retain the generic uncertain PDF text-review path.
 
-### Rationale and implications
+#### Rationale and implications
 - M-PESA statements contain explanatory text, summaries and running balances alongside transaction rows; staging every text line or taking the last number can create incorrect records.
 - Table parsing runs locally on extracted PDF text. Passwords are not sent to Rust, persisted or logged.
 - Rows without a clear table amount are not staged and are counted in the import result.
@@ -920,7 +920,7 @@ When selectable PDF text contains recognizable table headers for date/time, deta
 
 ---
 
-## DB-042 — Signed desktop update checks
+### DB-042 — Signed desktop update checks
 
 **Status:** Implemented; release key setup and end-to-end release verification remain
 
@@ -928,10 +928,10 @@ When selectable PDF text contains recognizable table headers for date/time, deta
 
 **Related documents:** DOC-007
 
-### Decision
+#### Decision
 At startup, the desktop app checks the latest published GitHub release for a newer Tauri-signed Windows build. A failed or offline check is silent. The user chooses whether to install or defer an available update. Tagged builds create draft releases containing signed MSI/NSIS updater artifacts and the update manifest; a release owner reviews and publishes the draft. The updater public key is fixed in the app. The private key is held only in protected local storage and GitHub Actions secrets. Existing app builds without updater support require one manual installation of an updater-enabled version before subsequent releases can be detected.
 
-### Rationale and implications
+#### Rationale and implications
 - Verify update contents cryptographically and keep the financial app usable while offline.
 - Preserve review before any update release is publicly discoverable.
 - Losing or exposing the private signing key prevents trusted updates or compromises the update channel; maintain a protected backup and never commit it. The current generated key has no passphrase, so protect its local copy and GitHub secret carefully.
@@ -939,21 +939,21 @@ At startup, the desktop app checks the latest published GitHub release for a new
 
 ---
 
-# 5. Approved Budgeting, Savings and Subscription Decisions
+## 5. Approved Budgeting, Savings and Subscription Decisions
 
-## ADR-011 — Monthly budgets are independent planning instances
+### ADR-011 — Monthly budgets are independent planning instances
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Users need reusable monthly budgets but must also be able to adapt each month to changing financial circumstances.
 
-### Decision
+#### Decision
 ETracker will support reusable budget templates that generate independent monthly budget instances.
 
-### Rationale and implications
+#### Rationale and implications
 - A reusable template can be used to create a new monthly plan.
 - Each generated month is an independent copy.
 - Editing one month's budget must not alter previous or future budget instances.
@@ -962,16 +962,16 @@ ETracker will support reusable budget templates that generate independent monthl
 
 ---
 
-## ADR-012 — Separate planned, actual and unallocated financial amounts
+### ADR-012 — Separate planned, actual and unallocated financial amounts
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Planned spending and savings should not be confused with actual financial activity.
 
-### Decision
+#### Decision
 ETracker will distinguish:
 - Planned income.
 - Actual income.
@@ -982,7 +982,7 @@ ETracker will distinguish:
 - Unallocated surplus.
 - Variances between planned and actual amounts.
 
-### Rationale and implications
+#### Rationale and implications
 - A budget is a plan, not a financial transaction.
 - Planned savings must not automatically be reported as money already saved.
 - Unallocated surplus must remain distinguishable from actual savings.
@@ -990,21 +990,21 @@ ETracker will distinguish:
 
 ---
 
-## ADR-013 — Savings are a distinct financial planning concept
+### ADR-013 — Savings are a distinct financial planning concept
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-004, DOC-005, DOC-006
 
-### Context
+#### Context
 Savings are important to the user's overall financial position and should be tracked alongside income, expenses and budgets.
 
-### Decision
+#### Decision
 ETracker will support savings goals, intended savings and actual savings.
 
 Actual savings must represent genuine money set aside or explicitly recorded as savings.
 
-### Rationale and implications
+#### Rationale and implications
 - Users can define savings goals and track progress.
 - Savings contributions can be associated with goals.
 - Intended savings and actual savings remain separate.
@@ -1016,19 +1016,19 @@ The exact relationship between savings goals, contributions and ledger entries r
 
 ---
 
-## ADR-014 — Subscription obligations are separate from actual payments
+### ADR-014 — Subscription obligations are separate from actual payments
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-003, DOC-004, DOC-005
 
-### Context
+#### Context
 Recurring financial obligations need to be planned and monitored without creating transactions before money actually moves.
 
-### Decision
+#### Decision
 Subscription records will represent projected or expected obligations. Actual subscription payments will be represented by separate financial transactions.
 
-### Rationale and implications
+#### Rationale and implications
 - Subscription projections must not be counted as actual expenses.
 - Actual payments must be recorded in the financial ledger.
 - Subscription records can support budgeting and reminders.
@@ -1036,23 +1036,23 @@ Subscription records will represent projected or expected obligations. Actual su
 
 ---
 
-## ADR-015 — Three primary reminder categories
+### ADR-015 — Three primary reminder categories
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-002, DOC-005, DOC-007
 
-### Context
+#### Context
 The application needs reminders that support consistent financial management without overwhelming the user.
 
-### Decision
+#### Decision
 The initial reminder categories will cover:
 
 1. Subscription reminders.
 2. Statement import reminders.
 3. Forecast evaluation reminders.
 
-### Rationale and implications
+#### Rationale and implications
 - Users can be reminded about recurring obligations.
 - Statement imports can be prompted according to a configurable cadence.
 - Forecasts can be evaluated against actual financial activity.
@@ -1062,18 +1062,18 @@ The user's preferred weekly, fortnightly or monthly import reminder cadence rema
 
 ---
 
-# 6. Approved UI/UX Direction
+## 6. Approved UI/UX Direction
 
-## ADR-016 — Light, dark and system theme support
+### ADR-016 — Light, dark and system theme support
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-005
 
-### Context
+#### Context
 The application should provide a comfortable and consistent visual experience in different environments.
 
-### Decision
+#### Decision
 ETracker will support:
 - Light theme.
 - Dark theme.
@@ -1081,7 +1081,7 @@ ETracker will support:
 
 The initial default will follow the operating system's appearance preference, with a user override available.
 
-### Rationale and implications
+#### Rationale and implications
 - Support different working environments.
 - Maintain consistent information hierarchy across themes.
 - Validate contrast and readability in both themes.
@@ -1090,23 +1090,23 @@ Exact production colours remain subject to visual and accessibility testing.
 
 ---
 
-## ADR-017 — Professional, restrained financial interface
+### ADR-017 — Professional, restrained financial interface
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-005
 
-### Context
+#### Context
 ETracker is intended to be a serious financial management tool. Its interface should prioritize clarity and trust rather than decorative complexity.
 
-### Decision
+#### Decision
 The visual direction will be professional, clear and financially oriented.
 
 The interface should avoid excessive card-based layouts and generic template aesthetics.
 
 A subtle spreadsheet-inspired grid may be used as a background or navigation detail, provided it does not compete with financial information.
 
-### Rationale and implications
+#### Rationale and implications
 - Financial figures remain easy to scan.
 - Navigation and data hierarchy take priority over decoration.
 - Visual elements should support comprehension.
@@ -1114,16 +1114,16 @@ A subtle spreadsheet-inspired grid may be used as a background or navigation det
 
 ---
 
-## ADR-018 — Consistent financial colour semantics
+### ADR-018 — Consistent financial colour semantics
 
 **Status:** Approved direction  
 **Date:** 4 November 2026  
 **Related documents:** DOC-005
 
-### Context
+#### Context
 Financial information benefits from consistent visual cues, particularly when users compare income, expenses, savings and warnings.
 
-### Decision
+#### Decision
 The interface will use consistent colour semantics:
 
 - Green: income, positive financial values and savings progress.
@@ -1132,18 +1132,18 @@ The interface will use consistent colour semantics:
 - Amber: warnings and attention states.
 - Neutral colours: general content and supporting information.
 
-### Rationale and implications
+#### Rationale and implications
 - Users can recognize financial information more easily.
 - Colour must never be the only way to communicate meaning.
 - Text, labels, icons and other indicators must also convey important states.
 
 ---
 
-# 7. Provisional Technology and Implementation Directions
+## 7. Provisional Technology and Implementation Directions
 
 The following are the current preferred technical choices. They are **not yet final approved technology decisions** because the required environment, dependency, library and implementation evaluations have not been completed.
 
-## PROV-001 — Desktop application framework
+### PROV-001 — Desktop application framework
 
 **Status:** Provisional
 
@@ -1160,7 +1160,7 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-## PROV-002 — Frontend framework
+### PROV-002 — Frontend framework
 
 **Status:** Provisional
 
@@ -1176,7 +1176,7 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-## PROV-003 — Backend language
+### PROV-003 — Backend language
 
 **Status:** Provisional
 
@@ -1192,7 +1192,7 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-## PROV-004 — Local database
+### PROV-004 — Local database
 
 **Status:** Provisional
 
@@ -1209,7 +1209,7 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-## PROV-005 — Styling framework
+### PROV-005 — Styling framework
 
 **Status:** Provisional
 
@@ -1225,7 +1225,7 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-## PROV-006 — Rust-managed database access
+### PROV-006 — Rust-managed database access
 
 **Status:** Provisional
 
@@ -1241,18 +1241,18 @@ The following are the current preferred technical choices. They are **not yet fi
 
 ---
 
-# 8. Pending Decisions and Design Investigations
+## 8. Pending Decisions and Design Investigations
 
 The following matters require additional research, technical validation or explicit approval before they become binding implementation decisions.
 
-## 8.1 Financial database and import processing
+### 8.1 Financial database and import processing
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
 | PEND-001 | Final physical SQLite schema and relationships | High | DOC-004 |
 | PEND-002 | Institution-specific statement normalization | High | DOC-004 |
 
-## 8.2 User interface and experience
+### 8.2 User interface and experience
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
@@ -1263,7 +1263,7 @@ The following matters require additional research, technical validation or expli
 | PEND-015 | Notification presentation and interaction | Medium | DOC-005 |
 | PEND-016 | Responsive behaviour specifications beyond the adopted accessibility target | Medium | DOC-005 |
 
-## 8.3 Testing and quality assurance
+### 8.3 Testing and quality assurance
 
 `PEND-017` and `PEND-018` were resolved on 8 November 2026. The repository uses Vitest and React Testing Library, Rust's test framework and rustfmt, with Selenium WebDriver, tauri-driver and Microsoft Edge for Windows desktop E2E. `.github/workflows/ci.yml` runs formatting, frontend tests/build and Rust tests on Windows for pushes and pull requests. The workflow is configured but its first hosted GitHub run has not yet been observed; installer, native desktop and accessibility checks remain outside CI.
 
@@ -1274,7 +1274,7 @@ The following matters require additional research, technical validation or expli
 
 `PEND-008` was resolved by `DB-037` on 8 November 2026; manual OCR accuracy and language coverage remain verification limits, not an open library-selection decision.
 
-## 8.4 Deployment and maintenance
+### 8.4 Deployment and maintenance
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
@@ -1284,7 +1284,7 @@ The following matters require additional research, technical validation or expli
 
 ---
 
-# 9. Decision Governance and Change Management
+## 9. Decision Governance and Change Management
 
 Decisions recorded here should remain consistent with the SRS, architecture, database, UI/UX, testing and deployment documentation.
 
@@ -1427,7 +1427,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 **Reference:** [Tauri 2 — Windows Code Signing](https://v2.tauri.app/distribute/sign/windows/).
 
-# 10. Current Decision Status Summary
+## 10. Current Decision Status Summary
 
 | Category | Status |
 |---|---|

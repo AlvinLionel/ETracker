@@ -19,7 +19,7 @@ The SRS serves as the primary reference for determining what the application mus
 
 ### 1.2 Scope
 
-ETracker is initially a Windows desktop application designed to manage personal financial information across multiple accounts.
+ETracker is a local-first desktop application for managing personal financial information across multiple accounts. Windows x64 is the primary release target; Linux x64 packages are available as an early preview and still require native-desktop verification.
 
 The application must support:
 - Financial account management.
@@ -38,7 +38,7 @@ The application must support:
 
 Core financial functionality must operate offline.
 
-Future Linux support and cloud synchronization are architectural directions, not requirements for the initial release.
+Cloud synchronization is not part of the initial release. Linux support is currently an early preview rather than a release-verified platform.
 
 ### 1.3 Intended Audience
 
@@ -109,12 +109,12 @@ The application should provide understandable financial information without requ
 ### 2.3 Operating Environment
 
 Initial target:
-- Windows desktop.
+- Windows x64 desktop release; Linux x64 early preview.
 - Local SQLite database.
 - Local attachment storage.
 - Internet connection optional for core functionality.
 
-The architecture should avoid unnecessary operating-system dependencies and consider future Linux compatibility.
+The architecture should avoid unnecessary operating-system dependencies and keep platform-specific behavior isolated for Windows and Linux.
 
 ### 2.4 System Constraints
 
@@ -129,7 +129,7 @@ The architecture should avoid unnecessary operating-system dependencies and cons
 
 ---
 
-# 3. Functional Requirements
+## 3. Functional Requirements
 
 Priority definitions:
 
@@ -139,7 +139,7 @@ Priority definitions:
 
 The priorities below are working classifications and may be refined through implementation planning.
 
-## 3.1 Dashboard and Financial Overview
+### 3.1 Dashboard and Financial Overview
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -156,7 +156,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-011 | The system shall allow financial summaries to be filtered by period and relevant account or category. | P1 |
 | FR-012 | The system shall disclose when displayed financial information is incomplete, outdated or unreconciled. | P0 |
 
-## 3.2 Account Management
+### 3.2 Account Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -172,7 +172,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-022 | The system shall support account archiving without destroying associated financial history. | P1 |
 | FR-023 | The system shall prevent transactions from being silently detached from archived or otherwise inactive accounts. | P0 |
 
-## 3.3 Transaction Management
+### 3.3 Transaction Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -199,7 +199,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-044 | The system shall preserve financial history when transactions are voided or reversed. | P0 |
 | FR-045 | The system shall prevent voided transactions from affecting account balances. | P0 |
 
-## 3.4 Ledger and Financial Processing
+### 3.4 Ledger and Financial Processing
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -215,9 +215,9 @@ The priorities below are working classifications and may be refined through impl
 | FR-055 | Financial corrections involving multiple related records shall be atomic. | P0 |
 | FR-056 | Historical balance calculations shall exclude voided transactions. | P0 |
 
-## 3.5 Statement and File Imports
+### 3.5 Statement and File Imports
 
-### 3.5.1 Import Sources
+#### 3.5.1 Import Sources
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -229,7 +229,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-062 | The system shall support format-specific extraction and processing adapters. | P0 |
 | FR-063 | The system shall preserve original source files and relevant source information. | P0 |
 
-### 3.5.2 Extraction and Interpretation
+#### 3.5.2 Extraction and Interpretation
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -243,7 +243,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-071 | The system shall support user correction of uncertain extracted values. | P0 |
 | FR-072 | The system shall identify extraction failures and incomplete records. | P0 |
 
-### 3.5.3 Excel and Spreadsheet Interpretation
+#### 3.5.3 Excel and Spreadsheet Interpretation
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -259,7 +259,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-082 | The system shall provide a preview of interpreted financial records. | P0 |
 | FR-083 | The system shall preserve relevant source worksheet and row references. | P1 |
 
-### 3.5.4 Import Staging and Validation
+#### 3.5.4 Import Staging and Validation
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -278,7 +278,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-096 | The system shall preserve unfinished import batches when the application closes. | P0 |
 | FR-097 | The system shall prevent unfinished staging batches from affecting financial calculations. | P0 |
 
-### 3.5.5 Reconciliation
+#### 3.5.5 Reconciliation
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -291,7 +291,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-104 | The system shall not invent financial adjustments to force reconciliation agreement. | P0 |
 | FR-105 | The system shall account for relevant statement conventions, fees, pending transactions and transaction ordering. | P1 |
 
-### 3.5.6 Atomic Import Finalization
+#### 3.5.6 Atomic Import Finalization
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -302,7 +302,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-110 | The system shall prevent the same batch from being finalized more than once. | P0 |
 | FR-111 | The system shall maintain import history after successful finalization. | P0 |
 
-### 3.5.7 Revised Statements
+#### 3.5.7 Revised Statements
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -316,7 +316,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-119 | Revised statement changes shall be staged and revalidated before finalization. | P0 |
 | FR-120 | Revised imports shall use controlled financial corrections rather than destructive historical replacement. | P0 |
 
-## 3.6 Income Management
+### 3.6 Income Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -328,7 +328,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-126 | The system shall support configurable income categories. | P1 |
 | FR-127 | The system shall distinguish actual income from expected income. | P0 |
 
-## 3.7 Budgeting and Financial Planning
+### 3.7 Budgeting and Financial Planning
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -349,7 +349,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-142 | The system shall distinguish planned, actual and unallocated amounts. | P0 |
 | FR-143 | The system shall support independent budget periods and historical review. | P0 |
 
-## 3.8 Savings Management
+### 3.8 Savings Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -365,7 +365,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-153 | The system shall display savings progress against goals. | P1 |
 | FR-154 | The system shall retain historical savings information. | P1 |
 
-## 3.9 Subscription Management
+### 3.9 Subscription Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -381,7 +381,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-164 | The system shall preserve relevant subscription history when terms change. | P1 |
 | FR-165 | The system shall support upcoming subscription reminders. | P0 |
 
-## 3.10 Analytics and Reporting
+### 3.10 Analytics and Reporting
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -398,7 +398,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-176 | The system shall support what-if financial simulations. | P2 |
 | FR-177 | What-if simulations shall remain separate from authoritative financial records. | P0 |
 
-## 3.11 Forecasting
+### 3.11 Forecasting
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -420,7 +420,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-193 | Optional external AI-assisted analysis shall require explicit user consent. | P1 |
 | FR-194 | The application shall remain useful when external AI services are unavailable or disabled. | P0 |
 
-## 3.12 Notifications and Reminders
+### 3.12 Notifications and Reminders
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -435,7 +435,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-203 | The system shall distinguish retrospective alerts from ordinary scheduled reminders. | P1 |
 | FR-204 | Unusual spending notifications shall not automatically classify a transaction as fraudulent or unnecessary. | P0 |
 
-## 3.13 Attachments and Supporting Documents
+### 3.13 Attachments and Supporting Documents
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -444,7 +444,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-207 | The system shall retain attachments when associated transactions are edited or voided. | P0 |
 | FR-208 | The system shall report missing or inaccessible attachment files. | P1 |
 
-## 3.14 Settings, Audit and Data Management
+### 3.14 Settings, Audit and Data Management
 
 | ID | Requirement | Priority |
 |---|---|---|
@@ -469,7 +469,7 @@ These capabilities must be covered by the detailed database, architecture and de
 
 ---
 
-# 4. Business Rules
+## 4. Business Rules
 
 | ID | Business Rule |
 |---|---|
@@ -502,9 +502,9 @@ These capabilities must be covered by the detailed database, architecture and de
 
 ---
 
-# 5. Non-Functional Requirements
+## 5. Non-Functional Requirements
 
-## 5.1 Financial Accuracy and Data Integrity
+### 5.1 Financial Accuracy and Data Integrity
 
 | ID | Requirement |
 |---|---|
@@ -517,7 +517,7 @@ These capabilities must be covered by the detailed database, architecture and de
 | NFR-007 | Historical calculations shall apply correct transaction effective dates and statuses. |
 | NFR-008 | Import finalization shall prevent partial authoritative ledger commits. |
 
-## 5.2 Offline Availability
+### 5.2 Offline Availability
 
 | ID | Requirement |
 |---|---|
@@ -526,7 +526,7 @@ These capabilities must be covered by the detailed database, architecture and de
 | NFR-011 | Local analytics and forecasting shall not require remote processing. |
 | NFR-012 | Offline operation shall not silently disable essential financial functionality. |
 
-## 5.3 Performance
+### 5.3 Performance
 
 | ID | Requirement |
 |---|---|
@@ -537,7 +537,7 @@ These capabilities must be covered by the detailed database, architecture and de
 
 The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 staged statement rows on a documented Windows reference device. Record dataset size and median/p95 for startup, search, dashboard, statement extraction/finalization, reconciliation, and backup/restore. Do not assign absolute thresholds to operations other than NFR-013/014 until representative measurements establish achievable limits. Operations expected to exceed 10 seconds shall show progress or meaningful status and keep the interface responsive. See the [decision log](decisions/decision-log.md) and [performance testing plan](06-testing-and-qa.md).
 
-## 5.4 Security and Privacy
+### 5.4 Security and Privacy
 
 | ID | Requirement |
 |---|---|
@@ -549,7 +549,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 | NFR-022 | The active database and managed attachment contents shall be encrypted at rest using the approved platform key-protection design. |
 | NFR-023 | Sensitive credentials and external service configuration shall be handled securely. |
 
-## 5.5 Reliability and Recovery
+### 5.5 Reliability and Recovery
 
 | ID | Requirement |
 |---|---|
@@ -560,7 +560,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 | NFR-028 | Restoration shall protect existing data from accidental irreversible replacement. |
 | NFR-029 | Database and attachment references shall be checked for consistency. |
 
-## 5.6 Usability and Accessibility
+### 5.6 Usability and Accessibility
 
 | ID | Requirement |
 |---|---|
@@ -571,7 +571,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 | NFR-034 | The interface shall support light and dark themes. |
 | NFR-035 | The interface shall provide understandable empty, loading, success and error states. |
 
-## 5.7 Maintainability and Extensibility
+### 5.7 Maintainability and Extensibility
 
 | ID | Requirement |
 |---|---|
@@ -584,9 +584,9 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 
 ---
 
-# 6. Major User Workflows
+## 6. Major User Workflows
 
-## 6.1 Account Creation
+### 6.1 Account Creation
 
 1. User opens account management.
 2. User creates an account.
@@ -597,7 +597,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 
 The opening balance must not appear as ordinary income.
 
-## 6.2 Manual Transaction Entry
+### 6.2 Manual Transaction Entry
 
 1. User selects transaction entry.
 2. User chooses transaction type.
@@ -608,7 +608,7 @@ The opening balance must not appear as ordinary income.
 7. The system records the financial event and account entries.
 8. Account balances and relevant reports update.
 
-## 6.3 Financial Statement Import
+### 6.3 Financial Statement Import
 
 1. User selects a statement or supported file.
 2. The system identifies its format.
@@ -627,7 +627,7 @@ The opening balance must not appear as ordinary income.
 
 If a mandatory validation fails, the authoritative ledger remains unchanged.
 
-## 6.4 Revised Statement Import
+### 6.4 Revised Statement Import
 
 1. User selects a previously imported statement or supplies a revised version.
 2. The system identifies the earlier import.
@@ -640,7 +640,7 @@ If a mandatory validation fails, the authoritative ledger remains unchanged.
 9. The user confirms finalization.
 10. The system applies the approved changes atomically while preserving historical records.
 
-## 6.5 Monthly Budget Creation
+### 6.5 Monthly Budget Creation
 
 1. User creates or selects a reusable budget template.
 2. User selects a financial period.
@@ -652,7 +652,7 @@ If a mandatory validation fails, the authoritative ledger remains unchanged.
 
 Editing the budget must not create or alter financial transactions.
 
-## 6.6 Savings Tracking
+### 6.6 Savings Tracking
 
 1. User establishes a savings goal or allocation.
 2. The system records intended savings separately from actual savings.
@@ -663,7 +663,7 @@ Editing the budget must not create or alter financial transactions.
 
 The system must avoid double-counting contributions already represented in account balances.
 
-## 6.7 Subscription Management
+### 6.7 Subscription Management
 
 1. User creates a subscription.
 2. User enters amount, frequency, next due date and payment information.
@@ -673,7 +673,7 @@ The system must avoid double-counting contributions already represented in accou
 6. The subscription may be paused, changed or cancelled.
 7. Relevant history remains available.
 
-## 6.8 Forecast Generation and Evaluation
+### 6.8 Forecast Generation and Evaluation
 
 1. User requests a forecast or the scheduled generation process runs.
 2. The system gathers relevant historical and current financial information.
@@ -688,9 +688,9 @@ Optional external AI analysis requires explicit consent.
 
 ---
 
-# 7. Interface Requirements
+## 7. Interface Requirements
 
-## 7.1 User Interface
+### 7.1 User Interface
 
 The application shall provide a desktop-oriented interface with clear navigation across the major financial modules.
 
@@ -707,7 +707,7 @@ The interface shall support:
 - Notifications.
 - Settings.
 
-## 7.2 Import Interface
+### 7.2 Import Interface
 
 The import workspace shall provide distinct views for:
 
@@ -717,7 +717,7 @@ The import workspace shall provide distinct views for:
 
 The interface shall communicate whether a batch is staged, awaiting review, ready for finalization, completed or failed.
 
-## 7.3 Financial Visualization
+### 7.3 Financial Visualization
 
 Financial charts and summaries shall:
 - Identify their reporting period.
@@ -727,7 +727,7 @@ Financial charts and summaries shall:
 - Avoid misleading visual representations.
 - Allow inspection of underlying records where appropriate.
 
-## 7.4 Notifications
+### 7.4 Notifications
 
 Notifications shall distinguish subscription reminders, statement import reminders and forecast evaluation reminders.
 
@@ -735,9 +735,9 @@ Warnings and unusual activity alerts shall be distinguishable from routine remin
 
 ---
 
-# 8. Data Requirements
+## 8. Data Requirements
 
-## 8.1 Financial Records
+### 8.1 Financial Records
 
 The system shall preserve:
 - Transaction identity.
@@ -751,7 +751,7 @@ The system shall preserve:
 - Record status.
 - Relevant audit information.
 
-## 8.2 Import Records
+### 8.2 Import Records
 
 The system shall preserve:
 - Original source file.
@@ -764,7 +764,7 @@ The system shall preserve:
 - Processing history.
 - Finalization status.
 
-## 8.3 Budget and Forecast Records
+### 8.3 Budget and Forecast Records
 
 The system shall distinguish:
 - Reusable budget templates.
@@ -777,7 +777,7 @@ The system shall distinguish:
 - Forecast snapshots.
 - Forecast evaluation results.
 
-## 8.4 Attachment Records
+### 8.4 Attachment Records
 
 Attachment metadata shall be stored in the database while attachment contents remain in application-managed local file storage.
 
@@ -785,7 +785,7 @@ Database and attachment backups must remain coordinated.
 
 ---
 
-# 9. Acceptance Criteria
+## 9. Acceptance Criteria
 
 These criteria describe essential outcomes that must be demonstrated during testing.
 
@@ -814,9 +814,9 @@ Additional acceptance coverage shall be derived for backup and restoration, atta
 
 ---
 
-# 10. Assumptions, Dependencies and Constraints
+## 10. Assumptions, Dependencies and Constraints
 
-## 10.1 Assumptions
+### 10.1 Assumptions
 
 - The initial release targets Windows desktop.
 - KES is the initial currency.
@@ -829,7 +829,7 @@ Additional acceptance coverage shall be derived for backup and restoration, atta
 - Users may manually correct extracted information.
 - The application must remain useful without external services.
 
-## 10.2 Dependencies
+### 10.2 Dependencies
 
 Implementation may depend on:
 - Desktop framework capabilities.
@@ -843,7 +843,7 @@ Implementation may depend on:
 
 Dependencies must be evaluated before being adopted.
 
-## 10.3 Constraints
+### 10.3 Constraints
 
 - No live financial institution API integration in the initial release.
 - No cloud synchronization in the initial release.
@@ -853,7 +853,7 @@ Dependencies must be evaluated before being adopted.
 
 ---
 
-# 11. Open Decisions
+## 11. Open Decisions
 
 The following items remain subject to detailed technical design or future approval.
 
@@ -883,7 +883,7 @@ These open decisions do not all block the current design phase. Their priority d
 
 ---
 
-# 12. Requirements Governance and Traceability
+## 12. Requirements Governance and Traceability
 
 Each requirement must have a stable identifier.
 
@@ -910,7 +910,7 @@ The SRS must distinguish approved requirements from proposed changes and future 
 
 ---
 
-# 13. Document Status
+## 13. Document Status
 
 This document is a revised working draft based on the accepted v0.1 requirements baseline and subsequent approved architecture and database decisions.
 

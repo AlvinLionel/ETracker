@@ -112,6 +112,9 @@ pub fn finalize_import_batch(
     let service = ImportService::new(SqliteImportRepository::new(state.inner()));
     match service.finalize(&batch_id) {
         Ok(count) => Ok(count),
+        Err(ImportError::ReconciliationDiscrepancy) => Err(
+            "The statement balance does not match the staged transactions. Resolve the difference before importing.".into(),
+        ),
         Err(_) => {
             let _ = service.record_failure(
                 &batch_id,

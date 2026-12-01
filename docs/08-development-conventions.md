@@ -28,47 +28,37 @@ ETracker development follows these principles:
 - Incremental development: introduce tools and dependencies when they become necessary.
 - Explicit error handling: failures must be identifiable and appropriately handled.
 
-## 4. Frontend Organization
+## 3. Frontend Organization
 
-The frontend uses a feature-oriented organization.
+The frontend uses a feature-oriented organization. The directory outline below reflects the current repository layout; individual feature contents may change.
 
 ```text
 src/
-├── app/
-│   ├── App.tsx
-│   ├── routes.tsx
-│   └── providers/
-├── components/
-│   ├── ui/
-│   └── layout/
 ├── features/
 │   ├── accounts/
-│   ├── transactions/
-│   ├── imports/
-│   ├── budgeting/
-│   ├── savings/
-│   ├── subscriptions/
 │   ├── analytics/
+│   ├── dashboard/
 │   ├── forecasting/
-│   └── settings/
-├── hooks/
-├── lib/
-├── styles/
-└── types/
+│   ├── imports/
+│   ├── planning/
+│   ├── settings/
+│   └── transactions/
+├── shared/
+├── assets/
+├── test/
+├── App.tsx
+└── main.tsx
 ```
 
-### 4.1 Directory Responsibilities
+### 3.1 Directory Responsibilities
 
 | Directory | Responsibility |
 |---|---|
-| `app/` | Application initialization, routing and global providers |
-| `components/ui/` | Reusable interface elements |
-| `components/layout/` | Shared navigation and layout components |
 | `features/` | Feature-specific functionality |
-| `hooks/` | Shared React hooks |
-| `lib/` | Shared utilities and frontend infrastructure |
-| `styles/` | Global styles and design tokens |
-| `types/` | Shared TypeScript contracts |
+| `shared/` | Reusable interface elements and shared frontend infrastructure |
+| `assets/` | Frontend assets |
+| `test/` | Shared test setup and helpers |
+| `App.tsx`, `main.tsx` | Application shell and entry point |
 
 Feature-specific code should remain within its owning feature whenever possible.
 
@@ -76,7 +66,7 @@ A feature may contain its own components, hooks, services, types and public expo
 
 Code should only be promoted into shared directories when it genuinely serves multiple features.
 
-### 4.2 Frontend and Backend Communication
+### 3.2 Frontend and Backend Communication
 
 Frontend components must not scatter direct Tauri command invocations throughout the interface.
 
@@ -84,7 +74,7 @@ Communication with the Rust backend should be centralized behind a dedicated int
 
 This keeps UI components independent of backend implementation details and improves testability.
 
-## 5. Backend Organization
+## 4. Backend Organization
 
 The Rust backend follows a layered architecture with domain boundaries.
 
@@ -99,7 +89,7 @@ src-tauri/src/
 └── main.rs
 ```
 
-### 5.1 Layer Responsibilities
+### 4.1 Layer Responsibilities
 
 | Layer | Responsibility |
 |---|---|
@@ -109,7 +99,7 @@ src-tauri/src/
 | `infrastructure/` | Technical services and external integrations |
 | `persistence/` | Database access and repository implementations |
 
-### 5.2 Dependency Direction
+### 4.2 Dependency Direction
 
 Dependencies should point inward towards the domain.
 
@@ -121,11 +111,11 @@ Dependencies should point inward towards the domain.
 
 Financial calculations must remain independent of the source of the underlying data.
 
-## 6. Error Handling
+## 5. Error Handling
 
 ETracker uses structured and typed error handling.
 
-### 6.1 Rust Backend
+### 5.1 Rust Backend
 
 Operations that may fail should return appropriate `Result` types.
 
@@ -144,17 +134,15 @@ Application-level errors should distinguish meaningful categories, such as:
 - Import errors
 - Internal errors
 
-The final error model will be established during implementation.
-
 Routine production code must not rely on `unwrap()` or `expect()` as substitutes for proper error handling.
 
-### 6.2 Frontend
+### 5.2 Frontend
 
 The frontend should receive predictable error information and present appropriate user-facing messages.
 
 Raw database errors, SQL statements, stack traces and internal implementation details should not be exposed to users.
 
-### 6.3 Error-Handling Rules
+### 5.3 Error-Handling Rules
 
 1. Never silently swallow errors.
 2. Never report a financial operation as successful without confirmation.
@@ -164,13 +152,11 @@ Raw database errors, SQL statements, stack traces and internal implementation de
 6. Distinguish recoverable failures from those requiring user intervention.
 7. Present clear and actionable feedback whenever possible.
 
-## 7. Logging and Operational Visibility
+## 6. Logging and Operational Visibility
 
-ETracker uses a shared structured logging and operational activity system.
+Operational logging should provide structured records and useful visibility into application operations, particularly long-running tasks.
 
-The system should provide meaningful visibility into application operations, particularly long-running tasks.
-
-### 7.1 Severity Levels
+### 6.1 Severity Levels
 
 | Level | Purpose |
 |---|---|
@@ -181,7 +167,7 @@ The system should provide meaningful visibility into application operations, par
 | `ERROR` | Failed operations |
 | `FATAL` | Critical failures preventing continued operation |
 
-### 7.2 Structured Log Information
+### 6.2 Structured Log Information
 
 Where applicable, events should include:
 
@@ -194,7 +180,7 @@ Where applicable, events should include:
 - Diagnostic information
 - Corrective guidance where appropriate
 
-### 7.3 Operational Visibility
+### 6.3 Operational Visibility
 
 The application distinguishes three complementary views:
 
@@ -213,13 +199,13 @@ The application distinguishes three complementary views:
 - Errors, warnings and relevant technical context.
 - Information useful for troubleshooting.
 
-### 7.4 Live Progress Reporting
+### 6.4 Live Progress Reporting
 
 Long-running backend operations should emit progress events to the frontend as work progresses.
 
 The interface must not depend on waiting for an entire operation to finish before displaying useful information.
 
-### 7.5 Persistence and Privacy
+### 6.5 Persistence and Privacy
 
 Important operational logs should be retained locally across application restarts.
 
@@ -231,13 +217,13 @@ Logging must avoid:
 
 Logging should provide meaningful visibility without generating excessive noise.
 
-The import workspace will be the first major consumer of the shared logging system.
+The import workspace is a major consumer of operational progress and diagnostic information.
 
-## 8. Testing Conventions
+## 7. Testing Conventions
 
 ETracker follows a four-level testing strategy.
 
-### 8.1 Unit Testing
+### 7.1 Unit Testing
 
 Tests individual functions, components and business rules independently.
 
@@ -247,7 +233,7 @@ Examples:
 - Budget allocation calculations.
 - Date and currency handling.
 
-### 8.2 Integration Testing
+### 7.2 Integration Testing
 
 Tests interactions between multiple components.
 
@@ -257,7 +243,7 @@ Examples:
 - Import staging and validation.
 - Application use cases.
 
-### 8.3 End-to-End Testing
+### 7.3 End-to-End Testing
 
 Tests complete application workflows.
 
@@ -268,22 +254,22 @@ Examples:
 - Creating a monthly budget.
 - Reviewing financial summaries.
 
-### 8.4 Regression Testing
+### 7.4 Regression Testing
 
 Ensures previously fixed defects do not reappear.
 
 Where practical, bug fixes should include regression tests.
 
-### 8.5 Testing Responsibilities
+### 7.5 Testing Responsibilities
 
 | Area | Testing approach |
 |---|---|
 | Rust backend | Built-in Rust testing framework |
 | Frontend | Vitest |
 | React components | React Testing Library |
-| Complete application | Playwright, with Tauri integration evaluated during implementation |
+| Complete Windows desktop application | Selenium/Edge WebDriver end-to-end workflow |
 
-### 8.6 Testing Requirements
+### 7.6 Testing Requirements
 
 1. Financial calculations and invariants require automated tests.
 2. Test valid, invalid and boundary inputs.
@@ -293,9 +279,9 @@ Where practical, bug fixes should include regression tests.
 6. Include regression coverage for identified defects where practical.
 7. Manual verification alone does not establish that a feature is complete.
 
-Testing tools will be introduced when they become necessary rather than installed prematurely.
+Use the test runners and workflows configured in the repository; add tooling only when existing tools cannot cover a verified need.
 
-## 9. Documentation and Change Management
+## 8. Documentation and Change Management
 
 The `docs/` directory is the authoritative source of project requirements, architecture, design and engineering conventions.
 
@@ -307,18 +293,6 @@ The `docs/` directory is the authoritative source of project requirements, archi
 
 Changes affecting scope, financial rules, data integrity, security or architecture must be evaluated and documented before implementation.
 
-## 12. Status and Future Refinement
+## 9. Status and Future Refinement
 
-This document establishes the approved working conventions for ETracker's initial development.
-
-Some implementation details remain intentionally open, including:
-- Exact Rust error structures.
-- Logging library and storage implementation.
-- Frontend/backend event contracts.
-- Testing library configuration.
-- Formatting and linting tool configuration.
-- Exact branch protection and merge policies.
-
-These details will be finalized when the relevant implementation work begins.
-
-The conventions may evolve through controlled changes as the application matures.
+This is a working conventions document, not a feature-completion report. Verify implementation-specific details against the current source, package manifests and CI workflows. Update these conventions when an approved engineering practice changes.

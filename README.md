@@ -8,7 +8,7 @@ Built with a local-first approach, ETracker is designed to keep core financial f
 
 ## Project Status
 
-ETracker is a local-first personal finance workspace. It supports accounts, transaction entry and audit history, receipt/document attachments, transfers, statement imports with review and reconciliation, editable monthly budget plans, savings and subscriptions, analytics, forecasts, encrypted backup and recovery, and light/dark themes. CSV, Excel and PDF statements can be staged locally; password-protected PDFs can be unlocked in the import workspace, and image-only pages use bundled offline English OCR. Imported PDF rows remain uncertain until reviewed. A table-aware PDF parser detects transaction rows and amount columns for the supported M-PESA statement layout; other provider formats still require review or mapping.
+ETracker is a local-first personal finance workspace. It supports accounts, transaction entry and audit history, receipt/document attachments, transfers, statement imports with review and optional balance reconciliation, editable monthly budget plans, savings and subscriptions, analytics, forecasts, encrypted backup and recovery, and light/dark themes. An unresolved statement-balance difference blocks import finalization; statements without balance information can still be imported with reconciliation marked unavailable. CSV, Excel and PDF statements can be staged locally; password-protected PDFs can be unlocked in the import workspace, and image-only pages use bundled offline English OCR. Imported PDF rows remain uncertain until reviewed. A table-aware PDF parser detects transaction rows and amount columns for the supported M-PESA statement layout; other provider formats still require review or mapping.
 
 Planning includes custom subscription intervals (1–365 days, weeks, months or years) and emergency expense categories. Transfers are created from the transaction form, with transfer-only account and fee fields. Forecasts can be saved as budget templates or exported as CSV. Savings allocation suggestions are previews only: they do not move money or create ledger entries. The month selector sets the month for a new budget; it is not a global date filter.
 
@@ -115,11 +115,11 @@ The frontend follows a feature-oriented organization, while the Rust backend fol
 
 ## Documentation
 
-Detailed project documentation is maintained in [`docs/`](docs/). Start with the [first-use guide](docs/first-use-guide.md) for the current desktop product.
+Detailed project documentation is maintained in [`docs/`](docs/). Start with the [documentation index](docs/README.md), then read the [first-use guide](docs/first-use-guide.md) for the current desktop product.
 
 Proposed ideas that are outside the preview scope are tracked in [Future Enhancements](docs/09-future-enhancements.md).
 
-The current preview build details and package checksums are in [`RELEASE_NOTES.md`](RELEASE_NOTES.md).
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) is a historical 0.1.0 package record, not the current release status. Check [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) for published artifacts and [Known Issues](docs/development/known-issues.md) for current verification gaps.
 
 ## Development Philosophy
 

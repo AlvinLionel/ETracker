@@ -5,7 +5,11 @@ import App from "./App";
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn((command: string) => Promise.resolve(
-    command === "get_user_preferences" ? { theme: "system" } : [],
+    command === "get_user_preferences"
+      ? { theme: "system" }
+      : command === "search_transactions"
+        ? { items: [], total: 0 }
+        : [],
   )),
   isTauri: () => false,
 }));

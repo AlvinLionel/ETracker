@@ -1110,6 +1110,16 @@ impl ImportRepository for SqliteImportRepository<'_> {
         if !active {
             return Err(ImportError::InvalidBatch);
         }
+        let unresolved_reconciliation: bool = tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM import_reconciliations WHERE batch_id=?1 AND outcome='discrepancy')",
+                [batch_id],
+                |row| row.get(0),
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        if unresolved_reconciliation {
+            return Err(ImportError::ReconciliationDiscrepancy);
+        }
         refresh_finalization_duplicates(&tx, batch_id)?;
         let already_exists: i64 = tx
             .query_row(
@@ -3681,6 +3691,8 @@ mod tests {
             .unwrap();
         let record = staged_expense(&repo, &batch);
         repo.review_record(&record, true).unwrap();
+        let unavailable = repo.reconcile(&batch, None, None).unwrap();
+        assert_eq!(unavailable.outcome, "unavailable");
         assert_eq!(repo.finalize(&batch).unwrap(), 1);
         assert!(matches!(
             repo.finalize(&batch),
@@ -3842,7 +3854,7 @@ mod tests {
     }
 
     #[test]
-    fn statement_balance_discrepancies_do_not_block_import() {
+    fn statement_balance_discrepancies_block_import_until_resolved() {
         let db = db();
         account(&db);
         let repo = SqliteImportRepository::new(&db);
@@ -3865,6 +3877,12 @@ mod tests {
         let discrepancy = repo.get_reconciliation(&batch).unwrap();
         assert_eq!(discrepancy.outcome, "discrepancy");
         assert_eq!(discrepancy.difference_minor, Some(50));
+        assert!(matches!(
+            repo.finalize(&batch),
+            Err(ImportError::ReconciliationDiscrepancy)
+        ));
+        let resolved = repo.reconcile(&batch, Some(10_000), Some(8_700)).unwrap();
+        assert_eq!(resolved.outcome, "reconciled");
         assert_eq!(repo.finalize(&batch).unwrap(), 1);
         let status: String = db
             .connection()

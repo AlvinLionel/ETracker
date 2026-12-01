@@ -6,7 +6,7 @@
 
 **Scope:** This document is for planning and traceability. An entry here does not automatically become an approved feature, a release requirement, or authorization to implement it.
 
-This backlog supplements the project requirements and design documents; it does not replace or redefine them. Receipt images can now be read locally to suggest a merchant, total, and clear date during transaction entry. Receipt line-item extraction, persistent association during creation, and statement reconciliation remain future work. See the [software requirements specification](02-software-requirements-specification.md).
+This backlog supplements the project requirements and design documents; it does not replace or redefine them. Receipt images can be read locally to suggest a merchant, total, and clear date during transaction entry. Receipt line-item extraction and receipt-to-statement duplicate matching remain future work. Statement-batch balance reconciliation is available during import review; account-wide cleared/reconciled transaction tracking remains deferred.
 
 ---
 
@@ -20,7 +20,7 @@ The backlog exists to ensure useful ideas are not lost while protecting the curr
 
 ### FE-001 — Smart Receipt Capture
 
-**Status:** Phase 1 implemented; integration and reconciliation remain
+**Status:** Local OCR suggestions implemented; attachment and review gaps remain
 
 Receipt images (JPEG/PNG, up to 10 MiB) can be read with local OCR during expense entry. ETracker offers a receipt-aware review suggestion for merchant, clearly labelled total, and unambiguous date. The user must apply suggestions and submit the normal transaction form; OCR never posts a transaction. Images are not retained automatically. Under approved decision DB-044, users may explicitly attach evidence to a saved transaction; attached images follow existing encrypted attachment and user-removal rules.
 
@@ -28,18 +28,23 @@ Remaining work: streamline explicit attachment during transaction creation; add 
 
 ---
 
-### FE-003- Sync platform with mobile and bank feeds
+### FE-003 — Optional bank and mobile-money connections
 
-**status**Proposed
+**Status:** Proposed
 
-**Priority** Long-term candidate
+**Priority:** Long-term candidate
 
-### Problem or opportunity
+#### Opportunity
 
-Sometimes it might become a hustle to request for statements from the money service provider and upload it to the platform. Users might also forget or delay to upload a statement, this misght coz them to not come back to the platform for a while meaning the app becomes pointless.
+Downloading and importing statements is manual, and users may delay updating their ledger.
 
-### concept
-Introduce a feature to sync with mpesa and bank transactions to record them in real time
+#### Concept
+
+Explore opt-in connections to supported bank or mobile-money providers to import transaction activity. This is a research candidate, not a commitment to real-time synchronization.
+
+#### Constraints
+
+Proceed only after provider access, user consent, privacy and security requirements, data handling, and ongoing operational support have been verified. Core financial workflows must remain usable offline.
 
 ### FE-007 — Remaining interface review
 

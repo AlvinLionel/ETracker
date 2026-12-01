@@ -112,7 +112,7 @@ function App() {
     <div className="app-shell flex min-h-0 flex-col">
       <header className="app-header app-topbar z-30 flex h-12 shrink-0 items-center gap-4 border-b px-4 sm:px-5">
         <div className="flex min-w-0 items-center gap-3 lg:w-[430px]">
-          <span className="font-semibold tracking-tight text-slate-800">ETracker</span>
+          <div className="flex items-center gap-2 font-semibold tracking-tight text-slate-800"><img src="/etracker-mark.svg" alt="" className="h-6 w-6 shrink-0" /><span>ETracker</span></div>
         </div>
         <div className="command-search relative mx-auto hidden max-w-[360px] flex-1 md:block">
           <label className="flex h-8 items-center gap-2 rounded-sm border border-slate-200 bg-violet-50/60 px-2.5"><Search size={16} className="shrink-0 text-slate-500"/><input id="global-command-search" aria-label="Search modules" value={searchQuery} onFocus={() => setSearchOpen(true)} onChange={(event) => { setSearchQuery(event.target.value); setSearchOpen(true); }} onKeyDown={(event) => { if (event.key === "Escape") { setSearchOpen(false); setSearchQuery(""); } if (event.key === "Enter" && searchResults[0]) { setActivePage(searchResults[0].label); setSearchOpen(false); setSearchQuery(""); } }} placeholder="Search ledger, accounts, rules…" className="min-w-0 flex-1 border-0 bg-transparent p-0 text-xs outline-none"/><kbd className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px]">Ctrl+K</kbd></label>
@@ -124,8 +124,8 @@ function App() {
       {/* Sidebar */}
       <aside className={`app-sidebar sticky top-12 hidden h-[calc(100vh-3rem)] shrink-0 flex-col border-r transition-[width] lg:flex ${sidebarCollapsed ? "w-[76px]" : "w-60"}`}>
         <div className={`flex h-[68px] shrink-0 items-center border-b border-slate-200 ${sidebarCollapsed ? "justify-center px-2" : "gap-3 px-4"}`}>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-violet-700 text-lg font-bold text-white">E</div>
-          {!sidebarCollapsed && <><div className="min-w-0 flex-1"><h1 className="text-base font-bold tracking-tight">ETracker</h1><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-violet-700">Precision Tracker</p></div><button type="button" title="Collapse navigation" aria-label="Collapse navigation" onClick={() => setSidebarCollapsed(true)} className="rounded-sm p-1.5 text-slate-600"><PanelLeftClose size={18}/></button></>}
+          <img src="/etracker-mark.svg" alt="" className="h-9 w-9 shrink-0 rounded-md" />
+          {!sidebarCollapsed && <><div className="min-w-0 flex-1"><h1 className="text-base font-bold tracking-tight">ETracker</h1><p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-emerald-700">Private finance</p></div><button type="button" title="Collapse navigation" aria-label="Collapse navigation" onClick={() => setSidebarCollapsed(true)} className="rounded-sm p-1.5 text-slate-600"><PanelLeftClose size={18}/></button></>}
           {sidebarCollapsed && <button type="button" title="Expand navigation" aria-label="Expand navigation" onClick={() => setSidebarCollapsed(false)} className="rounded-sm p-1.5 text-slate-600"><PanelLeftClose size={18}/></button>}
         </div>
 

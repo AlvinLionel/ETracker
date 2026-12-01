@@ -95,9 +95,23 @@ type RevisionChange = { id:string; change_type:string; resolution:string|null; o
 type StagedRecord = { id:string; source_row_reference:string; original_date:string|null; normalized_date:string|null; original_description:string|null; normalized_description:string|null; original_amount:string|null; normalized_amount_minor:number|null; transaction_type:string|null; validation_status:string; duplicate_status:string; review_status:string; allocations:{category_id:string;amount_minor:number}[] };
 const isEligibleImportRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&["unmatched","confirmed_new"].includes(row.duplicate_status)&&row.review_status!=="skipped";
 type ImportLog = { id:string; timestamp:string; stage:string; severity:string; message:string; record_id:string|null; corrective_action:string|null };
+type ImportReconciliation = { opening_balance_minor:number|null; closing_balance_minor:number|null; expected_closing_balance_minor:number|null; difference_minor:number|null; outcome:"reconciled"|"discrepancy"|"unavailable"; explanation:string };
 type ImportCategoryRule = { category_id:string; category_name:string; category_type:"income"|"expense"; match_text:string };
 const isAlreadyImportedRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&row.duplicate_status==="high_confidence";
 const isEntirelyPreviouslyImported=(rows:StagedRecord[])=>rows.length>0&&rows.every(isAlreadyImportedRecord);
+function parseBalanceMinor(value:string):number|null|undefined{
+  const text=value.trim();
+  if(!text)return null;
+  const match=text.match(/^(-?)((?:\d+|\d{1,3}(?:,\d{3})+))(?:\.(\d{1,2}))?$/);
+  if(!match)return undefined;
+  const amount=Number(match[2].replace(/,/g,""))*100+Number((match[3]??"").padEnd(2,"0"));
+  if(!Number.isSafeInteger(amount))return undefined;
+  return match[1]? -amount:amount;
+}
+function formatMinor(minor:number|null,currency:string):string{
+  if(minor===null)return "—";
+  return `${currency} ${(minor/100).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+}
 export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOpened }: { navigate?: (page: string) => void; initialBatchId?: string; onInitialBatchOpened?: () => void } = {}) {
   const [accounts,setAccounts]=useState<Account[]>([]); const [batches,setBatches]=useState<Batch[]>([]);
   const [accountId,setAccountId]=useState(""); const [file,setFile]=useState<File|null>(null); const [contents,setContents]=useState("");
@@ -110,6 +124,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [headers,setHeaders]=useState<string[]>([]); const [dateColumn,setDateColumn]=useState(""); const [amountColumn,setAmountColumn]=useState(""); const [descriptionColumn,setDescriptionColumn]=useState("");
   const [incomingColumn,setIncomingColumn]=useState(""); const [outgoingColumn,setOutgoingColumn]=useState(""); const [dateFormat,setDateFormat]=useState("iso_date"); const [error,setError]=useState(""); const [message,setMessage]=useState("");
   const [selectedBatch,setSelectedBatch]=useState(""); const [records,setRecords]=useState<StagedRecord[]>([]); const [selectedRecord,setSelectedRecord]=useState<StagedRecord|null>(null);
+  const [reconciliation,setReconciliation]=useState<ImportReconciliation|null>(null); const [openingBalance,setOpeningBalance]=useState(""); const [closingBalance,setClosingBalance]=useState(""); const [isReconciling,setIsReconciling]=useState(false);
   const [logs,setLogs]=useState<ImportLog[]>([]); const [workspaceTab,setWorkspaceTab]=useState<"records"|"logs">("records");
   const [categories,setCategories]=useState<Category[]>([]); const [categoryRules,setCategoryRules]=useState<ImportCategoryRule[]>([]);
   const [newCategoryName,setNewCategoryName]=useState(""); const [newCategoryType,setNewCategoryType]=useState<"income"|"expense"|"emergency">("expense"); const [newCategoryPhrases,setNewCategoryPhrases]=useState(""); const [newCategoryBusy,setNewCategoryBusy]=useState(false); const [newCategoryError,setNewCategoryError]=useState(""); const [newCategoryMessage,setNewCategoryMessage]=useState("");
@@ -147,7 +162,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       setMessage("Original statement saved to the selected location.");
     }catch(e){setError(typeof e==="string"?e:"The source file could not be saved.");}
   }
-  async function viewRecords(id:string){setSelectedBatch(id);setWorkspaceTab("records");setRecords([]);try{const batch=batches.find(item=>item.id===id);const [staged,activity,changes]=await Promise.all([invoke<StagedRecord[]>("list_staged_import_records",{batchId:id}),invoke<ImportLog[]>("list_import_logs",{batchId:id}),batch?.revision_of_batch_id?invoke<RevisionChange[]>("list_import_revision_changes",{batchId:id}):Promise.resolve(batch?[]:null)]);setRecords(staged);setLogs(activity);if(changes!==null)setRevisionChanges(changes);}catch{setError("Import workspace could not be loaded.");}}
+  async function viewRecords(id:string){setSelectedBatch(id);setWorkspaceTab("records");setRecords([]);setReconciliation(null);setOpeningBalance("");setClosingBalance("");try{const batch=batches.find(item=>item.id===id);const [staged,activity,changes,currentReconciliation]=await Promise.all([invoke<StagedRecord[]>("list_staged_import_records",{batchId:id}),invoke<ImportLog[]>("list_import_logs",{batchId:id}),batch?.revision_of_batch_id?invoke<RevisionChange[]>("list_import_revision_changes",{batchId:id}):Promise.resolve(batch?[]:null),invoke<ImportReconciliation>("get_import_reconciliation",{batchId:id})]);setRecords(staged);setLogs(activity);setReconciliation(currentReconciliation);setOpeningBalance(currentReconciliation.opening_balance_minor===null?"":(currentReconciliation.opening_balance_minor/100).toFixed(2));setClosingBalance(currentReconciliation.closing_balance_minor===null?"":(currentReconciliation.closing_balance_minor/100).toFixed(2));if(changes!==null)setRevisionChanges(changes);}catch{setError("Import workspace could not be loaded.");}}
   async function viewLogs(id:string){await viewRecords(id);setWorkspaceTab("logs");}
   useEffect(()=>{if(initialBatchId&&batches.some(batch=>batch.id===initialBatchId)&&selectedBatch!==initialBatchId){void viewRecords(initialBatchId);onInitialBatchOpened?.();}},[initialBatchId,batches,selectedBatch]);
   async function refreshCategoryRules(){setCategoryRules(await invoke<ImportCategoryRule[]>("list_import_category_rules"));}
@@ -293,6 +308,10 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     finally{setNewCategoryBusy(false);}
   }
   async function finalize(id:string){
+    if(id===selectedBatch&&reconciliation?.outcome==="discrepancy"){
+      setError("Resolve the statement balance discrepancy before importing this batch.");
+      return;
+    }
     const isRevision=Boolean(batches.find(batch=>batch.id===id)?.revision_of_batch_id);
     const ready=records.filter(isEligibleImportRecord).length;
     const possibleDuplicates=records.filter(row=>row.validation_status==="valid"&&row.transaction_type&&row.duplicate_status==="probable"&&row.review_status!=="skipped").length;
@@ -312,6 +331,19 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       await refresh();await viewRecords(id);
     }catch{setError("The import completed, but its workspace could not be refreshed.");}
   }
+  async function checkReconciliation(id:string){
+    setError("");setMessage("");
+    const opening=parseBalanceMinor(openingBalance),closing=parseBalanceMinor(closingBalance);
+    if(opening===undefined||closing===undefined){setError("Enter balances with up to two decimal places, or leave both blank to continue without a balance check.");return;}
+    if((opening===null)!==(closing===null)){setError("Enter both the opening and closing balance, or leave both blank.");return;}
+    setIsReconciling(true);
+    try{
+      const result=await invoke<ImportReconciliation>("reconcile_import_batch",{request:{batch_id:id,opening_balance_minor:opening===null?null:opening,closing_balance_minor:closing===null?null:closing}});
+      setReconciliation(result);setMessage(result.outcome==="reconciled"?"Statement balances match the staged transactions.":result.outcome==="discrepancy"?"":"Balance check marked unavailable. You can continue after reviewing the staged rows.");
+      const [activity]=await Promise.all([invoke<ImportLog[]>("list_import_logs",{batchId:id}),refresh()]);setLogs(activity);
+    }catch(reason){setError(typeof reason==="string"?reason:"Statement balance check could not be completed. Review all staged dates, amounts, and transaction directions.");}
+    finally{setIsReconciling(false);}
+  }
   async function discardBatch(batch:Batch){
     setError("");setMessage("");
     let confirmed:boolean;
@@ -328,6 +360,8 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   async function resolveRevision(changeId:string,resolution:string){try{await invoke("set_import_revision_resolution",{request:{change_id:changeId,resolution}});setMessage("Statement change decision saved.");await viewRecords(selectedBatch);}catch(e){setError(typeof e==="string"?e:"That action cannot be applied to this statement change.");}}
   const selectedBatchIsDiscarded = batches.some(batch=>batch.id===selectedBatch&&batch.status==="discarded");
   const selectedBatchRecord=batches.find(batch=>batch.id===selectedBatch);
+  const reconciliationBlocksImport=selectedBatchRecord?.status==="review"&&reconciliation?.outcome==="discrepancy";
+  const selectedCurrency=accounts.find(account=>account.id===selectedBatchRecord?.account_id)?.currency_code??"KES";
   const eligibleRows=records.filter(isEligibleImportRecord);
   const eligibleReviewCount=eligibleRows.length;
   const uncategorizedReadyCount=eligibleRows.filter(row=>previewCategory(row).startsWith("Uncategorized")).length;
@@ -390,7 +424,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
           <button type="button" onClick={()=>void downloadSource(b)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Download source</button>
           <button type="button" onClick={()=>void viewRecords(b.id)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Records</button>
           <button type="button" onClick={()=>void viewLogs(b.id)} className="rounded-md border border-slate-300 bg-white px-3 py-1.5 font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Audit log</button>
-          {b.status==="review"&&selectedBatch===b.id&&!b.revision_of_batch_id&&<button type="button" onClick={()=>void finalize(b.id)} disabled={eligibleReviewCount===0} className="rounded-md border border-emerald-700 bg-emerald-700 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Import {eligibleReviewCount} transaction{eligibleReviewCount===1?"":"s"}</button>}
+          {b.status==="review"&&selectedBatch===b.id&&!b.revision_of_batch_id&&<button type="button" onClick={()=>void finalize(b.id)} disabled={eligibleReviewCount===0||reconciliationBlocksImport} className="rounded-md border border-emerald-700 bg-emerald-700 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Import {eligibleReviewCount} transaction{eligibleReviewCount===1?"":"s"}</button>}
           {b.status==="review"&&selectedBatch===b.id&&Boolean(b.revision_of_batch_id)&&<button type="button" onClick={()=>void finalize(b.id)} className="rounded-md border border-emerald-700 bg-emerald-700 px-3 py-1.5 font-semibold text-white shadow-sm hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">Apply revised statement</button>}
           {b.status==="review"&&<button type="button" onClick={()=>void discardBatch(b)} className="rounded-md border border-rose-300 bg-white px-3 py-1.5 font-medium text-rose-700 shadow-sm hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600 focus-visible:ring-offset-2">Discard</button>}
         </div>
@@ -399,7 +433,19 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     {selectedBatch&&<section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="mb-3 text-lg font-semibold">Import workspace</h2>
       {selectedBatchIsDiscarded&&<p className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">This workspace was discarded and is read-only. Its source remains available until the 90-day retention period ends.</p>}
-      {!selectedBatchIsDiscarded&&selectedBatchRecord?.status==="review"&&!selectedBatchRecord.revision_of_batch_id&&<div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4"><div><p className="font-semibold">{eligibleReviewCount} transactions ready to import</p><p className="workspace-muted mt-1 text-sm">You can import now; checking individual rows is optional. Unmatched categories will be uncategorized.</p></div><button type="button" onClick={()=>void finalize(selectedBatch)} disabled={eligibleReviewCount===0} className="rounded-md bg-emerald-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Import now</button></div>}
+      {!selectedBatchIsDiscarded&&selectedBatchRecord?.status==="review"&&<section aria-labelledby="statement-reconciliation-title" className="mb-5 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4">
+        <div className="flex flex-wrap items-start justify-between gap-4"><div><h3 id="statement-reconciliation-title" className="font-semibold">Check statement balances <span className="workspace-muted font-normal">· optional</span></h3><p className="workspace-muted mt-1 max-w-3xl text-sm">Enter the statement’s opening and closing balances. ETracker compares the closing balance with the opening balance plus reviewed income and expenses. Leave both blank if the statement does not provide balances.</p></div>
+          {reconciliation&&<span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${reconciliation.outcome==="reconciled"?"bg-emerald-100 text-emerald-800":reconciliation.outcome==="discrepancy"?"bg-rose-100 text-rose-800":"bg-slate-200 text-slate-700"}`}>{reconciliation.outcome==="reconciled"?"Balances match":reconciliation.outcome==="discrepancy"?"Difference found":"Unavailable"}</span>}
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+          <label className="text-sm font-medium">Opening balance ({selectedCurrency})<input aria-label="Statement opening balance" inputMode="decimal" value={openingBalance} onChange={event=>setOpeningBalance(event.target.value)} placeholder="e.g. 12500.00" className="mt-1 block w-full rounded border border-[var(--workspace-line)] bg-[var(--workspace-surface)] px-3 py-2" disabled={isReconciling}/></label>
+          <label className="text-sm font-medium">Closing balance ({selectedCurrency})<input aria-label="Statement closing balance" inputMode="decimal" value={closingBalance} onChange={event=>setClosingBalance(event.target.value)} placeholder="e.g. 11850.00" className="mt-1 block w-full rounded border border-[var(--workspace-line)] bg-[var(--workspace-surface)] px-3 py-2" disabled={isReconciling}/></label>
+          <button type="button" onClick={()=>void checkReconciliation(selectedBatch)} disabled={isReconciling} className="rounded-md border border-[var(--workspace-line)] bg-[var(--workspace-surface)] px-4 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)] disabled:opacity-60">{isReconciling?"Checking…":"Check balances"}</button>
+        </div>
+        {reconciliation?.expected_closing_balance_minor!==null&&reconciliation?.expected_closing_balance_minor!==undefined&&<p className="mt-3 text-sm">Calculated closing balance: <strong>{formatMinor(reconciliation.expected_closing_balance_minor,selectedCurrency)}</strong>{reconciliation.difference_minor!==null&&<> · Difference: <strong>{formatMinor(reconciliation.difference_minor,selectedCurrency)}</strong></>}</p>}
+        {reconciliation?.explanation&&<p role={reconciliation.outcome==="discrepancy"?"alert":"status"} className={`mt-2 text-sm ${reconciliation.outcome==="discrepancy"?"font-medium text-rose-800":"workspace-muted"}`}>{reconciliation.explanation}{reconciliation.outcome==="discrepancy"&&" Correct the staged rows or statement balances, then check again; importing is blocked until the difference is resolved."}</p>}
+      </section>}
+      {!selectedBatchIsDiscarded&&selectedBatchRecord?.status==="review"&&!selectedBatchRecord.revision_of_batch_id&&<div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4"><div><p className="font-semibold">{eligibleReviewCount} transactions ready to import</p><p className="workspace-muted mt-1 text-sm">{reconciliationBlocksImport?"Resolve the statement balance difference before importing.":"You can import now; checking individual rows is optional. Unmatched categories will be uncategorized."}</p></div><button type="button" onClick={()=>void finalize(selectedBatch)} disabled={eligibleReviewCount===0||reconciliationBlocksImport} className="rounded-md bg-emerald-700 px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">Import now</button></div>}
       {revisionChanges.length>0&&<div className="mb-5 overflow-x-auto border p-4"><h3 className="mb-2 font-semibold">Revised statement comparison</h3><p className="mb-3 text-sm text-slate-600">Review additions, removals and changes against the finalized statement. Possible matches are kept visible for review.</p><table className="w-full text-left text-sm"><thead><tr className="border-b"><th className="p-2">Change</th><th className="p-2">Previous statement</th><th className="p-2">Revised statement</th><th className="p-2">Review note</th><th className="p-2">Action</th></tr></thead><tbody>{revisionChanges.map(change=><tr key={change.id} className="border-b"><td className="p-2 capitalize">{change.change_type}</td><td className="p-2">Row {change.original_source_row_reference??"—"} · {change.original_date?.slice(0,10)??"—"} · {change.original_type??"—"} · {change.original_amount_minor===null?"—":(change.original_amount_minor/100).toFixed(2)} · {change.original_description??"No description"}</td><td className="p-2">Row {change.revised_source_row_reference??"—"} · {change.revised_date?.slice(0,10)??"—"} · {change.revised_type??"—"} · {change.revised_amount_minor===null?"—":(change.revised_amount_minor/100).toFixed(2)} · {change.revised_description??"No description"}</td><td className="p-2">{change.manual_conflict?"Previously edited or otherwise changed; explicit review required":change.change_type==="ambiguous"?"Multiple possible matches; review required":"—"}</td><td className="p-2">{change.change_type==="unchanged"?<span className="text-slate-500">Keep original</span>:<select aria-label={`Review change ${change.id}`} value={change.resolution??""} onChange={e=>void resolveRevision(change.id,e.target.value)} className="rounded border p-1"><option value="">Choose action</option><option value="keep_original">Keep original</option><option value="use_revised">Use revised and reverse if needed</option><option value="merge" disabled={change.change_type!=="modified"||change.original_date!==change.revised_date||change.original_amount_minor!==change.revised_amount_minor||change.original_type!==change.revised_type}>Merge compatible details</option></select>}</td></tr>)}</tbody></table></div>}
       <nav aria-label="Import workspace views" className="mb-3 flex gap-4 border-b text-sm"><button type="button" aria-current={workspaceTab==="records"?"page":undefined} onClick={()=>setWorkspaceTab("records")} className="pb-2">Records</button><button type="button" aria-current={workspaceTab==="logs"?"page":undefined} onClick={()=>setWorkspaceTab("logs")} className="pb-2">Logs</button></nav>
       {workspaceTab==="logs"?<ol className="divide-y border-y">{logs.map(log=><li key={log.id} className="py-3 text-sm"><time className="mr-3 text-slate-500">{log.timestamp}</time><span className="mr-3 font-medium">{log.stage} · {log.severity}</span>{log.message}{log.record_id&&<span className="ml-2 text-slate-500">(row record)</span>}{log.corrective_action&&<p className="mt-1 text-slate-600">{log.corrective_action}</p>}</li>)}{logs.length===0&&<li className="py-4 text-sm text-slate-500">No processing activity yet.</li>}</ol>:<>

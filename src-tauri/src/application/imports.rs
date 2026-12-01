@@ -88,6 +88,7 @@ pub enum ImportError {
     Database(String),
     ConnectionPoisoned,
     InvalidBatch,
+    ReconciliationDiscrepancy,
     SourceFileTooLarge,
     WorkbookTooLarge,
     ExtractedTextTooLarge,

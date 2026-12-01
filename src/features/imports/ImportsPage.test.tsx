@@ -478,6 +478,30 @@ describe("ImportsPage", () => {
     expect(mocks.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Import 1 eligible transaction"));
   });
 
+  it("checks statement opening and closing balances and blocks an unreconciled import", async () => {
+    const batch = { id: "batch-reconcile", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "now", revision_of_batch_id: null };
+    const record = { id: "row-1", source_row_reference: "2", original_date: "2026-11-05", normalized_date: "2026-11-05T00:00:00Z", original_description: "Shop", normalized_description: "Shop", original_amount: "12.50", normalized_amount_minor: 1250, transaction_type: "expense", validation_status: "valid", duplicate_status: "unmatched", review_status: "pending", allocations: [] };
+    const discrepancy = { opening_balance_minor: 100_000, closing_balance_minor: 98_800, expected_closing_balance_minor: 98_750, difference_minor: 50, outcome: "discrepancy", explanation: "Statement closing balance differs from the calculated balance." };
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_batches") return Promise.resolve([batch]);
+      if (command === "list_staged_import_records") return Promise.resolve([record]);
+      if (command === "list_import_logs") return Promise.resolve([]);
+      if (command === "get_import_reconciliation") return Promise.resolve({ opening_balance_minor: null, closing_balance_minor: null, expected_closing_balance_minor: null, difference_minor: null, outcome: "unavailable", explanation: "Statement opening or closing balance was not provided." });
+      if (command === "reconcile_import_batch") return Promise.resolve(discrepancy);
+      return Promise.resolve([]);
+    });
+    const { container } = render(<ImportsPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Records" }));
+    fireEvent.change(await screen.findByLabelText("Statement opening balance"), { target: { value: "1,000.00" } });
+    fireEvent.change(screen.getByLabelText("Statement closing balance"), { target: { value: "988.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check balances" }));
+
+    expect(await screen.findByText(/Statement closing balance differs from the calculated balance/)).toBeInTheDocument();
+    expect(container).toHaveTextContent("Calculated closing balance: KES 987.50 · Difference: KES 0.50");
+    expect(screen.getByRole("button", { name: "Import now" })).toBeDisabled();
+    expect(mocks.invoke).toHaveBeenCalledWith("reconcile_import_batch", { request: { batch_id: "batch-reconcile", opening_balance_minor: 100_000, closing_balance_minor: 98_800 } });
+  });
+
   it("explains how ready, duplicate, and review rows affect the import count", async () => {
     const batch = { id: "batch-1", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "now", revision_of_batch_id: null };
     const records = [

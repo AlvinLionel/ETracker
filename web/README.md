@@ -8,8 +8,8 @@ From the repository root, run `npm run dev` and open `http://localhost:5173/web/
 
 ## Before publishing a release
 
-- Check that the latest release contains the `.exe` setup and `.msi` assets. The download buttons resolve their versioned filenames from GitHub's public latest-release API and fall back to the release page if that lookup fails.
-- Keep the wording about code signing in sync with the actual release. The current preview installers are unsigned and may show Windows publisher warnings.
+- Check that the latest release contains Windows `.exe`/`.msi` and Linux `.deb`/`.AppImage` assets. The download buttons resolve versioned filenames from GitHub's public latest-release API; if a Linux package is not published yet, the page explains that and keeps the release links available.
+- Keep any code-signing warning in sync with the exact release being promoted; do not carry forward a warning from an older preview without checking the current installer.
 - Review the feature and privacy descriptions when app behavior or data handling changes.
 
 ## Enable GitHub Pages
