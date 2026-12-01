@@ -9,6 +9,29 @@ const KEY_BYTES: usize = 32;
 #[cfg(windows)]
 const KEY_FILE_LIMIT: u64 = 4096;
 
+#[cfg(target_os = "linux")]
+const KEYRING_UNAVAILABLE_ERROR: &str = "The Linux desktop keyring is unavailable. Unlock or enable Secret Service and restart ETracker.";
+#[cfg(target_os = "android")]
+const KEYRING_UNAVAILABLE_ERROR: &str = "The Android secure key store is unavailable.";
+#[cfg(target_os = "linux")]
+const KEYRING_READ_ERROR: &str =
+    "The local encryption key could not be read from the Linux desktop keyring.";
+#[cfg(target_os = "android")]
+const KEYRING_READ_ERROR: &str =
+    "The local encryption key could not be read from the Android secure key store.";
+#[cfg(target_os = "linux")]
+const KEYRING_INVALID_ERROR: &str =
+    "The local encryption key in the Linux desktop keyring is invalid.";
+#[cfg(target_os = "android")]
+const KEYRING_INVALID_ERROR: &str =
+    "The local encryption key in the Android secure key store is invalid.";
+#[cfg(target_os = "linux")]
+const KEYRING_STORE_ERROR: &str =
+    "The local encryption key could not be stored in the Linux desktop keyring.";
+#[cfg(target_os = "android")]
+const KEYRING_STORE_ERROR: &str =
+    "The local encryption key could not be stored in the Android secure key store.";
+
 pub struct DataKey([u8; KEY_BYTES]);
 
 impl DataKey {
@@ -33,7 +56,7 @@ impl DataKey {
             return read_key(path);
         }
 
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "android"))]
         match read_key(path) {
             Ok(key) => return Ok(key),
             Err(error) if error.contains("The local encryption key is missing") => {
@@ -44,7 +67,7 @@ impl DataKey {
             Err(error) => return Err(error),
         }
 
-        #[cfg(not(any(windows, target_os = "linux")))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
         if path.exists() {
             return read_key(path);
         }
@@ -105,12 +128,12 @@ fn read_key(path: &Path) -> Result<DataKey, String> {
 
 #[cfg(not(windows))]
 fn read_key(_path: &Path) -> Result<DataKey, String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         use keyring::{Entry, Error};
 
         let entry = Entry::new("com.etracker.app", "local-database-key")
-            .map_err(|_| "The Linux desktop keyring is unavailable. Unlock or enable Secret Service and restart ETracker.".to_string())?;
+            .map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
         let mut secret = match entry.get_secret() {
             Ok(secret) => secret,
             Err(Error::NoEntry) => {
@@ -120,15 +143,12 @@ fn read_key(_path: &Path) -> Result<DataKey, String> {
                 );
             }
             Err(_) => {
-                return Err(
-                    "The local encryption key could not be read from the Linux desktop keyring."
-                        .into(),
-                );
+                return Err(KEYRING_READ_ERROR.into());
             }
         };
         if secret.len() != KEY_BYTES {
             secret.fill(0);
-            return Err("The local encryption key in the Linux desktop keyring is invalid.".into());
+            return Err(KEYRING_INVALID_ERROR.into());
         }
         let mut bytes = [0; KEY_BYTES];
         bytes.copy_from_slice(&secret);
@@ -136,8 +156,8 @@ fn read_key(_path: &Path) -> Result<DataKey, String> {
         return Ok(DataKey::from_bytes(bytes));
     }
 
-    #[cfg(not(target_os = "linux"))]
-    Err("Local data encryption is currently supported only on Windows and Linux.".into())
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    Err("Local data encryption is currently supported only on Windows, Linux, and Android.".into())
 }
 
 #[cfg(windows)]
@@ -167,19 +187,22 @@ fn persist_key(path: &Path, key: &DataKey) -> Result<(), String> {
 
 #[cfg(not(windows))]
 fn persist_key(_path: &Path, key: &DataKey) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "android"))]
     {
         let entry = keyring::Entry::new("com.etracker.app", "local-database-key")
-            .map_err(|_| "The Linux desktop keyring is unavailable. Unlock or enable Secret Service and restart ETracker.".to_string())?;
-        return entry.set_secret(key.bytes()).map_err(|_| {
-            "The local encryption key could not be stored in the Linux desktop keyring.".to_string()
-        });
+            .map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
+        return entry
+            .set_secret(key.bytes())
+            .map_err(|_| KEYRING_STORE_ERROR.to_string());
     }
 
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
     {
         let _ = key;
-        Err("Local data encryption is currently supported only on Windows and Linux.".into())
+        Err(
+            "Local data encryption is currently supported only on Windows, Linux, and Android."
+                .into(),
+        )
     }
 }
 

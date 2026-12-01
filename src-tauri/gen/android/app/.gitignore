@@ -1,0 +1,12 @@
+/src/main/**/generated
+/src/main/assets/assets/
+/src/main/assets/ocr/
+/src/main/assets/index.html
+/src/main/assets/etracker-mark.svg
+/src/main/assets/tauri.svg
+/src/main/assets/vite.svg
+/src/main/jniLibs/**/*.so
+/src/main/assets/tauri.conf.json
+/tauri.build.gradle.kts
+/proguard-tauri.pro
+/tauri.properties

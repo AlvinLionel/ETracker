@@ -7,6 +7,7 @@ Use the current-status documents for implementation and release readiness. The n
 - [First-use guide](first-use-guide.md) — current Windows and early Linux preview workflows and data-handling guidance.
 - [Known issues and open questions](development/known-issues.md) — current limitations, verification gaps, and unresolved questions.
 - [Implementation progress](development/implementation-progress.md) — dated milestone and implementation snapshot.
+- [Android development checkpoint](development/mobile-android.md) — Android setup, build results, and remaining device checks.
 - [Design and implementation gaps](design-implementation-gaps.md) — feature inventory and known differences between approved scope and the current UI.
 - [Decision log](decisions/decision-log.md) — approved, provisional, and pending product and technical decisions.
 - [Future enhancements](09-future-enhancements.md) — proposed ideas that are not automatically approved or committed.
