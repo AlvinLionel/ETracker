@@ -59,18 +59,40 @@ if ("IntersectionObserver" in window && steps.length) {
 
 const year = $("#year"); if (year) year.textContent = new Date().getFullYear();
 
-// Resolve versioned Windows packages from the latest public GitHub release.
+// Resolve versioned desktop packages from the latest public GitHub release.
 const releasePage = "https://github.com/AlvinLionel/ETracker/releases/latest";
 const releaseApi = "https://api.github.com/repos/AlvinLionel/ETracker/releases/latest";
 const downloadStatus = $("#download-status");
+const osPrompt = $("#os-prompt");
+const downloadPanels = {
+  windows: $("#windows-downloads"),
+  linux: $("#linux-downloads"),
+};
+$$('input[name="download-os"]').forEach(choice => {
+  choice.addEventListener("change", () => {
+    Object.entries(downloadPanels).forEach(([platform, panel]) => {
+      if (panel) panel.hidden = platform !== choice.value;
+    });
+    if (osPrompt) osPrompt.hidden = true;
+  });
+});
+const installers = {
+  exe: { label: "Windows setup", suffix: /-setup\.exe$/i },
+  msi: { label: "Windows installer", suffix: /\.msi$/i },
+  deb: { label: "Linux .deb package", suffix: /\.deb$/i },
+  appimage: { label: "Linux AppImage", suffix: /\.AppImage$/i },
+};
 $(".install-dl")?.addEventListener("click", async event => {
   const link = event.target.closest("a[data-installer]");
   if (!link) return;
 
   event.preventDefault();
   const format = link.dataset.installer;
+  const installer = installers[format];
+  if (!installer) return;
+
   link.setAttribute("aria-busy", "true");
-  if (downloadStatus) downloadStatus.textContent = "Finding the latest installer…";
+  if (downloadStatus) downloadStatus.textContent = `Finding the latest ${installer.label}…`;
 
   try {
     const controller = new AbortController();
@@ -87,15 +109,18 @@ $(".install-dl")?.addEventListener("click", async event => {
     if (!response.ok) throw new Error(`Release lookup returned ${response.status}`);
 
     const release = await response.json();
-    const suffix = format === "exe" ? /-setup\.exe$/i : /\.msi$/i;
-    const asset = release.assets?.find(item => suffix.test(item.name));
+    const asset = release.assets?.find(item => installer.suffix.test(item.name));
+    if (!asset && (format === "deb" || format === "appimage")) {
+      if (downloadStatus) downloadStatus.textContent = `The ${installer.label} is not attached to the latest release yet. Check the release downloads below.`;
+      return;
+    }
     const expectedHost = "https://github.com/AlvinLionel/ETracker/releases/download/";
     if (!asset?.browser_download_url?.startsWith(expectedHost)) throw new Error("Installer asset not found");
 
     if (downloadStatus) downloadStatus.textContent = `Starting ${asset.name}…`;
     window.location.assign(asset.browser_download_url);
   } catch (error) {
-    console.warn("Could not resolve the latest installer; opening the release page instead.", error);
+    console.warn("Could not resolve the latest package; opening the release page instead.", error);
     if (downloadStatus) downloadStatus.textContent = "Installer lookup is unavailable. Opening all release downloads…";
     window.location.assign(releasePage);
   } finally {

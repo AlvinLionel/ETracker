@@ -59,12 +59,12 @@
             <span>in good order.</span>
           </span>
         </h1>
-        <p class="lede">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your Windows computer.</p>
+        <p class="lede">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your computer.</p>
         <div class="actions">
-          <a class="btn" href="#install">Download for Windows <span class="arr" aria-hidden="true">↓</span></a>
+          <a class="btn" href="#install">Download ETracker <span class="arr" aria-hidden="true">↓</span></a>
           <a class="link" href="#how">See how it works</a>
         </div>
-        <p class="meta">Windows · x64 · Free preview</p>
+        <p class="meta">Windows release · Linux preview · Free</p>
         <figure class="ledger-flow" aria-hidden="true">
           <svg viewBox="0 0 390 88" role="presentation">
             <rect class="flow-frame" x=".5" y=".5" width="389" height="87" rx="4" />
@@ -165,7 +165,7 @@
     <section class="privacy" id="privacy">
       <h2 class="rv">Your ledger stays on your device.</h2>
       <div class="rv" style="--d:.1s">
-        <p>ETracker is designed to work locally on your Windows computer. Your financial ledger is stored on your device
+        <p>ETracker is designed to work locally on your computer. Your financial ledger is stored on your device
           and protected with encryption.</p>
         <dl>
           <div>
@@ -193,31 +193,44 @@
     <section class="install" id="install">
       <div class="install-copy rv">
         <h2>Install ETracker.</h2>
-        <p>Available as a Windows desktop app. Install it, open your local ledger and bring in your first statement when
-          you’re ready.</p>
-        <p class="warn"><b>Heads up:</b> Windows may show a security prompt because the installer is not signed by a
-          verified publisher. Only install a release downloaded from this official page.</p>
+        <p>Choose your operating system to see the right downloads. Then bring in one statement and make a plan when you’re ready.</p>
       </div>
       <div class="install-dl rv" style="--d:.1s">
-        <a class="dl dl-main installer-option" data-installer="exe" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Setup for
-              Windows</b><small>Recommended · .exe installer</small></span><span class="arr"
-            aria-hidden="true">↓</span></a>
-        <a class="dl installer-option" data-installer="msi" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Windows
-              Installer</b><small>.msi package</small></span><span class="arr" aria-hidden="true">↓</span></a>
-        <details class="installer-help">
-          <summary>Not sure which to download?</summary>
-          <div>
-            <p><b>For most people, choose Setup for Windows (.exe).</b> It walks you through the installation and is the recommended option for a personal computer.</p>
-            <p><b>Choose the Windows Installer (.msi)</b> if you specifically need a Windows Installer package, for example when installing through an organization’s managed software tools. Both install the same ETracker app.</p>
+        <fieldset class="os-choice">
+          <legend>First, choose your operating system</legend>
+          <div class="os-options">
+            <label class="os-option"><input type="radio" name="download-os" value="windows"><span><b>Windows</b><small>Windows 10/11 · x64</small></span></label>
+            <label class="os-option"><input type="radio" name="download-os" value="linux"><span><b>Linux</b><small>Early preview · x64</small></span></label>
           </div>
-        </details>
+        </fieldset>
+        <p class="os-prompt" id="os-prompt">Select your operating system to see the available installers.</p>
+        <section class="download-platform" id="windows-downloads" aria-labelledby="windows-download-title" hidden>
+          <div class="platform-heading"><h3 id="windows-download-title">Windows</h3><span class="meta">x64</span></div>
+          <a class="dl dl-main installer-option" data-installer="exe" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Setup</b><small>Recommended · .exe installer</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <a class="dl installer-option" data-installer="msi" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Windows Installer</b><small>.msi package</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <p class="platform-note warn"><b>Heads up:</b> Windows may show a security prompt because the installer is not signed by a verified publisher. Only install a release downloaded from this official page.</p>
+          <details class="installer-help">
+            <summary>Not sure which to download?</summary>
+            <div>
+              <p><b>For most people, choose Setup (.exe).</b> It walks you through installation and suits a personal computer.</p>
+              <p><b>Choose the .msi</b> if you use Windows Installer or managed software tools. Both install the same app.</p>
+            </div>
+          </details>
+        </section>
+        <section class="download-platform" id="linux-downloads" aria-labelledby="linux-download-title" hidden>
+          <div class="platform-heading"><h3 id="linux-download-title">Linux</h3><span class="meta">early preview · x64</span></div>
+          <p class="platform-note">Linux packages are in preview while native desktop checks continue. Use the .deb on Debian or Ubuntu; try the AppImage on other compatible distributions.</p>
+          <a class="dl dl-main installer-option" data-installer="deb" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Debian / Ubuntu</b><small>.deb package · x64</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <a class="dl installer-option" data-installer="appimage" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>AppImage</b><small>Other compatible Linux desktops · x64</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <a class="link linux-guide" href="./linux.html">Linux installation guide ↗</a>
+        </section>
         <p class="download-status" id="download-status" role="status" aria-live="polite"></p>
         <a class="link" href="https://github.com/AlvinLionel/ETracker/releases/latest">Release notes and all downloads
           ↗</a>
       </div>
       <ol class="after rv">
-        <li><b>Download</b>Choose the .exe or the .msi above.</li>
-        <li><b>Install</b>Follow the Windows setup prompts.</li>
+        <li><b>Download</b>Choose the package for your computer above.</li>
+        <li><b>Install</b>Follow the setup prompts, package-manager instructions or Linux guide.</li>
         <li><b>Open your ledger</b>Create an account or import a statement. Records stay on this computer.</li>
         <li><b>Back up</b>In Settings, make an encrypted backup and keep the passphrase safe.</li>
       </ol>
@@ -270,7 +283,7 @@
         </details>
         <details>
           <summary>What happens to my financial data?</summary>
-          <p>Your ledger is stored locally in an encrypted database on your Windows profile. ETracker does not upload
+          <p>Your ledger is stored locally in an encrypted database in your computer profile. ETracker does not upload
             your transactions to a server. Backups are encrypted with a passphrase you choose.</p>
         </details>
         <details>
@@ -298,7 +311,7 @@
         <a class="foot-brand" href="#top" aria-label="ETracker home"><img src="./icon.svg" alt="" width="32"
             height="32" />ETracker</a>
         <p>Private finance, kept on your device.</p>
-        <a class="btn btn-sm" href="#install">Download for Windows <span class="arr" aria-hidden="true">↓</span></a>
+        <a class="btn btn-sm" href="#install">Download ETracker <span class="arr" aria-hidden="true">↓</span></a>
       </div>
       <nav class="foot-group" aria-label="Product">
         <h2>Product</h2>

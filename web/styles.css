@@ -102,10 +102,25 @@ dt{color:var(--green);padding-top:4px}dd{color:var(--ink)}
 .install{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,6vw,96px);padding:clamp(80px,11vw,150px) var(--pad) 0}
 .install-copy p{margin-top:1.2rem;max-width:30em;color:var(--soft)}
 .warn{padding:14px 0 14px 18px;border-left:3px solid var(--gold);font-size:14px}
+.os-choice{margin:0;padding:0;border:0}
+.os-choice legend{margin-bottom:14px;color:var(--soft);font-size:15px;font-weight:550}
+.os-options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.os-option{display:flex;align-items:flex-start;gap:12px;padding:16px;border:1px solid var(--rule);border-radius:3px;background:var(--surface);cursor:pointer;transition:border-color .2s,background .2s}
+.os-option:hover,.os-option:has(input:checked){border-color:var(--green);background:var(--raised)}
+.os-option input{margin:5px 0 0;accent-color:var(--green)}
+.os-option b,.os-option small{display:block}.os-option small{margin-top:3px;color:var(--mute);font-size:12px}
+.os-prompt{margin:16px 0;color:var(--mute);font-size:14px}
+.os-prompt[hidden]{display:none}
+.download-platform[hidden]{display:none}
+.download-platform{padding-top:16px;border-top:1px solid var(--rule)}.download-platform+.download-platform{margin-top:22px}
+.platform-heading{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px}.platform-heading h3{font-size:1.1rem}
+.platform-heading .meta{margin:0;color:var(--green);font-size:10px;animation:none;text-align:right}
+.platform-note{margin:-2px 0 14px;color:var(--soft);font-size:14px}
 .dl{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;margin-bottom:12px;border:1px solid var(--rule);border-radius:3px;transition:background .2s,color .2s,border-color .2s}
 .dl b{display:block;font-size:1.05rem}.dl small{color:var(--mute);font-size:14px}
 .dl:hover{background:var(--raised);border-color:var(--green)}.dl-main{background:var(--green);border-color:var(--green);color:var(--accent-contrast)}.dl-main small{color:var(--accent-contrast);opacity:.8}.dl-main:hover{background:var(--accent-hover);color:var(--accent-contrast)}
 .install-dl .link{display:inline-block;margin-top:10px;font-size:15px}
+.install-dl .linux-guide{margin:2px 0 8px}
 .download-status{min-height:1.4em;margin:4px 0 0;color:var(--mute);font-size:13px}
 .installer-help{margin:2px 0 10px;border:0!important}
 .installer-help summary{display:inline-flex;padding:8px 0;color:var(--soft);font-size:14px;font-weight:500}
@@ -119,6 +134,26 @@ dt{color:var(--green);padding-top:4px}dd{color:var(--ink)}
 .after li:before{content:counter(s,decimal-leading-zero);display:block;margin-bottom:10px;font:500 12px var(--mono);color:var(--green)}
 .after b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
 .guide{grid-column:1/-1;justify-self:start;font-size:15px}
+
+/* Linux installation guide */
+.linux-guide-page{max-width:1440px;margin:0 auto}
+.linux-guide-hero{padding:clamp(72px,11vw,150px) var(--pad) clamp(56px,8vw,100px);background:var(--surface)}
+.linux-guide-hero .meta{margin:0 0 20px;color:var(--green)}
+.linux-guide-hero h1{max-width:10em;font-size:clamp(3.2rem,8vw,7rem)}
+.linux-guide-hero .lede{max-width:34em;margin:24px 0;color:var(--soft);animation:none}
+.linux-guide-body{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.linux-guide-card,.linux-guide-note{padding:clamp(28px,5vw,64px);background:var(--paper)}
+.linux-guide-card .meta{margin:0 0 18px;color:var(--green)}
+.linux-guide-card h2,.linux-guide-note h2{font-size:clamp(2rem,4vw,3.3rem)}
+.linux-guide-card>p:not(.meta),.linux-guide-note p{margin-top:16px;color:var(--soft);font-size:15px}
+.linux-guide-card ol{margin:20px 0;padding-left:1.25rem;color:var(--soft);font-size:15px}
+.linux-guide-card li+li{margin-top:8px}
+.linux-guide-card pre{overflow-x:auto;margin:14px 0;padding:16px 18px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);font:14px/1.7 var(--mono)}
+.linux-guide-note{background:var(--raised)}
+.linux-guide-note h2{max-width:12em}
+.linux-guide-wide{grid-column:1/-1;background:var(--surface)}
+.linux-guide-wide .link{display:inline-block;margin-top:18px}
+.linux-guide-footer{margin-top:0}
 
 /* first use */
 .first-use{margin-top:clamp(80px,11vw,150px);padding:clamp(64px,9vw,120px) var(--pad);background:var(--surface)}
@@ -183,6 +218,9 @@ details p{padding:0 3rem 24px 0;color:var(--soft);animation:fade .45s both}
  .first-use-heading,.first-use-steps{grid-template-columns:1fr}
 }
 @media(max-width:600px){
+ .os-options{grid-template-columns:1fr}
+ .linux-guide-body{grid-template-columns:1fr}
+ .linux-guide-wide{grid-column:auto}
  .foot-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px}
  .foot-intro{grid-column:1/-1}
  .foot-mark{font-size:clamp(4rem,20vw,7.5rem)}
