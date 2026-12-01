@@ -19,7 +19,7 @@ Download the `.deb` file from a published ETracker release, open a terminal in i
 sudo apt install ./*.deb
 ```
 
-Then start **ETracker** from the desktop applications menu. The package manager installs declared dependencies and may request your administrator password.
+Then start **ETracker** from the **Finance** section of the desktop applications menu. The package manager installs declared dependencies and may request your administrator password.
 
 ## Run the AppImage
 
