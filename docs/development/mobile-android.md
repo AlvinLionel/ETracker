@@ -1,7 +1,7 @@
 # Android development checkpoint
 
-**Status:** ARM64 native build verified; APK packaging blocked
-**Updated:** 1 December 2026
+**Status:** ARM64 debug APK packaged; emulator verification in progress
+**Updated:** 2 December 2026
 
 ## Scope and architecture
 
@@ -49,15 +49,38 @@ $env:CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER = 'aarch64-linux-android24-clang.
 .\node_modules\.bin\tauri.cmd android build --debug --target aarch64 --apk --ci
 ```
 
-The Android Gradle wrapper has a 120-second distribution download timeout. The wrapper distribution downloaded successfully, but packaging has not yet completed: Google Maven and Maven Central dependency downloads timed out during Gradle configuration/compilation. The direct Gradle packaging retry bypassed Tauri's native-library symlink by using the already-built `.so`; it still could not resolve the Kotlin/Android Gradle dependencies. This is a network/tooling blocker, not a successful APK build. Android Studio can open `src-tauri/gen/android` directly. Do not commit local SDK paths or signing credentials.
+The Android Gradle wrapper has a 120-second distribution download timeout. On this Windows machine, the Tauri CLI packaging command stops when it cannot create a symlink without Developer Mode or `SeCreateSymbolicLinkPrivilege`. The ARM64 Rust library and frontend had already built successfully, so the packaging-only workaround copied the built frontend, Tauri configuration and `.so` into the generated Android app, then ran Gradle directly:
+
+```powershell
+$root = (Get-Location).Path
+$assets = Join-Path $root 'src-tauri\gen\android\app\src\main\assets'
+$jni = Join-Path $root 'src-tauri\gen\android\app\src\main\jniLibs\arm64-v8a'
+New-Item -ItemType Directory -Force -Path $assets, $jni | Out-Null
+Copy-Item -Path (Join-Path $root 'dist\*') -Destination $assets -Recurse -Force
+Copy-Item (Join-Path $root 'src-tauri\tauri.conf.json') (Join-Path $assets 'tauri.conf.json') -Force
+Copy-Item (Join-Path $root 'src-tauri\target\aarch64-linux-android\debug\libetracker_lib.so') `
+  (Join-Path $jni 'libetracker_lib.so') -Force
+$env:JAVA_HOME = 'C:\Program Files\Android\Android Studio\jbr'
+$env:PATH = (Join-Path $env:JAVA_HOME 'bin') + ';' + $env:PATH
+$env:GRADLE_OPTS = '-Dorg.gradle.internal.http.socketTimeout=600000 -Dorg.gradle.internal.http.connectionTimeout=60000'
+Push-Location (Join-Path $root 'src-tauri\gen\android')
+try {
+  .\gradlew.bat --no-configuration-cache --max-workers=2 `
+    :app:assembleArm64Debug -x :app:rustBuildArm64Debug
+} finally {
+  Pop-Location
+}
+```
+
+This produced `src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk` (about 258 MiB). `aapt dump badging` confirmed package `com.etracker.app`, min SDK 24, target SDK 37 and native ABI `arm64-v8a`; `apksigner verify` confirmed the APK signature uses the Android debug certificate. This is a development APK, not a release-signed distribution package. The APK, generated web assets and native library are excluded from Git. Initial Gradle runs timed out fetching Google/Maven dependencies; a retry with longer HTTP timeouts completed. Android Studio can open `src-tauri/gen/android` directly. Do not commit local SDK paths or signing credentials.
 
 ## Verified and still open
 
 - [x] Frontend TypeScript and production bundle build as part of the Android build workflow.
 - [x] Rust library cross-compiles for `aarch64-linux-android`, including SQLCipher, app logic, plugins, and `android-native-keyring-store`.
 - [x] Desktop Rust regression suite passes: `cargo test --locked --manifest-path src-tauri/Cargo.toml` (121 tests).
-- [x] `adb devices -l` confirms no emulator or physical Android device is connected.
-- [ ] Gradle APK packaging completion.
+- [x] ARM64 debug APK assembled with Gradle; package metadata and debug signature verified.
+- [ ] Install and first-run on an emulator or physical Android device; an x86_64 emulator image is available, so ARM64 compatibility or an x86_64 app build must be confirmed first.
 - [ ] Install and first-run on an emulator or physical Android device; verify database encryption and Android Keystore persistence across restart.
 - [ ] Exercise file picking/import, backup/restore, attachment opening, and offline operation on Android.
 - [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths.
