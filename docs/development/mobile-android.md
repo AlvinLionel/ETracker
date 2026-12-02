@@ -1,6 +1,6 @@
 # Android development checkpoint
 
-**Status:** ARM64 debug APK packaged; emulator verification in progress
+**Status:** ARM64 debug APK packaged; x86_64 emulator ready; x86_64 build paused
 **Updated:** 2 December 2026
 
 ## Scope and architecture
@@ -74,13 +74,28 @@ try {
 
 This produced `src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64-debug.apk` (about 258 MiB). `aapt dump badging` confirmed package `com.etracker.app`, min SDK 24, target SDK 37 and native ABI `arm64-v8a`; `apksigner verify` confirmed the APK signature uses the Android debug certificate. This is a development APK, not a release-signed distribution package. The APK, generated web assets and native library are excluded from Git. Initial Gradle runs timed out fetching Google/Maven dependencies; a retry with longer HTTP timeouts completed. Android Studio can open `src-tauri/gen/android` directly. Do not commit local SDK paths or signing credentials.
 
+## Emulator checkpoint and resume
+
+An isolated Android 37 x86_64 AVD named `ETracker_API_37` was created at `D:\AndroidAVD\avd\ETracker_API_37.avd` (set `ANDROID_AVD_HOME` to `D:\AndroidAVD\avd` to find it). It booted successfully to Android 17 with ABI `x86_64`, then was shut down cleanly to pause work. The existing `Medium_Phone_API_37.0` AVD was left untouched because its data partition does not fit on the available C: drive.
+
+The x86_64 Rust build was started but stopped while compiling dependencies and the `etracker` crate; no x86_64 library or APK was produced. Resume the build from the repository root using the Android SDK/NDK, Java, MSYS2 make/Perl environment above, changing the target-specific variables and target as follows:
+
+```powershell
+$env:CC_x86_64_linux_android = 'x86_64-linux-android24-clang.cmd'
+$env:AR_x86_64_linux_android = 'llvm-ar.exe'
+$env:CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER = 'x86_64-linux-android24-clang.cmd'
+cargo build --package etracker --manifest-path src-tauri/Cargo.toml `
+  --target x86_64-linux-android --features tauri/custom-protocol --lib
+```
+
+After it succeeds, copy `src-tauri/target/x86_64-linux-android/debug/libetracker_lib.so` to `src-tauri/gen/android/app/src/main/jniLibs/x86_64/libetracker_lib.so`. Stage the current `dist` contents and `src-tauri/tauri.conf.json` in `src-tauri/gen/android/app/src/main/assets` as in the ARM64 packaging steps, then assemble `:app:assembleX86_64Debug -x :app:rustBuildX86_64Debug` with the Gradle wrapper and longer HTTP timeouts. Start the AVD, install the APK and verify startup, database encryption and key persistence. No APK has yet been installed on an emulator; first-run, UI and device behavior remain unverified.
+
 ## Verified and still open
 
 - [x] Frontend TypeScript and production bundle build as part of the Android build workflow.
 - [x] Rust library cross-compiles for `aarch64-linux-android`, including SQLCipher, app logic, plugins, and `android-native-keyring-store`.
 - [x] Desktop Rust regression suite passes: `cargo test --locked --manifest-path src-tauri/Cargo.toml` (121 tests).
 - [x] ARM64 debug APK assembled with Gradle; package metadata and debug signature verified.
-- [ ] Install and first-run on an emulator or physical Android device; an x86_64 emulator image is available, so ARM64 compatibility or an x86_64 app build must be confirmed first.
 - [ ] Install and first-run on an emulator or physical Android device; verify database encryption and Android Keystore persistence across restart.
 - [ ] Exercise file picking/import, backup/restore, attachment opening, and offline operation on Android.
 - [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths.
