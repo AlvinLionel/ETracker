@@ -78,28 +78,28 @@ This produced `src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64
 
 An isolated Android 37 x86_64 AVD named `ETracker_API_37` was created at `D:\AndroidAVD\avd\ETracker_API_37.avd` (set `ANDROID_AVD_HOME` to `D:\AndroidAVD\avd` to find it). It booted successfully to Android 17 with ABI `x86_64`, then was shut down cleanly to pause work. The existing `Medium_Phone_API_37.0` AVD was left untouched because its data partition does not fit on the available C: drive.
 
-The x86_64 Rust build was started but stopped while compiling dependencies and the `etracker` crate; no x86_64 library or APK was produced. Resume the build from the repository root using the Android SDK/NDK, Java, MSYS2 make/Perl environment above, changing the target-specific variables and target as follows:
+The x86_64 Rust build and APK assembly are now complete. Rust 1.100.1, NDK 30.0.16248370, MSYS2 Perl/Make and the Rust `x86_64-linux-android` target were restored. The Rust library builds successfully with `C:\msys64\usr\bin` and the NDK clang/`llvm-ar` wrappers on `PATH`.
 
-```powershell
-$env:CC_x86_64_linux_android = 'x86_64-linux-android24-clang.cmd'
-$env:AR_x86_64_linux_android = 'llvm-ar.exe'
-$env:CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER = 'x86_64-linux-android24-clang.cmd'
-cargo build --package etracker --manifest-path src-tauri/Cargo.toml `
-  --target x86_64-linux-android --features tauri/custom-protocol --lib
-```
+Direct Gradle assembly produced `src-tauri/gen/android/app/build/outputs/apk/x86_64/debug/app-x86_64-debug.apk` (about 256 MiB). `aapt dump badging` confirmed package `com.etracker.app`, min SDK 24, target SDK 37 and native ABI `x86_64`; `apksigner verify --verbose` confirmed the debug APK signature.
 
-After it succeeds, copy `src-tauri/target/x86_64-linux-android/debug/libetracker_lib.so` to `src-tauri/gen/android/app/src/main/jniLibs/x86_64/libetracker_lib.so`. Stage the current `dist` contents and `src-tauri/tauri.conf.json` in `src-tauri/gen/android/app/src/main/assets` as in the ARM64 packaging steps, then assemble `:app:assembleX86_64Debug -x :app:rustBuildX86_64Debug` with the Gradle wrapper and longer HTTP timeouts. Start the AVD, install the APK and verify startup, database encryption and key persistence. No APK has yet been installed on an emulator; first-run, UI and device behavior remain unverified.
+The emulator cold boot, ADB authorization and x86_64 APK installation are verified. The dedicated AVD was wiped only after confirming it contained no ETracker data that needed preserving.
 
 ## Verified and still open
 
 - [x] Frontend TypeScript and production bundle build as part of the Android build workflow.
 - [x] Rust library cross-compiles for `aarch64-linux-android`, including SQLCipher, app logic, plugins, and `android-native-keyring-store`.
+- [x] Rust library cross-compiles for `x86_64-linux-android`.
 - [x] Desktop Rust regression suite passes: `cargo test --locked --manifest-path src-tauri/Cargo.toml` (121 tests).
-- [x] ARM64 debug APK assembled with Gradle; package metadata and debug signature verified.
-- [ ] Install and first-run on an emulator or physical Android device; verify database encryption and Android Keystore persistence across restart.
-- [ ] Exercise file picking/import, backup/restore, attachment opening, and offline operation on Android.
-- [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths.
+- [x] ARM64 and x86_64 debug APKs assembled with Gradle; package metadata and debug signatures verified.
+- [x] ADB authorization, cold install, first-run startup and process-restart persistence verified on the `ETracker_API_37` x86_64 emulator.
+- [x] Fixed Android keyring startup: the app registers the native Android SharedPreferences/Keystore store directly through `keyring-core` instead of the unsupported desktop-oriented keyring `v1` initializer.
+- [x] Android attachment selection now opens Tauri `content://` file URIs through the native fs plugin and stores detected PDF/JPEG/PNG bytes through the encrypted attachment repository.
+- [x] Offline app launch verified with emulator Wi-Fi and mobile data disabled.
+- [ ] Exercise native file picker/import, backup/restore and attachment opening end-to-end on Android; the repository and native URI support are implemented, but emulator WebView automation remains incomplete.
+- [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths. Compact navigation, 639/1023 px CSS breakpoints and horizontally scrollable tables are present, but no physical-device visual audit is complete.
 - [ ] Decide Android distribution/signing and update delivery; desktop Tauri updater behavior is not assumed to apply to Android app distribution.
+- Android releases are packaged as ARM64 APK artifacts. Public Android distribution requires `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` GitHub Actions secrets. The Gradle app uses `key.properties` locally and is unsigned if no release keystore is configured.
+- Android updates are not managed by the desktop Tauri updater endpoint. Choose Play/App Bundle signing and update delivery separately.
 - [ ] Design synchronization separately. Never synchronize by copying the encrypted SQLite database between devices.
 
 No generated or temporary test data should be added to production data directories. The Android `.gitignore` excludes Gradle builds, generated web assets/native libraries, local SDK configuration, and signing files while retaining source project files and Gradle wrapper files.

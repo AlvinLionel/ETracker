@@ -48,7 +48,8 @@ windows-sys = { version = "0.61.2", features = [
 keyring = { version = "4.2", default-features = false, features = ["v1"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-keyring = { version = "4.2", default-features = false, features = ["v1", "android-native-keyring-store"] }
+android-native-keyring-store = "1"
+keyring-core = "1"
 
 [dev-dependencies]
 

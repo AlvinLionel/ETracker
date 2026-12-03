@@ -5,6 +5,8 @@ use crate::{
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
+#[cfg(target_os = "android")]
+use tauri_plugin_fs::{FsExt, OpenOptions};
 use tauri_plugin_opener::OpenerExt;
 
 fn app_data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -36,11 +38,34 @@ pub async fn add_transaction_attachment(
     let Some(selected) = selected else {
         return Ok(None);
     };
-    let source = selected
-        .into_path()
-        .map_err(|_| "The selected file path is unavailable.")?;
-    let record = SqliteAttachmentRepository::new(state.inner(), &app_data_dir(&app)?)
-        .add(&transaction_id, &source)?;
+    #[cfg(target_os = "android")]
+    let record = {
+        let mut options = OpenOptions::new();
+        options.read(true);
+        let source = app
+            .fs()
+            .open(selected, options)
+            .map_err(|_| "The selected file could not be opened.")?;
+        let mut bytes = Vec::new();
+        use std::io::Read;
+        source
+            .take(crate::persistence::attachments::MAX_ATTACHMENT_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "The selected file could not be read.")?;
+        SqliteAttachmentRepository::new(state.inner(), &app_data_dir(&app)?).add_bytes(
+            &transaction_id,
+            "attachment",
+            &bytes,
+        )?
+    };
+    #[cfg(not(target_os = "android"))]
+    let record = {
+        let source = selected
+            .into_path()
+            .map_err(|_| "The selected file path is unavailable.")?;
+        SqliteAttachmentRepository::new(state.inner(), &app_data_dir(&app)?)
+            .add(&transaction_id, &source)?
+    };
     Ok(Some(record))
 }
 

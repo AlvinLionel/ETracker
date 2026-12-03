@@ -291,6 +291,81 @@ impl<'a> SqliteAttachmentRepository<'a> {
         })
     }
 
+    pub fn add_bytes(
+        &self,
+        transaction_id: &str,
+        original_name: &str,
+        bytes: &[u8],
+    ) -> Result<AttachmentRecord, String> {
+        if bytes.is_empty() || bytes.len() as u64 > MAX_ATTACHMENT_BYTES {
+            return Err("Attachments must be between 1 byte and 10 MiB.".into());
+        }
+        let (extension, media_type) = detected_type(bytes)?;
+        let original_name = format!("{original_name}.{extension}");
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        let stored_bytes = match self.key.as_ref() {
+            Some(key) => encrypt_attachment(bytes, key)?,
+            None => bytes.to_vec(),
+        };
+        let id = Uuid::new_v4().to_string();
+        let stored_name = format!("{id}.{extension}");
+        fs::create_dir_all(&self.root).map_err(|_| "Attachment storage is unavailable.")?;
+        let path = self.root.join(&stored_name);
+        write_new_file(&path, &stored_bytes)?;
+
+        let insert_result = (|| {
+            let connection = self
+                .database
+                .connection()
+                .lock()
+                .map_err(|_| "Database unavailable")?;
+            let transaction = connection
+                .unchecked_transaction()
+                .map_err(|error| error.to_string())?;
+            let current: i64 = transaction
+                .query_row(
+                    "SELECT COALESCE(SUM(size_bytes),0) FROM transaction_attachments WHERE transaction_id=?1",
+                    [transaction_id],
+                    |row| row.get(0),
+                )
+                .map_err(|error| error.to_string())?;
+            if current < 0 || current as u64 + bytes.len() as u64 > MAX_TRANSACTION_ATTACHMENT_BYTES
+            {
+                return Err("Attachments for this transaction cannot exceed 25 MiB.".into());
+            }
+            transaction
+                .execute(
+                    "INSERT INTO transaction_attachments(id,transaction_id,stored_name,original_name,media_type,size_bytes,sha256) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+                    params![id, transaction_id, stored_name, original_name, media_type, bytes.len() as i64, digest],
+                )
+                .map_err(|error| {
+                    if error.to_string().contains("FOREIGN KEY") {
+                        "The transaction no longer exists.".to_string()
+                    } else {
+                        error.to_string()
+                    }
+                })?;
+            transaction.commit().map_err(|error| error.to_string())?;
+            Ok(())
+        })();
+        if let Err(error) = insert_result {
+            let _ = fs::remove_file(&path);
+            return Err(error);
+        }
+
+        Ok(AttachmentRecord {
+            id,
+            transaction_id: transaction_id.to_owned(),
+            original_name,
+            media_type,
+            size_bytes: bytes.len() as u64,
+            sha256: digest,
+            created_at: "".into(),
+            missing: false,
+            damaged: false,
+        })
+    }
+
     pub fn file_path(&self, attachment_id: &str) -> Result<PathBuf, String> {
         let connection = self
             .database
@@ -509,6 +584,18 @@ fn allowed_type(path: &Path) -> Result<(&'static str, String), String> {
     }
 }
 
+fn detected_type(bytes: &[u8]) -> Result<(&'static str, String), String> {
+    if bytes.starts_with(b"%PDF-") {
+        Ok(("pdf", "application/pdf".into()))
+    } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
+        Ok(("jpg", "image/jpeg".into()))
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        Ok(("png", "image/png".into()))
+    } else {
+        Err("Choose a PDF, JPEG, or PNG file.".into())
+    }
+}
+
 fn matches_content(bytes: &[u8], media_type: &str) -> bool {
     match media_type {
         "application/pdf" => bytes.starts_with(b"%PDF-"),
@@ -540,6 +627,25 @@ mod tests {
             "INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type) VALUES ('attachment-transaction','expense',100,'KES','2026-11-08T10:00:00Z','manual')",
             [],
         ).unwrap();
+    }
+
+    #[test]
+    fn add_bytes_detects_supported_content_and_encrypts_it() {
+        let database = encrypted_database();
+        insert_attachment_transaction(&database);
+        let root = std::env::temp_dir().join(format!("etracker-attachments-{}", Uuid::new_v4()));
+        let repository = SqliteAttachmentRepository::new(&database, &root);
+
+        let record = repository
+            .add_bytes("attachment-transaction", "receipt", b"%PDF-1.7\nattachment")
+            .unwrap();
+
+        assert_eq!(record.original_name, "receipt.pdf");
+        assert_eq!(record.media_type, "application/pdf");
+        assert_eq!(record.size_bytes, b"%PDF-1.7\nattachment".len() as u64);
+        assert!(record.sha256.len() == 64);
+        assert!(repository.file_path(&record.id).is_ok());
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

@@ -128,7 +128,7 @@ fn read_key(path: &Path) -> Result<DataKey, String> {
 
 #[cfg(not(windows))]
 fn read_key(_path: &Path) -> Result<DataKey, String> {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(target_os = "linux")]
     {
         use keyring::{Entry, Error};
 
@@ -154,6 +154,35 @@ fn read_key(_path: &Path) -> Result<DataKey, String> {
         bytes.copy_from_slice(&secret);
         secret.fill(0);
         return Ok(DataKey::from_bytes(bytes));
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use android_native_keyring_store::Store;
+        use keyring_core::{Entry, Error};
+
+        let store = Store::new().map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
+        keyring_core::set_default_store(store);
+        let entry = Entry::new("com.etracker.app", "local-database-key")
+            .map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
+        let mut secret = match entry.get_secret() {
+            Ok(secret) => secret,
+            Err(Error::NoEntry) => {
+                return Err(
+                    "The local encryption key is missing. Restore an encrypted ETracker backup."
+                        .into(),
+                );
+            }
+            Err(_) => return Err(KEYRING_READ_ERROR.into()),
+        };
+        if secret.len() != KEY_BYTES {
+            secret.fill(0);
+            return Err(KEYRING_INVALID_ERROR.into());
+        }
+        let mut bytes = [0; KEY_BYTES];
+        bytes.copy_from_slice(&secret);
+        secret.fill(0);
+        Ok(DataKey::from_bytes(bytes))
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "android")))]
@@ -187,13 +216,27 @@ fn persist_key(path: &Path, key: &DataKey) -> Result<(), String> {
 
 #[cfg(not(windows))]
 fn persist_key(_path: &Path, key: &DataKey) -> Result<(), String> {
-    #[cfg(any(target_os = "linux", target_os = "android"))]
+    #[cfg(target_os = "linux")]
     {
         let entry = keyring::Entry::new("com.etracker.app", "local-database-key")
             .map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
         return entry
             .set_secret(key.bytes())
             .map_err(|_| KEYRING_STORE_ERROR.to_string());
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        use android_native_keyring_store::Store;
+        use keyring_core::Entry;
+
+        let store = Store::new().map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
+        keyring_core::set_default_store(store);
+        let entry = Entry::new("com.etracker.app", "local-database-key")
+            .map_err(|_| KEYRING_UNAVAILABLE_ERROR.to_string())?;
+        entry
+            .set_secret(key.bytes())
+            .map_err(|_| KEYRING_STORE_ERROR.to_string())
     }
 
     #[cfg(not(any(target_os = "linux", target_os = "android")))]

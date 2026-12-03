@@ -1196,12 +1196,14 @@ name = "etracker"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
+ "android-native-keyring-store",
  "base64 0.23.1",
  "calamine",
  "chrono",
  "csv",
  "getrandom 0.4.3",
  "keyring",
+ "keyring-core",
  "pbkdf2",
  "rusqlite",
  "serde",
@@ -2344,7 +2346,6 @@ version = "4.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2270074a3d26bcac93c1dc5d2845eb4c089e8d761ccf6e0ea266a16004640627"
 dependencies = [
- "android-native-keyring-store",
  "apple-native-keyring-store",
  "keyring-core",
  "windows-native-keyring-store",

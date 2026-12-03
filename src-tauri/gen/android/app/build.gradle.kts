@@ -14,6 +14,29 @@ val tauriProperties = Properties().apply {
     }
 }
 
+val androidSigningProperties = Properties().apply {
+    val propFile = rootProject.file("key.properties")
+    if (propFile.exists()) {
+        propFile.inputStream().use { load(it) }
+    }
+}
+
+val androidReleaseSigning = if (
+    androidSigningProperties.getProperty("storeFile") != null &&
+    androidSigningProperties.getProperty("storePassword") != null &&
+    androidSigningProperties.getProperty("keyAlias") != null &&
+    androidSigningProperties.getProperty("keyPassword") != null
+) {
+    signingConfigs.create("release") {
+        storeFile = rootProject.file(androidSigningProperties.getProperty("storeFile"))
+        storePassword = androidSigningProperties.getProperty("storePassword")
+        keyAlias = androidSigningProperties.getProperty("keyAlias")
+        keyPassword = androidSigningProperties.getProperty("keyPassword")
+    }
+} else {
+    null
+}
+
 android {
     compileSdk = 37
     namespace = "com.etracker.app"
@@ -39,6 +62,7 @@ android {
             }
         }
         getByName("release") {
+            androidReleaseSigning?.let { signingConfig = it }
             optimization {
                enable = true
             }
