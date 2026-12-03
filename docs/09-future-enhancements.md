@@ -46,7 +46,7 @@ Explore opt-in connections to supported bank or mobile-money providers to import
 
 Proceed only after provider access, user consent, privacy and security requirements, data handling, and ongoing operational support have been verified. Core financial workflows must remain usable offline.
 
-### FE-007 — Remaining interface review
+### FE-004 — Remaining interface review
 
 **Status:** Open manual review items
 
@@ -55,3 +55,20 @@ Proceed only after provider access, user consent, privacy and security requireme
 - Subscription reminders remain in-app; operating-system notifications and import reminder cadence are not implemented.
 - Complete a page-by-page interaction and export review, including archived-account and portfolio export actions.
 - Complete responsive, keyboard, and screen-reader review on supported Windows layouts.
+
+### f005 - Require password/pin to access the application
+
+**Status:** Proposed
+
+**Priority:** Low(Implement after the major achievements to avoid the extra unlock step during development and testing)
+
+#### Opportunity
+
+Introduce secrecy and passworrd protection for the application to limit access
+
+#### Concept
+
+The current application can be accessed by anyone with the user's machine. The application handles sensitive financial data that should not be accessible by anyone except the intended user
+
+#### Constraint
+Implement only after the major development and testing phase is complete so as to prevent an extra step on every opening of the app.
