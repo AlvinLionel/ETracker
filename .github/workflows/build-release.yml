@@ -164,8 +164,10 @@ jobs:
         with:
           name: linux-packages
           path: |
-            src-tauri/target/release/bundle/deb/*
-            src-tauri/target/release/bundle/appimage/*
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/deb/*.deb.sig
+            src-tauri/target/release/bundle/appimage/*.AppImage
+            src-tauri/target/release/bundle/appimage/*.AppImage.sig
           if-no-files-found: error
           retention-days: 14
 
@@ -202,7 +204,7 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           gh release upload "$RELEASE_TAG" android-packages/*.apk --clobber
-          gh release upload "$RELEASE_TAG" linux-packages/deb/* linux-packages/appimage/* --clobber
+          gh release upload "$RELEASE_TAG" linux-packages/deb/*.deb linux-packages/deb/*.deb.sig linux-packages/appimage/*.AppImage linux-packages/appimage/*.AppImage.sig --clobber
 
           mkdir release-manifest
           gh release download "$RELEASE_TAG" --pattern latest.json --dir release-manifest
