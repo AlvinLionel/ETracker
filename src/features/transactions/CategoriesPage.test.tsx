@@ -21,7 +21,7 @@ describe("CategoriesPage", () => {
         activeCategories = [...activeCategories, category];
         return Promise.resolve(category);
       }
-      if (command === "save_import_category_rule") return Promise.resolve([]);
+      if (command === "save_import_category_rule") return Promise.resolve({ rules: [], categorized_transaction_count: 2 });
       return Promise.resolve(undefined);
     });
   });
@@ -34,7 +34,7 @@ describe("CategoriesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("create_category", { name: "Travel", categoryType: "expense" }));
     expect(invoke).toHaveBeenCalledWith("save_import_category_rule", { categoryId: "travel", categoryName: "Travel", categoryType: "expense", matchTexts: ["bus", "taxi"] });
-    expect(await screen.findByRole("status")).toHaveTextContent("Expense category created.");
+    expect(await screen.findByRole("status")).toHaveTextContent("Categorized 2 matching existing uncategorized imported transactions across all accounts.");
     expect(await screen.findByText("Travel")).toBeInTheDocument();
   });
 
@@ -55,6 +55,7 @@ describe("CategoriesPage", () => {
       if (command === "list_active_categories") return Promise.resolve([{ id: "food", name: "Food", category_type: "expense", is_system: false }].filter((category) => category.category_type === args?.categoryType));
       if (command === "list_import_category_rules") return Promise.resolve([{ category_id: "food", category_name: "Food", category_type: "expense", match_text: "market" }]);
       if (command === "list_import_category_suggestions") return Promise.resolve([]);
+      if (command === "save_import_category_rule") return Promise.resolve({ rules: [], categorized_transaction_count: 0 });
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);

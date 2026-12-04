@@ -9,8 +9,15 @@ use crate::{
         ImportRevisionChangeRecord, SqliteImportRepository, StagedImportRecord,
     },
 };
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
+
+#[derive(Debug, Serialize)]
+pub struct SavedImportCategoryRules {
+    pub rules: Vec<ImportCategoryRuleRecord>,
+    pub categorized_transaction_count: usize,
+}
+
 #[derive(Deserialize)]
 pub struct CreateImportBatchRequest {
     pub account_id: String,
@@ -277,8 +284,8 @@ pub fn save_import_category_rule(
     category_name: String,
     category_type: String,
     match_texts: Vec<String>,
-) -> Result<Vec<ImportCategoryRuleRecord>, String> {
-    SqliteImportRepository::new(state.inner())
+) -> Result<SavedImportCategoryRules, String> {
+    let (rules, categorized_transaction_count) = SqliteImportRepository::new(state.inner())
         .save_category_rule(
             category_id.as_deref(),
             &category_name,
@@ -288,7 +295,11 @@ pub fn save_import_category_rule(
         .map_err(|_| {
             "Check the category name, type, and phrases. Each phrase can belong to only one category of that type; a type change is blocked while existing allocations or plans still use the old type."
                 .into()
-        })
+        })?;
+    Ok(SavedImportCategoryRules {
+        rules,
+        categorized_transaction_count,
+    })
 }
 #[tauri::command]
 pub fn delete_import_category_rule(

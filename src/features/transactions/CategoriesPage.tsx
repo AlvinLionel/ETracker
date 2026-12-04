@@ -6,6 +6,7 @@ type Category = { id: string; name: string; category_type: "income" | "expense" 
 type Rule = { category_id: string; category_name: string; category_type: "income" | "expense"; match_text: string };
 type Suggestion = { category_name: string; category_type: "income" | "expense"; match_text: string; occurrence_count: number };
 type AppliedSuggestion = Suggestion & { updated_existing_category: boolean; categorized_transaction_count: number };
+type SavedRules = { rules: Rule[]; categorized_transaction_count: number };
 
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -58,15 +59,17 @@ export default function CategoriesPage() {
     setBusy(true);
     try {
       const category = await invoke<Category>("create_category", { name: normalizedName, categoryType });
+      let categorizedCount = 0;
       try {
-        await invoke("save_import_category_rule", { categoryId: category.id, categoryName: normalizedName, categoryType: categoryType === "income" ? "income" : "expense", matchTexts: matches });
+        const saved = await invoke<SavedRules>("save_import_category_rule", { categoryId: category.id, categoryName: normalizedName, categoryType: categoryType === "income" ? "income" : "expense", matchTexts: matches });
+        categorizedCount = saved.categorized_transaction_count;
       } catch (reason) {
         await invoke("delete_category", { id: category.id }).catch(() => undefined);
         throw reason;
       }
       setName("");
       setIdentityTerms("");
-      setMessage(`${categoryType === "expense" ? "Expense" : categoryType === "emergency" ? "Emergency" : "Income"} category created.`);
+      setMessage(`${categoryType === "expense" ? "Expense" : categoryType === "emergency" ? "Emergency" : "Income"} category created. Categorized ${categorizedCount} matching existing uncategorized imported transaction${categorizedCount === 1 ? "" : "s"} across all accounts. Future imports will match automatically; existing manual categories were left unchanged.`);
       await Promise.all([refresh(), refreshRulesAndSuggestions()]);
     } catch (reason) {
       setError(typeof reason === "string" ? reason : "Category could not be created.");
@@ -86,8 +89,8 @@ export default function CategoriesPage() {
     try {
       const matches = terms(editingTerms);
       if (!matches.length) { setError("Keep at least one identifying phrase so imports can continue matching this category."); return; }
-      await invoke("save_import_category_rule", { categoryId: editing.id, categoryName: editingName.trim(), categoryType: matchType, matchTexts: matches });
-      setMessage(`${editingName.trim()} updated. Future imports use the revised name, type, and phrases; existing transaction history is retained.`); setEditing(null);
+      const saved = await invoke<SavedRules>("save_import_category_rule", { categoryId: editing.id, categoryName: editingName.trim(), categoryType: matchType, matchTexts: matches });
+      setMessage(`${editingName.trim()} updated. Categorized ${saved.categorized_transaction_count} matching existing uncategorized imported transaction${saved.categorized_transaction_count === 1 ? "" : "s"} across all accounts; manual categories were left unchanged. Future imports use the revised rules.`); setEditing(null);
       await Promise.all([refresh(), refreshRulesAndSuggestions()]);
     } catch (reason) { setError(typeof reason === "string" ? reason : "Category could not be updated. Check that each identity phrase is unique."); }
     finally { setBusy(false); }
@@ -118,7 +121,7 @@ export default function CategoriesPage() {
   }
 
   return <section className="mx-auto max-w-5xl space-y-6">
-    <header><p className="workspace-accent text-xs font-semibold uppercase tracking-[0.14em]">Finance</p><h1 className="mt-2 text-2xl font-semibold tracking-tight">Categories</h1><p className="workspace-muted mt-2 max-w-3xl text-sm">Name categories for your records and add identifying phrases that help classify matching statement lines. Edits affect future imports; existing records keep their history.</p></header>
+    <header><p className="workspace-accent text-xs font-semibold uppercase tracking-[0.14em]">Finance</p><h1 className="mt-2 text-2xl font-semibold tracking-tight">Categories</h1><p className="workspace-muted mt-2 max-w-3xl text-sm">Add identifying phrases to classify matching statement lines in future imports and previously imported transactions across your accounts. Existing manual category assignments are preserved.</p></header>
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-800"><span className="mr-auto">{error}</span>{deleteBlocked && <button type="button" onClick={() => void archiveReferencedCategory()} className="rounded-md border border-rose-300 px-3 py-1.5 font-semibold hover:bg-rose-100">Archive instead</button>}</div>}
     {message && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{message}</p>}
     <form onSubmit={createCategory} className="workspace-panel grid gap-4 rounded-xl p-5 sm:grid-cols-2 sm:items-end">

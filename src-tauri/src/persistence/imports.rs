@@ -226,6 +226,58 @@ fn unallocated_imported_transactions(
         .map_err(|error| ImportError::Database(error.to_string()))
 }
 
+fn apply_category_rules_to_transactions(
+    transaction: &Transaction<'_>,
+    transactions: &[UncategorizedImportedTransaction],
+    rules: &[(String, String, String)],
+    audit_reason: &str,
+) -> Result<(usize, std::collections::HashSet<String>), ImportError> {
+    let mut batches = std::collections::HashSet::new();
+    let mut categorized_transaction_count = 0;
+    for imported in transactions {
+        let Some(category_id) = best_import_category_rule(
+            rules,
+            &imported.description,
+            &imported.transaction_type,
+        ) else {
+            continue;
+        };
+        transaction
+            .execute(
+                "INSERT INTO category_allocations(id,transaction_id,category_id,amount_minor) VALUES (?1,?2,?3,?4)",
+                params![Uuid::new_v4().to_string(), imported.transaction_id, category_id, imported.amount_minor],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        transaction
+            .execute(
+                "INSERT INTO imported_record_allocations(id,imported_record_id,category_id,amount_minor) VALUES (?1,?2,?3,?4)",
+                params![Uuid::new_v4().to_string(), imported.record_id, category_id, imported.amount_minor],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        transaction
+            .execute(
+                "UPDATE financial_transactions SET updated_at=CURRENT_TIMESTAMP WHERE id=?1",
+                [&imported.transaction_id],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        transaction
+            .execute(
+                "INSERT INTO transaction_audit_log(id,transaction_id,action,previous_values,new_values,reason) VALUES (?1,?2,'updated',?3,?4,?5)",
+                params![
+                    Uuid::new_v4().to_string(),
+                    imported.transaction_id,
+                    serde_json::json!({"allocations": []}).to_string(),
+                    serde_json::json!({"allocations": [{"category_id": category_id, "amount_minor": imported.amount_minor}]}).to_string(),
+                    audit_reason,
+                ],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        batches.insert(imported.batch_id.clone());
+        categorized_transaction_count += 1;
+    }
+    Ok((categorized_transaction_count, batches))
+}
+
 fn build_category_suggestions(
     transactions: &[UncategorizedImportedTransaction],
     rules: &[(String, String, String)],
@@ -830,42 +882,12 @@ impl ImportRepository for SqliteImportRepository<'_> {
         }
 
         let rules = active_import_category_rules(&tx)?;
-        let mut batches = std::collections::HashSet::new();
-        let mut categorized_transaction_count = 0;
-        for imported in &transactions {
-            if best_import_category_rule(&rules, &imported.description, &imported.transaction_type)
-                != Some(category_id.as_str())
-            {
-                continue;
-            }
-            tx.execute(
-                "INSERT INTO category_allocations(id,transaction_id,category_id,amount_minor) VALUES (?1,?2,?3,?4)",
-                params![Uuid::new_v4().to_string(), imported.transaction_id, category_id, imported.amount_minor],
-            )
-            .map_err(|error| ImportError::Database(error.to_string()))?;
-            tx.execute(
-                "INSERT INTO imported_record_allocations(id,imported_record_id,category_id,amount_minor) VALUES (?1,?2,?3,?4)",
-                params![Uuid::new_v4().to_string(), imported.record_id, category_id, imported.amount_minor],
-            )
-            .map_err(|error| ImportError::Database(error.to_string()))?;
-            tx.execute(
-                "UPDATE financial_transactions SET updated_at=CURRENT_TIMESTAMP WHERE id=?1",
-                [&imported.transaction_id],
-            )
-            .map_err(|error| ImportError::Database(error.to_string()))?;
-            tx.execute(
-                "INSERT INTO transaction_audit_log(id,transaction_id,action,previous_values,new_values,reason) VALUES (?1,?2,'updated',?3,?4,'Accepted a repeated-description import category suggestion')",
-                params![
-                    Uuid::new_v4().to_string(),
-                    imported.transaction_id,
-                    serde_json::json!({"allocations": []}).to_string(),
-                    serde_json::json!({"allocations": [{"category_id": category_id, "amount_minor": imported.amount_minor}]}).to_string()
-                ],
-            )
-            .map_err(|error| ImportError::Database(error.to_string()))?;
-            batches.insert(imported.batch_id.as_str());
-            categorized_transaction_count += 1;
-        }
+        let (categorized_transaction_count, batches) = apply_category_rules_to_transactions(
+            &tx,
+            &transactions,
+            &rules,
+            "Accepted a repeated-description import category suggestion",
+        )?;
         if categorized_transaction_count == 0 {
             return Err(ImportError::InvalidBatch);
         }
@@ -1693,7 +1715,7 @@ impl SqliteImportRepository<'_> {
         category_name: &str,
         category_type: &str,
         match_texts: &[String],
-    ) -> Result<Vec<ImportCategoryRuleRecord>, ImportError> {
+    ) -> Result<(Vec<ImportCategoryRuleRecord>, usize), ImportError> {
         let name = category_name.trim();
         if name.is_empty()
             || name.chars().count() > 100
@@ -1817,11 +1839,31 @@ impl SqliteImportRepository<'_> {
                 )
                 .map_err(|error| ImportError::Database(error.to_string()))?;
         }
+        let historical_transactions = unallocated_imported_transactions(&transaction)?;
+        let rules = active_import_category_rules(&transaction)?;
+        let (categorized_transaction_count, batches) = apply_category_rules_to_transactions(
+            &transaction,
+            &historical_transactions,
+            &rules,
+            "Applied a saved category rule to previously uncategorized imported activity",
+        )?;
+        for batch_id in batches {
+            transaction
+                .execute(
+                    "INSERT INTO import_logs(id,batch_id,stage,severity,message) VALUES (?1,?2,'categorization','INFO',?3)",
+                    params![
+                        Uuid::new_v4().to_string(),
+                        batch_id,
+                        format!("Applied the {name} category rule to existing imported transactions")
+                    ],
+                )
+                .map_err(|error| ImportError::Database(error.to_string()))?;
+        }
         transaction
             .commit()
             .map_err(|error| ImportError::Database(error.to_string()))?;
         drop(connection);
-        self.list_category_rules()
+        Ok((self.list_category_rules()?, categorized_transaction_count))
     }
 
     pub fn delete_category_rule(&self, category_id: &str) -> Result<(), ImportError> {
@@ -2963,6 +3005,7 @@ mod tests {
         db.connection()
             .lock()
             .unwrap()
+            .0
             .execute(
                 "INSERT INTO accounts(id,name,account_type) VALUES ('a','Main','cash')",
                 [],
@@ -4022,11 +4065,111 @@ mod tests {
     }
 
     #[test]
+    fn saved_category_rules_categorize_uncategorized_history_across_accounts() {
+        let db = db();
+        account(&db);
+        db.connection()
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO accounts(id,name,account_type) VALUES ('b','Second account','bank')",
+                [],
+            )
+            .unwrap();
+        let repository = SqliteImportRepository::new(&db);
+
+        for (account_id, file_name) in [("a", "old-a.csv"), ("b", "old-b.csv")] {
+            let batch = repository
+                .create_batch(&NewImportBatch {
+                    account_id: account_id.into(),
+                    source_file_name: file_name.into(),
+                    source_format: "csv".into(),
+                    revision_of_batch_id: None,
+                    source_file_contents: file_name.as_bytes().to_vec(),
+                })
+                .unwrap();
+            let record = staged_expense(&repository, &batch);
+            repository.review_record(&record, true).unwrap();
+            assert_eq!(repository.finalize(&batch).unwrap(), 1);
+        }
+
+        let category = crate::persistence::transactions::SqliteTransactionRepository::new(&db)
+            .create_category("Food", "expense")
+            .unwrap();
+        let manual_category = crate::persistence::transactions::SqliteTransactionRepository::new(&db)
+            .create_category("Manual", "expense")
+            .unwrap();
+        let manually_categorized_batch = repository
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "manual.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: b"manual statement".to_vec(),
+            })
+            .unwrap();
+        repository
+            .stage_csv(
+                &manually_categorized_batch,
+                "d,memo,a\n2026-11-06,Groceries market,20.00\n",
+                &CsvImportMapping {
+                    date_column: "d".into(),
+                    description_column: Some("memo".into()),
+                    amount_column: "a".into(),
+                    positive_amount_type: "expense".into(),
+                    date_format: "iso_date".into(),
+                },
+            )
+            .unwrap();
+        let manually_categorized_record = repository
+            .list_records(&manually_categorized_batch)
+            .unwrap()
+            .remove(0)
+            .id;
+        repository
+            .set_record_allocations(
+                &manually_categorized_record,
+                &[StagedCategoryAllocation {
+                    category_id: manual_category.id.clone(),
+                    amount_minor: 2_000,
+                }],
+            )
+            .unwrap();
+        repository
+            .review_record(&manually_categorized_record, true)
+            .unwrap();
+        repository.finalize(&manually_categorized_batch).unwrap();
+
+        let (rules, categorized_count) = repository
+            .save_category_rule(Some(&category.id), "Food", "expense", &["groceries".into()])
+            .unwrap();
+        assert_eq!(categorized_count, 2);
+        let category_id = &rules[0].category_id;
+        let connection = db.connection().lock().unwrap();
+        let allocated_accounts: i64 = connection
+            .query_row(
+                "SELECT COUNT(DISTINCT e.account_id) FROM category_allocations a JOIN account_entries e ON e.transaction_id=a.transaction_id WHERE a.category_id=?1",
+                [category_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(allocated_accounts, 2);
+        let preserved_manual_allocations: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM category_allocations WHERE category_id=?1",
+                [&manual_category.id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(preserved_manual_allocations, 1);
+    }
+
+    #[test]
     fn import_category_rules_create_categories_and_enforce_unique_terms_by_type() {
         let db = db();
         account(&db);
         let repository = SqliteImportRepository::new(&db);
-        let rules = repository
+        let (rules, categorized_transaction_count) = repository
             .save_category_rule(
                 None,
                 "Food",
@@ -4034,6 +4177,7 @@ mod tests {
                 &["Inland Hotel".into(), "Hope Traders".into()],
             )
             .unwrap();
+        assert_eq!(categorized_transaction_count, 0);
         assert_eq!(rules.len(), 2);
         assert_eq!(rules[0].category_name, "Food");
         assert_eq!(rules[0].category_type, "expense");
@@ -4043,7 +4187,7 @@ mod tests {
             repository.save_category_rule(None, "Meals", "expense", &["inland hotel".into()]),
             Err(ImportError::InvalidBatch)
         ));
-        let replacement = repository
+        let (replacement, _) = repository
             .save_category_rule(
                 Some(&category_id),
                 "Food",
@@ -4073,12 +4217,12 @@ mod tests {
     fn import_category_rule_edit_can_change_type_and_phrases_when_unused() {
         let db = db();
         let repository = SqliteImportRepository::new(&db);
-        let original = repository
+        let (original, _) = repository
             .save_category_rule(None, "Salary", "expense", &["payroll".into()])
             .unwrap();
         let category_id = original[0].category_id.clone();
 
-        let updated = repository
+        let (updated, _) = repository
             .save_category_rule(
                 Some(&category_id),
                 "Wages",
@@ -4108,7 +4252,7 @@ mod tests {
     fn import_category_type_change_is_rejected_when_a_budget_uses_the_old_type() {
         let db = db();
         let repository = SqliteImportRepository::new(&db);
-        let original = repository
+        let (original, _) = repository
             .save_category_rule(None, "Food", "expense", &["market".into()])
             .unwrap();
         let category_id = original[0].category_id.clone();
@@ -4135,7 +4279,7 @@ mod tests {
         let category = crate::persistence::transactions::SqliteTransactionRepository::new(&db)
             .create_category("Medical reserve", "emergency")
             .unwrap();
-        let rules = SqliteImportRepository::new(&db)
+        let (rules, _) = SqliteImportRepository::new(&db)
             .save_category_rule(
                 Some(&category.id),
                 "Medical reserve",
@@ -4312,7 +4456,8 @@ mod tests {
                 "expense",
                 &["inland hotel".into(), "hope traders".into()],
             )
-            .unwrap()[0]
+            .unwrap()
+            .0[0]
             .category_id
             .clone();
         repository
