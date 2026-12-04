@@ -1,3 +1,4 @@
+import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -21,23 +22,25 @@ val androidSigningProperties = Properties().apply {
     }
 }
 
-val androidReleaseSigning = if (
+val hasAndroidReleaseSigning = (
     androidSigningProperties.getProperty("storeFile") != null &&
     androidSigningProperties.getProperty("storePassword") != null &&
     androidSigningProperties.getProperty("keyAlias") != null &&
     androidSigningProperties.getProperty("keyPassword") != null
-) {
-    signingConfigs.create("release") {
-        storeFile = rootProject.file(androidSigningProperties.getProperty("storeFile"))
-        storePassword = androidSigningProperties.getProperty("storePassword")
-        keyAlias = androidSigningProperties.getProperty("keyAlias")
-        keyPassword = androidSigningProperties.getProperty("keyPassword")
-    }
-} else {
-    null
-}
+)
 
-android {
+extensions.configure<ApplicationExtension> {
+    if (hasAndroidReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = rootProject.file(androidSigningProperties.getProperty("storeFile"))
+                storePassword = androidSigningProperties.getProperty("storePassword")
+                keyAlias = androidSigningProperties.getProperty("keyAlias")
+                keyPassword = androidSigningProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     compileSdk = 36
     namespace = "com.etracker.app"
     defaultConfig {
@@ -62,7 +65,9 @@ android {
             }
         }
         getByName("release") {
-            androidReleaseSigning?.let { signingConfig = it }
+            if (hasAndroidReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                enable = true
             }
