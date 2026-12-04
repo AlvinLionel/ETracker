@@ -18,6 +18,10 @@ const MAX_EXTRACTED_TEXT_BYTES = 100 * 1024 * 1024;
 const MAX_PDF_PAGES = 200;
 const MAX_OCR_PAGE_DIMENSION = 2600;
 
+function yieldToUi(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
 function extractionError(error: unknown): PdfExtractionError {
   if (error instanceof PasswordException) {
     return error.code === PasswordResponses.NEED_PASSWORD ? "password-required" : "password-incorrect";
@@ -257,6 +261,7 @@ export async function extractPdfTextPages(
       } finally {
         page.cleanup();
       }
+      await yieldToUi();
     }
     return {
       pages,

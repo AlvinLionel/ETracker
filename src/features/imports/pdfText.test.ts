@@ -59,6 +59,15 @@ describe("extractPdfTextPages", () => {
     expect(mocks.worker.terminate).toHaveBeenCalledOnce();
   });
 
+  it("yields to the UI between pages", async () => {
+    let timerRan = false;
+    setTimeout(() => { timerRan = true; }, 0);
+
+    await extractPdfTextPages(new Uint8Array([1, 2, 3]));
+
+    expect(timerRan).toBe(true);
+  });
+
   it("rejects PDFs above the page-processing limit without starting OCR", async () => {
     mocks.getDocument.mockReturnValue({ promise: Promise.resolve({ numPages: 201 }), destroy: vi.fn().mockResolvedValue(undefined) });
     await expect(extractPdfTextPages(new Uint8Array([1]))).rejects.toBe("pdf-page-limit-exceeded");

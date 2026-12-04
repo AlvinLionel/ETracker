@@ -103,7 +103,7 @@ pub fn review_import_record(
         .map_err(|_| "The staged record could not be reviewed.".into())
 }
 #[tauri::command]
-pub fn confirm_valid_import_records(
+pub async fn confirm_valid_import_records(
     state: State<'_, Database>,
     batch_id: String,
 ) -> Result<usize, String> {
@@ -112,7 +112,7 @@ pub fn confirm_valid_import_records(
         .map_err(|_| "Valid, non-duplicate records could not be confirmed.".into())
 }
 #[tauri::command]
-pub fn finalize_import_batch(
+pub async fn finalize_import_batch(
     state: State<'_, Database>,
     batch_id: String,
 ) -> Result<usize, String> {
@@ -135,7 +135,7 @@ pub fn finalize_import_batch(
     }
 }
 #[tauri::command]
-pub fn csv_headers(contents: String) -> Result<Vec<String>, String> {
+pub async fn csv_headers(contents: String) -> Result<Vec<String>, String> {
     let mut reader = csv::ReaderBuilder::new()
         .flexible(false)
         .delimiter(detect_csv_delimiter(contents.as_bytes()))
@@ -146,7 +146,7 @@ pub fn csv_headers(contents: String) -> Result<Vec<String>, String> {
         .map_err(|_| "The file does not contain a readable CSV header row.".into())
 }
 #[tauri::command]
-pub fn csv_rows(contents: String) -> Result<Vec<Vec<String>>, String> {
+pub async fn csv_rows(contents: String) -> Result<Vec<Vec<String>>, String> {
     if contents.len() > crate::application::imports::MAX_SOURCE_FILE_BYTES {
         return Err("CSV and spreadsheet files must be 25 MiB or smaller.".into());
     }
@@ -174,7 +174,7 @@ pub fn csv_rows(contents: String) -> Result<Vec<Vec<String>>, String> {
     Ok(rows)
 }
 #[tauri::command]
-pub fn xlsx_sheet_names(
+pub async fn xlsx_sheet_names(
     state: State<'_, Database>,
     contents: Vec<u8>,
 ) -> Result<Vec<String>, String> {
@@ -191,7 +191,7 @@ pub fn xlsx_sheet_names(
         })
 }
 #[tauri::command]
-pub fn xlsx_headers(
+pub async fn xlsx_headers(
     state: State<'_, Database>,
     contents: Vec<u8>,
     sheet_name: String,
@@ -207,7 +207,7 @@ pub fn xlsx_headers(
         })
 }
 #[tauri::command]
-pub fn xlsx_rows(
+pub async fn xlsx_rows(
     state: State<'_, Database>,
     contents: Vec<u8>,
     sheet_name: String,
@@ -226,7 +226,7 @@ pub fn xlsx_rows(
         })
 }
 #[tauri::command]
-pub fn create_import_batch(
+pub async fn create_import_batch(
     state: State<'_, Database>,
     request: CreateImportBatchRequest,
 ) -> Result<String, String> {
@@ -311,7 +311,7 @@ pub fn delete_import_category_rule(
         .map_err(|_| "The import category rule could not be removed.".into())
 }
 #[tauri::command]
-pub fn get_import_source_file(
+pub async fn get_import_source_file(
     state: State<'_, Database>,
     batch_id: String,
 ) -> Result<Vec<u8>, String> {
@@ -340,7 +340,7 @@ pub fn discard_import_batch(state: State<'_, Database>, batch_id: String) -> Res
         .map_err(|_| "Only an unfinished import workspace can be discarded.".into())
 }
 #[tauri::command]
-pub fn compare_import_revision(
+pub async fn compare_import_revision(
     state: State<'_, Database>,
     batch_id: String,
 ) -> Result<Vec<ImportRevisionChangeRecord>, String> {
@@ -367,7 +367,7 @@ pub fn set_import_revision_resolution(
         .map_err(|_| "That revised-statement action is not compatible with this change.".into())
 }
 #[tauri::command]
-pub fn list_staged_import_records(
+pub async fn list_staged_import_records(
     state: State<'_, Database>,
     batch_id: String,
 ) -> Result<Vec<StagedImportRecord>, String> {
@@ -394,7 +394,7 @@ pub fn get_import_reconciliation(
         .map_err(|_| "Reconciliation could not be loaded.".into())
 }
 #[tauri::command]
-pub fn reconcile_import_batch(
+pub async fn reconcile_import_batch(
     state: State<'_, Database>,
     request: ReconcileImportRequest,
 ) -> Result<crate::application::imports::ImportReconciliation, String> {
@@ -409,7 +409,7 @@ pub fn set_import_record_allocations(
     ImportService::new(SqliteImportRepository::new(state.inner())).set_record_allocations(&request.record_id, &request.allocations).map_err(|_| "Category allocations must use active matching categories and add up to the full transaction amount.".into())
 }
 #[tauri::command]
-pub fn stage_csv_import(
+pub async fn stage_csv_import(
     state: State<'_, Database>,
     request: StageCsvRequest,
 ) -> Result<usize, String> {
@@ -442,7 +442,7 @@ pub fn stage_csv_import(
     }
 }
 #[tauri::command]
-pub fn stage_xlsx_import(
+pub async fn stage_xlsx_import(
     state: State<'_, Database>,
     request: StageXlsxRequest,
 ) -> Result<usize, String> {
@@ -483,7 +483,7 @@ pub fn stage_xlsx_import(
     }
 }
 #[tauri::command]
-pub fn stage_pdf_extracted_text(
+pub async fn stage_pdf_extracted_text(
     state: State<'_, Database>,
     batch_id: String,
     pages: Vec<String>,
@@ -510,7 +510,7 @@ pub fn stage_pdf_extracted_text(
     }
 }
 #[tauri::command]
-pub fn stage_pdf_table_rows(
+pub async fn stage_pdf_table_rows(
     state: State<'_, Database>,
     batch_id: String,
     pages: Vec<String>,
