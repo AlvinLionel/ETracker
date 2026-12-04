@@ -46,7 +46,7 @@ describe("CategoriesPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("create_category", { name: "Medical reserve", categoryType: "emergency" }));
     expect(invoke).toHaveBeenCalledWith("save_import_category_rule", { categoryId: "travel", categoryName: "Medical reserve", categoryType: "expense", matchTexts: ["clinic", "hospital"] });
-    expect(await screen.findByText("Emergency category created.")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(/^Emergency category created\./);
     expect(await screen.findByText("Medical reserve")).toBeInTheDocument();
   });
 
