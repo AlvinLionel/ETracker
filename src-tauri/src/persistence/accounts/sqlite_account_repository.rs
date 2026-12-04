@@ -442,15 +442,10 @@ mod tests {
     fn persists_custom_account_type_detail() {
         let database = setup();
         let repository = SqliteAccountRepository::new(&database);
-        let account = NewAccount::new(
-            "Brokerage".to_string(),
-            AccountType::Other,
-            None,
-            None,
-        )
-        .unwrap()
-        .with_account_type_detail(Some("  Investment account  ".to_string()))
-        .unwrap();
+        let account = NewAccount::new("Brokerage".to_string(), AccountType::Other, None, None)
+            .unwrap()
+            .with_account_type_detail(Some("  Investment account  ".to_string()))
+            .unwrap();
 
         let created = repository.create(&account).unwrap();
         assert_eq!(

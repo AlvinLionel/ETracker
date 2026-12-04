@@ -235,11 +235,9 @@ fn apply_category_rules_to_transactions(
     let mut batches = std::collections::HashSet::new();
     let mut categorized_transaction_count = 0;
     for imported in transactions {
-        let Some(category_id) = best_import_category_rule(
-            rules,
-            &imported.description,
-            &imported.transaction_type,
-        ) else {
+        let Some(category_id) =
+            best_import_category_rule(rules, &imported.description, &imported.transaction_type)
+        else {
             continue;
         };
         transaction
@@ -4096,9 +4094,10 @@ mod tests {
         let category = crate::persistence::transactions::SqliteTransactionRepository::new(&db)
             .create_category("Food", "expense")
             .unwrap();
-        let manual_category = crate::persistence::transactions::SqliteTransactionRepository::new(&db)
-            .create_category("Manual", "expense")
-            .unwrap();
+        let manual_category =
+            crate::persistence::transactions::SqliteTransactionRepository::new(&db)
+                .create_category("Manual", "expense")
+                .unwrap();
         let manually_categorized_batch = repository
             .create_batch(&NewImportBatch {
                 account_id: "a".into(),

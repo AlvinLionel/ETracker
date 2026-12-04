@@ -294,7 +294,7 @@ pub fn save_import_category_rule(
         )
         .map_err(|_| {
             "Check the category name, type, and phrases. Each phrase can belong to only one category of that type; a type change is blocked while existing allocations or plans still use the old type."
-                .into()
+                .to_string()
         })?;
     Ok(SavedImportCategoryRules {
         rules,

@@ -568,7 +568,7 @@ describe("ImportsPage", () => {
     mocks.invoke.mockImplementation((command: string, args?: { name?: string }) => {
       if (command === "list_import_category_rules") return Promise.resolve([]);
       if (command === "create_category") return Promise.resolve({ id: "food", name: args?.name ?? "Food", category_type: "expense", is_system: false });
-      if (command === "save_import_category_rule") return Promise.resolve([{ category_id: "food", category_name: "Food", category_type: "expense", match_text: "inland hotel" }]);
+      if (command === "save_import_category_rule") return Promise.resolve({ rules: [{ category_id: "food", category_name: "Food", category_type: "expense", match_text: "inland hotel" }], categorized_transaction_count: 0 });
       if (command === "list_import_batches") return Promise.resolve([]);
       if (command === "list_active_categories") return Promise.resolve([]);
       return Promise.resolve([]);

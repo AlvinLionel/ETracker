@@ -299,7 +299,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     setNewCategoryBusy(true);
     try{
       const category=await invoke<Category>("create_category",{name,categoryType:newCategoryType});
-      try{await invoke<ImportCategoryRule[]>("save_import_category_rule",{categoryId:category.id,categoryName:name,categoryType:newCategoryType==="income"?"income":"expense",matchTexts});}
+      try{await invoke<{rules:ImportCategoryRule[];categorized_transaction_count:number}>("save_import_category_rule",{categoryId:category.id,categoryName:name,categoryType:newCategoryType==="income"?"income":"expense",matchTexts});}
       catch(reason){await invoke("delete_category",{id:category.id}).catch(()=>undefined);throw reason;}
       setNewCategoryName("");setNewCategoryPhrases("");
       await Promise.all([refreshCategoryRules(),Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense]))]);
