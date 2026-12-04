@@ -4,6 +4,7 @@ export interface Account {
   id: string;
   name: string;
   account_type: AccountType;
+  account_type_detail?: string | null;
   institution_name: string | null;
   currency_code: string;
   notes: string | null;
@@ -20,6 +21,7 @@ export interface OpeningBalanceInput {
 export interface CreateAccountInput {
   name: string;
   account_type: AccountType;
+  account_type_detail?: string | null;
   institution_name?: string | null;
   notes?: string | null;
   opening_balance?: OpeningBalanceInput | null;

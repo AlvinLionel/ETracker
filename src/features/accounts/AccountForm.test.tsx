@@ -29,6 +29,7 @@ describe("AccountForm", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Personal M-Pesa",
       account_type: "mobile_money",
+      account_type_detail: null,
       institution_name: "Safaricom",
       notes: null,
       opening_balance: null,
@@ -95,6 +96,7 @@ describe("AccountForm", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Equity Personal",
       account_type: "bank",
+      account_type_detail: null,
       institution_name: "Equity Bank",
       notes: null,
       opening_balance: {
@@ -102,5 +104,28 @@ describe("AccountForm", () => {
         occurred_at: new Date("2026-11-05T10:30").toISOString(),
       },
     } satisfies CreateAccountInput);
+  });
+
+  it("keeps the form open on backdrop interaction and requires a custom type for Other", async () => {
+    const onCancel = vi.fn();
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<AccountForm isSubmitting={false} onSubmit={onSubmit} onCancel={onCancel} />);
+
+    fireEvent.mouseDown(screen.getByRole("dialog").parentElement!);
+    expect(onCancel).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "other" } });
+    expect(screen.queryByRole("option", { name: "Cash" })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Account name/), { target: { value: "Brokerage" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByLabelText(/Specify account type/)).toBeRequired();
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(/Specify account type/), { target: { value: "Investment account" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      account_type: "other",
+      account_type_detail: "Investment account",
+    }));
   });
 });

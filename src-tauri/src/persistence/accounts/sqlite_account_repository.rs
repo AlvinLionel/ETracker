@@ -32,6 +32,7 @@ impl<'a> SqliteAccountRepository<'a> {
             id: row.get(0)?,
             name: row.get(1)?,
             account_type,
+            account_type_detail: row.get(9)?,
             institution_name: row.get(3)?,
             currency_code: row.get(4)?,
             notes: row.get(5)?,
@@ -65,8 +66,8 @@ impl AccountRepository for SqliteAccountRepository<'_> {
         transaction
             .execute(
                 "
-        INSERT INTO accounts ( id, name, account_type, institution_name, currency_code, notes)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        INSERT INTO accounts (id, name, account_type, institution_name, currency_code, notes, account_type_detail)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
         ",
                 params![
                     account_id,
@@ -75,6 +76,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
                     account.institution_name,
                     account.currency_code,
                     account.notes,
+                    account.account_type_detail,
                 ],
             )
             .map_err(Self::map_database_error)?;
@@ -119,7 +121,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
         let mut statement = connection.prepare(
         "
         SELECT
-            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
         FROM accounts
         WHERE id = ?1
         ",)
@@ -140,7 +142,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
         let mut statement = connection
             .prepare("
             SELECT
-                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
             FROM accounts
             WHERE id = ?1
             ",)
@@ -162,7 +164,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
         let mut statement = connection
             .prepare("
             SELECT
-                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
             FROM accounts
             WHERE archived_at IS NULL
             ORDER BY name COLLATE NOCASE
@@ -209,7 +211,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
 
         let mut statement = connection.prepare("
         SELECT
-            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
         FROM accounts
         WHERE id = ?1
         ",)
@@ -288,7 +290,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
             .query_row(
                 "
             SELECT
-                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
             FROM accounts
             WHERE id = ?1
             ",
@@ -329,7 +331,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
         let mut statement = connection
             .prepare("
         SELECT
-            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at
+            id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
         FROM accounts
         WHERE id = ?1
         ", )
@@ -351,7 +353,7 @@ impl AccountRepository for SqliteAccountRepository<'_> {
             .prepare(
                 "
             SELECT
-                id, name, account_type, institution_name, currency_code,  notes, created_at, updated_at, archived_at
+                id, name, account_type, institution_name, currency_code, notes, created_at, updated_at, archived_at, account_type_detail
             FROM accounts
             WHERE archived_at IS NOT NULL
             ORDER BY name COLLATE NOCASE ASC
@@ -434,6 +436,33 @@ mod tests {
 
         assert_eq!(transaction_count, 0);
         assert_eq!(entry_count, 0);
+    }
+
+    #[test]
+    fn persists_custom_account_type_detail() {
+        let database = setup();
+        let repository = SqliteAccountRepository::new(&database);
+        let account = NewAccount::new(
+            "Brokerage".to_string(),
+            AccountType::Other,
+            None,
+            None,
+        )
+        .unwrap()
+        .with_account_type_detail(Some("  Investment account  ".to_string()))
+        .unwrap();
+
+        let created = repository.create(&account).unwrap();
+        assert_eq!(
+            created.account_type_detail.as_deref(),
+            Some("Investment account")
+        );
+        assert_eq!(
+            repository.list_active().unwrap()[0]
+                .account_type_detail
+                .as_deref(),
+            Some("Investment account")
+        );
     }
 
     #[test]

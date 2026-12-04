@@ -12,7 +12,6 @@ interface AccountFormProps {
 const accountTypes: { value: AccountType; label: string }[] = [
     { value: "mobile_money", label: "Mobile Money" },
     { value: "bank", label: "Bank" },
-    { value: "cash", label: "Cash" },
     { value: "other", label: "Other" },
 ];
 
@@ -32,6 +31,7 @@ function parseAmountToMinorUnits(value: string): number | null {
 function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormProps) {
     const [name, setName] = useState("");
     const [accountType, setAccountType] = useState<AccountType>("mobile_money");
+    const [accountTypeDetail, setAccountTypeDetail] = useState("");
     const [institutionName, setInstitutionName] = useState("");
     const [notes, setNotes] = useState("");
     const [openingBalance, setOpeningBalance] = useState("");
@@ -46,6 +46,11 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
 
         if (!trimmedName) {
             setFormError("Account name is required.");
+            return;
+        }
+
+        if (accountType === "other" && !accountTypeDetail.trim()) {
+            setFormError("Enter the account type when selecting Other.");
             return;
         }
 
@@ -82,6 +87,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
             await onSubmit({
                 name: trimmedName,
                 account_type: accountType,
+                account_type_detail: accountType === "other" ? accountTypeDetail.trim() : null,
                 institution_name: institutionName.trim() || null,
                 notes: notes.trim() || null,
                 opening_balance: openingBalanceInput,
@@ -98,9 +104,6 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"
-            onMouseDown={(event) => {
-                if (event.target === event.currentTarget && !isSubmitting) onCancel();
-            }}
         >
             <div role="dialog" aria-modal="true" aria-labelledby="account-form-title"
                 className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl"
@@ -140,6 +143,17 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
                                 ))}
                             </select>
                         </div>
+
+                        {accountType === "other" && (
+                            <div>
+                                <label htmlFor="account-type-detail" className={labelClassName}>
+                                    Specify account type <span className="text-red-600">*</span>
+                                </label>
+                                <input id="account-type-detail" required maxLength={100} value={accountTypeDetail}
+                                    onChange={(event) => setAccountTypeDetail(event.target.value)}
+                                    placeholder="e.g. Investment account" className={inputClassName} />
+                            </div>
+                        )}
 
                         <div>
                             <label htmlFor="institution-name" className={labelClassName}>

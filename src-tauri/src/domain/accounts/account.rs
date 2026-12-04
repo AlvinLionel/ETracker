@@ -34,6 +34,7 @@ pub struct Account {
     pub id: String,
     pub name: String,
     pub account_type: AccountType,
+    pub account_type_detail: Option<String>,
     pub institution_name: Option<String>,
     pub currency_code: String,
     pub notes: Option<String>,
@@ -49,6 +50,8 @@ pub struct OpeningBalance {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AccountValidationError {
     EmptyName,
+    MissingAccountTypeDetail,
+    AccountTypeDetailTooLong,
     UnsupportedCurrency,
     InvalidOpeningBalanceAmount,
     MissingOpeningBalanceDate,
@@ -58,6 +61,7 @@ pub enum AccountValidationError {
 pub struct NewAccount {
     pub name: String,
     pub account_type: AccountType,
+    pub account_type_detail: Option<String>,
     pub institution_name: Option<String>,
     pub currency_code: String,
     pub notes: Option<String>,
@@ -86,6 +90,7 @@ impl NewAccount {
         Ok(Self {
             name,
             account_type,
+            account_type_detail: None,
             institution_name: Self::normalize_optional(institution_name),
             currency_code: "KES".to_string(),
             notes: Self::normalize_optional(notes),
@@ -112,6 +117,29 @@ impl NewAccount {
 
         Ok(())
     }
+
+    pub fn with_account_type_detail(
+        mut self,
+        account_type_detail: Option<String>,
+    ) -> Result<Self, AccountValidationError> {
+        let detail = Self::normalize_optional(account_type_detail);
+        if detail
+            .as_ref()
+            .is_some_and(|value| value.chars().count() > 100)
+        {
+            return Err(AccountValidationError::AccountTypeDetailTooLong);
+        }
+        if self.account_type.as_str() == "other" && detail.is_none() {
+            return Err(AccountValidationError::MissingAccountTypeDetail);
+        }
+        self.account_type_detail = if self.account_type.as_str() == "other" {
+            detail
+        } else {
+            None
+        };
+        Ok(self)
+    }
+
     pub fn with_opening_balance(mut self, opening_balance: OpeningBalance) -> Self {
         self.opening_balance = Some(opening_balance);
         self
@@ -208,6 +236,23 @@ mod tests {
         assert_eq!(
             result.unwrap_err(),
             AccountValidationError::InvalidOpeningBalanceDate
+        );
+    }
+
+    #[test]
+    fn requires_and_normalizes_custom_details_for_other_accounts() {
+        let account = NewAccount::new("Brokerage".into(), AccountType::Other, None, None).unwrap();
+        assert_eq!(
+            account.clone().with_account_type_detail(None).unwrap_err(),
+            AccountValidationError::MissingAccountTypeDetail
+        );
+        assert_eq!(
+            account
+                .with_account_type_detail(Some("  Investment account  ".into()))
+                .unwrap()
+                .account_type_detail
+                .as_deref(),
+            Some("Investment account")
         );
     }
 }

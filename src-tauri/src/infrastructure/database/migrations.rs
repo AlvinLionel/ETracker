@@ -5,7 +5,7 @@ struct Migration {
     sql: &'static str,
 }
 
-pub(super) const LATEST_VERSION: i64 = 22;
+pub(super) const LATEST_VERSION: i64 = 23;
 
 const MIGRATIONS: &[Migration] = &[
     Migration {
@@ -95,6 +95,10 @@ const MIGRATIONS: &[Migration] = &[
     Migration {
         version: 22,
         sql: include_str!("../../../migrations/0022_import_category_rules.sql"),
+    },
+    Migration {
+        version: 23,
+        sql: include_str!("../../../migrations/0023_account_type_detail.sql"),
     },
 ];
 

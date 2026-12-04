@@ -15,6 +15,7 @@ pub struct AccountResponse {
     pub id: String,
     pub name: String,
     pub account_type: String,
+    pub account_type_detail: Option<String>,
     pub institution_name: Option<String>,
     pub currency_code: String,
     pub notes: Option<String>,
@@ -29,6 +30,7 @@ impl From<Account> for AccountResponse {
             id: account.id,
             name: account.name,
             account_type: account.account_type.as_str().to_string(),
+            account_type_detail: account.account_type_detail,
             institution_name: account.institution_name,
             currency_code: account.currency_code,
             notes: account.notes,
@@ -43,6 +45,7 @@ impl From<Account> for AccountResponse {
 pub struct CreateAccountRequest {
     pub name: String,
     pub account_type: String,
+    pub account_type_detail: Option<String>,
     pub institution_name: Option<String>,
     pub notes: Option<String>,
     pub opening_balance: Option<OpeningBalanceRequest>,
@@ -64,6 +67,12 @@ pub struct UpdateAccountRequest {
 fn map_validation_error(error: AccountValidationError) -> String {
     match error {
         AccountValidationError::EmptyName => "Account name is required.".to_string(),
+        AccountValidationError::MissingAccountTypeDetail => {
+            "Enter the account type when selecting Other.".to_string()
+        }
+        AccountValidationError::AccountTypeDetailTooLong => {
+            "Account type must be 100 characters or fewer.".to_string()
+        }
 
         AccountValidationError::UnsupportedCurrency => {
             "The selected currency is not supported.".to_string()
@@ -106,6 +115,8 @@ pub fn create_account(
         request.institution_name,
         request.notes,
     )
+    .map_err(map_validation_error)?
+    .with_account_type_detail(request.account_type_detail)
     .map_err(map_validation_error)?;
 
     if let Some(opening_balance) = request.opening_balance {

@@ -11,7 +11,7 @@ import type { Account, AccountType, CreateAccountInput, UpdateAccountInput } fro
 import { serializeCsv } from "../analytics/csv";
 import { saveTextFile } from "../../shared/saveTextFile";
 
-type AccountImportDraft = { row: number; name: string; account_type: AccountType; institution_name: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
+type AccountImportDraft = { row: number; name: string; account_type: AccountType; account_type_detail: string | null; institution_name: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
 function parseAccountAmount(value: string): number | null {
     const normalized = value.trim().replace(/[,$\s]/g, "").replace(/^[A-Za-z]{3}/, "");
     if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
@@ -46,6 +46,12 @@ const accountTypeLabels = {
     cash: "Cash",
     other: "Other",
 };
+
+function accountTypeLabel(account: Pick<Account, "account_type" | "account_type_detail">) {
+    return account.account_type === "other" && account.account_type_detail?.trim()
+        ? account.account_type_detail
+        : accountTypeLabels[account.account_type];
+}
 
 export default function AccountsPage() {
     const {
@@ -99,7 +105,7 @@ export default function AccountsPage() {
             const rows = await Promise.all(accounts.map(async (account) => [account, await getBalance(account.id)] as const));
             const csv = serializeCsv([
                 ["account", "type", "institution", "currency", "balance_minor", "balance_as_of"],
-                ...rows.map(([account, balance]) => [account.name, accountTypeLabels[account.account_type], account.institution_name ?? "", account.currency_code, String(balance), asOf]),
+                ...rows.map(([account, balance]) => [account.name, accountTypeLabel(account), account.institution_name ?? "", account.currency_code, String(balance), asOf]),
             ], [0, 1, 2, 3]);
             const result = await saveTextFile(csv, `etracker-account-portfolio-${new Date().toISOString().slice(0, 10)}.csv`, "CSV spreadsheet", "csv");
             setPortfolioExportMessage(result === "saved" ? "Account portfolio CSV saved." : "CSV export cancelled; no file was written.");
@@ -193,12 +199,16 @@ export default function AccountsPage() {
         const seen = new Set(accounts.map((item) => `${item.name.trim().toLowerCase()}|${(item.institution_name ?? "").trim().toLowerCase()}`));
         const imported = rows.slice(1).flatMap((row, index) => {
             const name = row[nameIndex]?.trim() ?? "";
+            const rawType = typeIndex < 0 ? "" : row[typeIndex]?.trim() ?? "";
+            const account_type = importedAccountType(rawType);
+            const account_type_detail = account_type === "other" ? rawType : null;
             const institution_name = institutionIndex < 0 ? "" : row[institutionIndex]?.trim() ?? "";
             const opening_balance = balanceIndex < 0 ? "" : row[balanceIndex]?.trim() ?? "";
             const rawDate = dateIndex < 0 ? "" : row[dateIndex]?.trim() ?? "";
             const balance_date = normalizeAccountDate(rawDate);
             if (!name && !opening_balance) return [];
             let issue = !name ? "Account name is missing." : "";
+            if (!issue && account_type === "other" && !account_type_detail) issue = "Specify the account type for this Other account.";
             const currency = currencyIndex < 0 ? "KES" : row[currencyIndex]?.trim().toUpperCase() ?? "";
             if (!issue && currency && !["KES", "KSH", "KSHS"].includes(currency)) issue = `Currency ${currency} is unsupported; new accounts use KES.`;
             if (!issue && opening_balance) {
@@ -210,7 +220,7 @@ export default function AccountsPage() {
             const duplicate = Boolean(name && seen.has(key));
             if (!issue && duplicate) issue = "An account with this name and institution already exists or appears earlier in this file; review it in Accounts instead.";
             if (name) seen.add(key);
-            return [{ row: index + 2, name, account_type: importedAccountType(typeIndex < 0 ? "" : row[typeIndex] ?? ""), institution_name, opening_balance, balance_date, selected: !issue, issue, created: false }];
+            return [{ row: index + 2, name, account_type, account_type_detail, institution_name, opening_balance, balance_date, selected: !issue, issue, created: false }];
         });
         if (!imported.length) throw new Error("No account rows were found in this file.");
         setAccountImportRows(imported);
@@ -251,7 +261,7 @@ export default function AccountsPage() {
         for (const row of selected) {
             try {
                 const amount = row.opening_balance ? parseAccountAmount(row.opening_balance) : 0;
-                await create({ name: row.name, account_type: row.account_type, institution_name: row.institution_name || null, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
+                await create({ name: row.name, account_type: row.account_type, account_type_detail: row.account_type_detail, institution_name: row.institution_name || null, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
                 created += 1;
                 setAccountImportRows((current) => current.map((item) => item.row === row.row ? { ...item, selected: false, created: true, issue: "Imported" } : item));
             } catch (reason) {
@@ -372,7 +382,7 @@ export default function AccountsPage() {
                                                     />
                                                 </td>
                                                 <td className="p-2">{row.name || "—"}</td>
-                                                <td className="p-2">{accountTypeLabels[row.account_type]}</td>
+                                                <td className="p-2">{row.account_type_detail || accountTypeLabels[row.account_type]}</td>
                                                 <td className="p-2">{row.institution_name || "—"}</td>
                                                 <td className="p-2 text-right">{row.opening_balance || "—"}</td>
                                                 <td className="p-2">{row.balance_date || "—"}</td>
@@ -429,7 +439,7 @@ export default function AccountsPage() {
                                                     <div className="min-w-0">
                                                         <h4 className="truncate text-sm font-semibold text-slate-800"> {account.name} </h4>
                                                         <p className="mt-1 text-xs text-slate-500">
-                                                            {accountTypeLabels[account.account_type]}
+                                                            {accountTypeLabel(account)}
                                                             {account.institution_name ? ` · ${account.institution_name}` : ""}
                                                         </p>
                                                         <p className="mt-1 text-xs text-slate-400">
@@ -483,7 +493,7 @@ export default function AccountsPage() {
                                                 <div className="divide-y divide-slate-100">{grouped.map((account) => <div key={account.id} className={`workspace-row flex flex-wrap items-center justify-between gap-4 px-4 py-4 ${selectedAccountId === account.id ? "bg-violet-50/70" : ""}`}>
                                                     <button type="button" onClick={() => setSelectedAccountId(account.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                                                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-violet-50 text-violet-800">{type === "mobile_money" ? "M" : type === "bank" ? "B" : type === "cash" ? "C" : "A"}</span>
-                                                        <span className="min-w-0"><strong className="block truncate text-base">{account.name}</strong><span className="workspace-muted block truncate font-mono text-xs">{accountTypeLabels[account.account_type]}{account.institution_name ? ` · ${account.institution_name}` : ""}</span></span>
+                                                        <span className="min-w-0"><strong className="block truncate text-base">{account.name}</strong><span className="workspace-muted block truncate font-mono text-xs">{accountTypeLabel(account)}{account.institution_name ? ` · ${account.institution_name}` : ""}</span></span>
                                                     </button>
                                                     <div className="text-right"><strong className="block font-mono text-lg tabular-nums">{accountBalances[account.id] === undefined ? "Balance unavailable" : formatMoney(accountBalances[account.id], account.currency_code)}</strong><span className="workspace-muted text-xs">{account.currency_code}</span></div>
                                                     <div className="flex w-full justify-end gap-2 xl:w-auto">
@@ -529,13 +539,13 @@ function AccountInspector({ account, balance }: { account: Account | null; balan
         </div>
         {account ? <>
             <div className="rounded-md bg-slate-50 p-4">
-                <p className="workspace-muted text-xs uppercase tracking-[0.08em]">{account.institution_name || accountTypeLabels[account.account_type]}</p>
+                <p className="workspace-muted text-xs uppercase tracking-[0.08em]">{account.institution_name || accountTypeLabel(account)}</p>
                 <h3 className="mt-2 text-xl font-semibold">{account.name}</h3>
                 <p className="mt-4 font-mono text-2xl font-semibold tabular-nums">{balance === undefined ? "Balance unavailable" : formatMoney(balance, account.currency_code)}</p>
                 <p className="workspace-muted mt-1 text-xs">{account.currency_code} current balance</p>
             </div>
             <dl className="space-y-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="workspace-muted">Account type</dt><dd>{accountTypeLabels[account.account_type]}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="workspace-muted">Account type</dt><dd>{accountTypeLabel(account)}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="workspace-muted">Created</dt><dd className="font-mono text-xs">{new Date(account.created_at).toLocaleDateString()}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="workspace-muted">Account ID</dt><dd className="font-mono text-xs">{account.id.slice(0, 12)}</dd></div>
             </dl>

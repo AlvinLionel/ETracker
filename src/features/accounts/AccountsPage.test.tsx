@@ -97,7 +97,7 @@ describe("AccountsPage", () => {
       ]);
       if (command === "create_account") {
         expect(args?.request).toEqual({
-          name: "Travel wallet", account_type: "mobile_money", institution_name: "M-Pesa", notes: null,
+          name: "Travel wallet", account_type: "mobile_money", account_type_detail: null, institution_name: "M-Pesa", notes: null,
           opening_balance: { amount_minor: 1250, occurred_at: "2026-11-01T00:00:00Z" },
         });
         expect(JSON.stringify(args?.request)).not.toContain("987654321098");
