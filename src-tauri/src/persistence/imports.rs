@@ -3003,7 +3003,6 @@ mod tests {
         db.connection()
             .lock()
             .unwrap()
-            .0
             .execute(
                 "INSERT INTO accounts(id,name,account_type) VALUES ('a','Main','cash')",
                 [],
