@@ -33,7 +33,7 @@
     <button class="menu" aria-expanded="false" aria-controls="nav"
       aria-label="Open navigation"><span></span><span></span></button>
     <nav id="nav" aria-label="Main navigation">
-      <a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="#first-use">First use</a><a href="#faq">FAQ</a>
+      <a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="#first-use">Getting started</a><a href="#faq">FAQ</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme">
         <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
@@ -97,7 +97,7 @@
     <section class="facts" aria-label="Key facts">
       <p class="rv"><b>Works offline</b>Core features don’t need an internet connection.</p>
       <p class="rv" style="--d:.08s"><b>Encrypted on your device</b>Your ledger is stored locally, not on a server.</p>
-      <p class="rv" style="--d:.16s"><b>No account required</b>You choose what to import and when.</p>
+      <p class="rv" style="--d:.16s"><b>No online account required</b>Create a local financial account before importing a statement.</p>
     </section>
 
     <section class="how" id="how">
@@ -107,7 +107,7 @@
           <span class="num">1</span>
           <div>
             <h3>Bring in a statement</h3>
-            <p>Choose a CSV, Excel workbook or PDF. Bring in a mobile money or bank statement</p>
+            <p>Create a financial account first, then choose a CSV, Excel workbook or PDF statement from your bank or mobile-money provider.</p>
             <span class="tag">CSV · XLSX · PDF</span>
           </div>
           <figure class="shot"><img src="./assets/imports.webp"
@@ -206,8 +206,8 @@
         <p class="os-prompt" id="os-prompt">Select your operating system to see the available installers.</p>
         <section class="download-platform" id="windows-downloads" aria-labelledby="windows-download-title" hidden>
           <div class="platform-heading"><h3 id="windows-download-title">Windows</h3><span class="meta">x64</span></div>
-          <a class="dl dl-main installer-option" data-installer="exe" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Setup</b><small>Recommended · .exe installer</small></span><span class="arr" aria-hidden="true">↓</span></a>
-          <a class="dl installer-option" data-installer="msi" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Windows Installer</b><small>.msi package</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <button class="dl dl-main installer-option" type="button" data-installer="exe"><span><b>Setup</b><small>Recommended · .exe installer</small></span><span class="arr" aria-hidden="true">↓</span></button>
+          <button class="dl installer-option" type="button" data-installer="msi"><span><b>Windows Installer</b><small>.msi package</small></span><span class="arr" aria-hidden="true">↓</span></button>
           <p class="platform-note warn"><b>Heads up:</b> Windows may show a security prompt because the installer is not signed by a verified publisher. Only install a release downloaded from this official page.</p>
           <details class="installer-help">
             <summary>Not sure which to download?</summary>
@@ -220,8 +220,8 @@
         <section class="download-platform" id="linux-downloads" aria-labelledby="linux-download-title" hidden>
           <div class="platform-heading"><h3 id="linux-download-title">Linux</h3><span class="meta">x64</span></div>
           <p class="platform-note">Choose the .deb package for Debian, Ubuntu and compatible distributions, or the AppImage for other compatible Linux desktops.</p>
-          <a class="dl dl-main installer-option" data-installer="deb" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>Debian / Ubuntu</b><small>.deb package · x64</small></span><span class="arr" aria-hidden="true">↓</span></a>
-          <a class="dl installer-option" data-installer="appimage" href="https://github.com/AlvinLionel/ETracker/releases/latest"><span><b>AppImage</b><small>Other compatible Linux desktops · x64</small></span><span class="arr" aria-hidden="true">↓</span></a>
+          <button class="dl dl-main installer-option" type="button" data-installer="deb"><span><b>Debian / Ubuntu</b><small>.deb package · x64</small></span><span class="arr" aria-hidden="true">↓</span></button>
+          <button class="dl installer-option" type="button" data-installer="appimage"><span><b>AppImage</b><small>Other compatible Linux desktops · x64</small></span><span class="arr" aria-hidden="true">↓</span></button>
           <a class="link linux-guide" href="./linux.html">Linux installation guide ↗</a>
         </section>
         <p class="download-status" id="download-status" role="status" aria-live="polite"></p>
@@ -231,41 +231,51 @@
       <ol class="after rv">
         <li><b>Download</b>Choose the package for your computer above.</li>
         <li><b>Install</b>Follow the setup prompts, package-manager instructions or Linux guide.</li>
-        <li><b>Open your ledger</b>Create an account or import a statement. Records stay on this computer.</li>
+        <li><b>Set up your ledger</b>Create a financial account, then import a statement. Records stay on this computer.</li>
         <li><b>Back up</b>In Settings, make an encrypted backup and keep the passphrase safe.</li>
       </ol>
-      <a class="link guide" href="#first-use">Read the first-use guide ↓</a>
+      <a class="link guide" href="#first-use">Read the getting-started guide ↓</a>
     </section>
 
     <section class="first-use" id="first-use" aria-labelledby="first-use-title">
       <div class="first-use-heading">
         <p class="meta">A calm start</p>
-        <h2 id="first-use-title">Your first few minutes.</h2>
-        <p>There’s no account to connect and no rush to import everything. Start with one account and one statement; review the details before adding them to your ledger.</p>
+        <h2 id="first-use-title">From setup to first forecast.</h2>
+        <p>There’s no online account to sign up for. ETracker keeps your ledger on this computer. To bring in a statement, first create the local financial account it belongs to, then review what gets added.</p>
       </div>
       <ol class="first-use-steps">
         <li>
           <span class="first-use-number">01</span>
-          <h3>Create or import an account</h3>
-          <p>Open <b>Accounts</b> in ETracker and add the account that your statement belongs to.</p>
+          <h3>Create a financial account</h3>
+          <p>In the sidebar, open <b>Finance → Accounts</b> and choose <b>New account</b>. Add the bank, mobile-money wallet, or cash account your statement belongs to. You must create this local ledger account before importing; it is not an online sign-up.</p>
         </li>
         <li>
           <span class="first-use-number">02</span>
-          <h3>Choose a statement</h3>
-          <p>Go to <b>Statement imports</b>, select the account, and choose a CSV, Excel workbook, or PDF. If a PDF is password-protected, enter its password when prompted.</p>
+          <h3>Set up categories</h3>
+          <p>Open <b>Finance → Categories</b> to add income and expense categories. Give each category identifying phrases from statement descriptions to help match transactions. You can refine categories after importing; suggestions based on repeated uncategorized descriptions appear after imports are finalized.</p>
         </li>
         <li>
           <span class="first-use-number">03</span>
-          <h3>Review before posting</h3>
-          <p>Check the dates, descriptions, amounts, and income or expense direction. Correct uncertain rows and leave duplicates or unclear entries unposted until they’re resolved.</p>
+          <h3>Import a statement</h3>
+          <p>Open <b>Finance → Imports</b>, select the account you created, and choose a CSV, Excel workbook, or PDF statement. If a PDF is password-protected, enter its password when prompted. The file is processed on your device.</p>
         </li>
         <li>
           <span class="first-use-number">04</span>
-          <h3>Make a plan and a backup</h3>
-          <p>Use <b>Budgeting</b> to sketch out a monthly plan. When you’re ready, create an encrypted backup in <b>Settings</b> and keep its passphrase somewhere safe.</p>
+          <h3>Review, then post</h3>
+          <p>Check dates, descriptions, amounts, direction, and categories. Resolve balance differences when statement balances are available. Correct uncertain rows and leave duplicates or unclear entries unposted; post only the transactions you have reviewed.</p>
+        </li>
+        <li>
+          <span class="first-use-number">05</span>
+          <h3>Analyze your activity</h3>
+          <p>Open <b>Insights → Analytics</b> to explore cash flow, trends, and category breakdowns. Filter by date range, account, or category; use <b>Dashboard</b> for a quick overview.</p>
+        </li>
+        <li>
+          <span class="first-use-number">06</span>
+          <h3>Generate a forecast</h3>
+          <p>Open <b>Insights → Forecasting</b>, choose a currency and forecast horizon, then select <b>Generate forecast</b>. It uses completed history, active subscriptions, and saved budget context. Check the history coverage and confidence; forecasts are estimates and do not change your ledger.</p>
         </li>
       </ol>
-      <p class="first-use-note">Your ledger stays on this computer. ETracker does not connect to your bank or M-PESA automatically.</p>
+      <p class="first-use-note">Your ledger stays on this computer. ETracker does not connect to your bank or M-PESA automatically. For a useful forecast, import and review enough history first.</p>
     </section>
 
     <section class="faq" id="faq">
@@ -278,7 +288,7 @@
         </details>
         <details>
           <summary>Do I need an internet connection?</summary>
-          <p>No account or internet connection is needed for the core app. Statement reading and OCR run locally. An
+          <p>No online account or internet connection is needed for the core app. Create a local financial account in ETracker before importing a statement. Statement reading and OCR run locally. An
             internet connection is needed to check for app updates or download the installer.</p>
         </details>
         <details>
@@ -316,7 +326,7 @@
       <nav class="foot-group" aria-label="Product">
         <h2>Product</h2>
         <a href="#how">How it works</a>
-        <a href="#first-use">First use</a>
+        <a href="#first-use">Getting started</a>
       </nav>
       <nav class="foot-group" aria-label="Help">
         <h2>Help</h2>

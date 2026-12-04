@@ -116,12 +116,17 @@ dt{color:var(--green);padding-top:4px}dd{color:var(--ink)}
 .platform-heading{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:14px}.platform-heading h3{font-size:1.1rem}
 .platform-heading .meta{margin:0;color:var(--green);font-size:10px;animation:none;text-align:right}
 .platform-note{margin:-2px 0 14px;color:var(--soft);font-size:14px}
-.dl{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;margin-bottom:12px;border:1px solid var(--rule);border-radius:3px;transition:background .2s,color .2s,border-color .2s}
+.dl{display:flex;width:100%;justify-content:space-between;align-items:center;gap:16px;padding:20px 22px;margin-bottom:12px;border:1px solid var(--rule);border-radius:3px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
 .dl b{display:block;font-size:1.05rem}.dl small{color:var(--mute);font-size:14px}
 .dl:hover{background:var(--raised);border-color:var(--green)}.dl-main{background:var(--green);border-color:var(--green);color:var(--accent-contrast)}.dl-main small{color:var(--accent-contrast);opacity:.8}.dl-main:hover{background:var(--accent-hover);color:var(--accent-contrast)}
 .install-dl .link{display:inline-block;margin-top:10px;font-size:15px}
 .install-dl .linux-guide{margin:2px 0 8px}
 .download-status{min-height:1.4em;margin:4px 0 0;color:var(--mute);font-size:13px}
+.download-status:not(:empty){padding:14px 16px;border:1px solid var(--rule);border-left:5px solid var(--green);border-radius:3px;background:var(--surface);color:var(--ink);font-size:14px;font-weight:600}
+.download-status[data-state="unavailable"],.download-status[data-state="error"]{border-color:var(--gold);background:var(--raised);color:var(--ink)}
+.download-status[data-state="unavailable"]{border-left-color:#e26666}
+.download-status[data-state="error"]{border-left-color:var(--gold)}
+.download-status[data-state="loading"]{border-left-color:var(--green)}
 .installer-help{margin:2px 0 10px;border:0!important}
 .installer-help summary{display:inline-flex;padding:8px 0;color:var(--soft);font-size:14px;font-weight:500}
 .installer-help summary:hover{color:var(--green)}

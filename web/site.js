@@ -60,10 +60,15 @@ if ("IntersectionObserver" in window && steps.length) {
 const year = $("#year"); if (year) year.textContent = new Date().getFullYear();
 
 // Resolve versioned desktop packages from the latest public GitHub release.
-const releasePage = "https://github.com/AlvinLionel/ETracker/releases/latest";
 const releaseApi = "https://api.github.com/repos/AlvinLionel/ETracker/releases/latest";
 const downloadStatus = $("#download-status");
 const osPrompt = $("#os-prompt");
+const setDownloadStatus = (message, state) => {
+  if (!downloadStatus) return;
+  downloadStatus.textContent = message;
+  if (state) downloadStatus.dataset.state = state;
+  else delete downloadStatus.dataset.state;
+};
 const downloadPanels = {
   windows: $("#windows-downloads"),
   linux: $("#linux-downloads"),
@@ -83,16 +88,17 @@ const installers = {
   appimage: { label: "Linux AppImage", suffix: /\.AppImage$/i },
 };
 $(".install-dl")?.addEventListener("click", async event => {
-  const link = event.target.closest("a[data-installer]");
-  if (!link) return;
+  const button = event.target.closest("button[data-installer]");
+  if (!button) return;
 
   event.preventDefault();
-  const format = link.dataset.installer;
+  const format = button.dataset.installer;
   const installer = installers[format];
   if (!installer) return;
 
-  link.setAttribute("aria-busy", "true");
-  if (downloadStatus) downloadStatus.textContent = `Finding the latest ${installer.label}…`;
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  setDownloadStatus(`Finding the latest ${installer.label}…`, "loading");
 
   try {
     const controller = new AbortController();
@@ -110,20 +116,20 @@ $(".install-dl")?.addEventListener("click", async event => {
 
     const release = await response.json();
     const asset = release.assets?.find(item => installer.suffix.test(item.name));
-    if (!asset && (format === "deb" || format === "appimage")) {
-      if (downloadStatus) downloadStatus.textContent = `The ${installer.label} is not attached to the latest release yet. Check the release downloads below.`;
+    if (!asset) {
+      setDownloadStatus(`Download unavailable: ${installer.label} is missing from the latest published release. The release may still be in progress; check back after it is published.`, "unavailable");
       return;
     }
     const expectedHost = "https://github.com/AlvinLionel/ETracker/releases/download/";
     if (!asset?.browser_download_url?.startsWith(expectedHost)) throw new Error("Installer asset not found");
 
-    if (downloadStatus) downloadStatus.textContent = `Starting ${asset.name}…`;
+    setDownloadStatus(`Starting download: ${asset.name}`, "loading");
     window.location.assign(asset.browser_download_url);
   } catch (error) {
-    console.warn("Could not resolve the latest package; opening the release page instead.", error);
-    if (downloadStatus) downloadStatus.textContent = "Installer lookup is unavailable. Opening all release downloads…";
-    window.location.assign(releasePage);
+    console.warn("Could not resolve the latest package.", error);
+    setDownloadStatus(`Download lookup failed for ${installer.label}. Check your connection and try again; no download was started.`, "error");
   } finally {
-    link.removeAttribute("aria-busy");
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
   }
 });
