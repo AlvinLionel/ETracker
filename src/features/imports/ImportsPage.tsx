@@ -3,6 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { confirmAction } from "../../shared/confirmAction";
+import { StatusChip } from "../../shared/ui/StatusChip";
 import { listActiveAccounts } from "../accounts/api/accounts";
 import { listActiveCategories } from "../transactions/api/transactions";
 import type { Account } from "../accounts/types";
@@ -97,6 +98,7 @@ const isEligibleImportRecord=(row:StagedRecord)=>row.validation_status==="valid"
 type ImportLog = { id:string; timestamp:string; stage:string; severity:string; message:string; record_id:string|null; corrective_action:string|null };
 type ImportReconciliation = { opening_balance_minor:number|null; closing_balance_minor:number|null; expected_closing_balance_minor:number|null; difference_minor:number|null; outcome:"reconciled"|"discrepancy"|"unavailable"; explanation:string };
 type ImportCategoryRule = { category_id:string; category_name:string; category_type:"income"|"expense"; match_text:string };
+type PendingFinalization = { batchId:string; isRevision:boolean; ready:number; possibleDuplicates:number; needsReview:number; skipped:number };
 const isAlreadyImportedRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&row.duplicate_status==="high_confidence";
 const isEntirelyPreviouslyImported=(rows:StagedRecord[])=>rows.length>0&&rows.every(isAlreadyImportedRecord);
 function parseBalanceMinor(value:string):number|null|undefined{
@@ -125,6 +127,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [incomingColumn,setIncomingColumn]=useState(""); const [outgoingColumn,setOutgoingColumn]=useState(""); const [dateFormat,setDateFormat]=useState("iso_date"); const [error,setError]=useState(""); const [message,setMessage]=useState("");
   const [selectedBatch,setSelectedBatch]=useState(""); const [records,setRecords]=useState<StagedRecord[]>([]); const [selectedRecord,setSelectedRecord]=useState<StagedRecord|null>(null);
   const [reconciliation,setReconciliation]=useState<ImportReconciliation|null>(null); const [openingBalance,setOpeningBalance]=useState(""); const [closingBalance,setClosingBalance]=useState(""); const [isReconciling,setIsReconciling]=useState(false);
+  const [pendingFinalization,setPendingFinalization]=useState<PendingFinalization|null>(null); const [isFinalizing,setIsFinalizing]=useState(false);
   const [logs,setLogs]=useState<ImportLog[]>([]); const [workspaceTab,setWorkspaceTab]=useState<"records"|"logs">("records");
   const [categories,setCategories]=useState<Category[]>([]); const [categoryRules,setCategoryRules]=useState<ImportCategoryRule[]>([]);
   const [newCategoryName,setNewCategoryName]=useState(""); const [newCategoryType,setNewCategoryType]=useState<"income"|"expense"|"emergency">("expense"); const [newCategoryPhrases,setNewCategoryPhrases]=useState(""); const [newCategoryBusy,setNewCategoryBusy]=useState(false); const [newCategoryError,setNewCategoryError]=useState(""); const [newCategoryMessage,setNewCategoryMessage]=useState("");
@@ -317,19 +320,29 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     const possibleDuplicates=records.filter(row=>row.validation_status==="valid"&&row.transaction_type&&row.duplicate_status==="probable"&&row.review_status!=="skipped").length;
     const needsReview=records.filter(row=>row.review_status!=="skipped"&&(row.validation_status!=="valid"||!row.transaction_type)).length;
     const skipped=records.filter(row=>row.review_status==="skipped").length;
-    const prompt=isRevision
-      ?"Apply the selected revised-statement actions? Replacements create linked reversals before revised records are posted."
-      :`Import ${ready} eligible transaction${ready===1?"":"s"}? ${possibleDuplicates} possible duplicate${possibleDuplicates===1?" is":"s are"} withheld to avoid double-posting; ${needsReview} row${needsReview===1?" needs":"s need"} date, amount, or direction review; ${skipped} skipped. Matching category rules will be applied; unmatched rows will be uncategorized.`;
     if(!isRevision&&ready===0){setError("There are no valid, direction-classified, non-duplicate transactions ready to import.");return;}
-    if(!(await confirmAction(prompt)))return;
+    setPendingFinalization({batchId:id,isRevision,ready,possibleDuplicates,needsReview,skipped});
+  }
+  async function confirmFinalization(){
+    if(!pendingFinalization||isFinalizing)return;
+    const {batchId,isRevision}=pendingFinalization;
+    setIsFinalizing(true);
+    setError("");setMessage("");
     let count:number;
     try{
-      count=await invoke<number>("finalize_import_batch",{batchId:id});
-    }catch(error){setError(typeof error==="string"?error:"The import could not be completed. Check the workspace logs.");return;}
+      count=await invoke<number>("finalize_import_batch",{batchId});
+    }catch(error){
+      setPendingFinalization(null);
+      setError(typeof error==="string"?error:"The import could not be completed. Check the workspace logs.");
+      setIsFinalizing(false);
+      return;
+    }
+    setPendingFinalization(null);
     setMessage(`${isRevision?"Finalized":"Imported"} ${count} transaction${count===1?"":"s"}. ${isRevision?"":"Excluded rows remain available in this workspace and were not posted."}`);
     try{
-      await refresh();await viewRecords(id);
+      await refresh();await viewRecords(batchId);
     }catch{setError("The import completed, but its workspace could not be refreshed.");}
+    finally{setIsFinalizing(false);}
   }
   async function checkReconciliation(id:string){
     setError("");setMessage("");
@@ -435,7 +448,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       {selectedBatchIsDiscarded&&<p className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">This workspace was discarded and is read-only. Its source remains available until the 90-day retention period ends.</p>}
       {!selectedBatchIsDiscarded&&selectedBatchRecord?.status==="review"&&<section aria-labelledby="statement-reconciliation-title" className="mb-5 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4">
         <div className="flex flex-wrap items-start justify-between gap-4"><div><h3 id="statement-reconciliation-title" className="font-semibold">Check statement balances <span className="workspace-muted font-normal">· optional</span></h3><p className="workspace-muted mt-1 max-w-3xl text-sm">Enter the statement’s opening and closing balances. ETracker compares the closing balance with the opening balance plus reviewed income and expenses. Leave both blank if the statement does not provide balances.</p></div>
-          {reconciliation&&<span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${reconciliation.outcome==="reconciled"?"bg-emerald-100 text-emerald-800":reconciliation.outcome==="discrepancy"?"bg-rose-100 text-rose-800":"bg-slate-200 text-slate-700"}`}>{reconciliation.outcome==="reconciled"?"Balances match":reconciliation.outcome==="discrepancy"?"Difference found":"Unavailable"}</span>}
+          {reconciliation&&<StatusChip tone={reconciliation.outcome==="reconciled"?"positive":reconciliation.outcome==="discrepancy"?"negative":"warning"}>{reconciliation.outcome==="reconciled"?"Balances match":reconciliation.outcome==="discrepancy"?"Difference found":"Unavailable"}</StatusChip>}
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="text-sm font-medium">Opening balance ({selectedCurrency})<input aria-label="Statement opening balance" inputMode="decimal" value={openingBalance} onChange={event=>setOpeningBalance(event.target.value)} placeholder="e.g. 12500.00" className="mt-1 block w-full rounded border border-[var(--workspace-line)] bg-[var(--workspace-surface)] px-3 py-2" disabled={isReconciling}/></label>
@@ -457,5 +470,28 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
         </details>
       </>}
     </section>}
+    {pendingFinalization&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" onKeyDown={event=>{if(event.key==="Escape"&&!isFinalizing)setPendingFinalization(null);}}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="finalize-import-title" aria-describedby="finalize-import-description" className="w-full max-w-lg rounded-2xl border border-[var(--workspace-line)] bg-[var(--workspace-surface)] p-6 text-[var(--workspace-text)] shadow-2xl">
+        <h2 id="finalize-import-title" className="text-xl font-semibold">{pendingFinalization.isRevision?"Apply revised statement?":"Ready to import?"}</h2>
+        <p id="finalize-import-description" className="workspace-muted mt-2 text-sm leading-6">
+          {pendingFinalization.isRevision
+            ? "Apply the selected statement changes? Replacements create linked reversals before revised transactions are posted."
+            : <>This will post <strong>{pendingFinalization.ready} eligible transaction{pendingFinalization.ready===1?"":"s"}</strong> to your ledger. Matching category rules will be applied; unmatched transactions will be uncategorized.</>}
+        </p>
+        {!pendingFinalization.isRevision&&<div className="mt-4 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4 text-sm">
+          <p className="font-semibold">Rows not included in this import</p>
+          <ul className="workspace-muted mt-2 space-y-1">
+            <li>{pendingFinalization.possibleDuplicates} possible duplicate{pendingFinalization.possibleDuplicates===1?"":"s"} withheld</li>
+            <li>{pendingFinalization.needsReview} row{pendingFinalization.needsReview===1?"":"s"} needing review</li>
+            <li>{pendingFinalization.skipped} skipped</li>
+          </ul>
+          <p className="workspace-muted mt-2">These rows remain available in the workspace and will not be posted.</p>
+        </div>}
+        <div className="mt-6 flex justify-end gap-3">
+          <button type="button" autoFocus={!isFinalizing} onClick={()=>setPendingFinalization(null)} disabled={isFinalizing} className="rounded-lg border border-[var(--workspace-line)] px-4 py-2 text-sm font-medium hover:bg-[var(--workspace-subtle-surface)] disabled:opacity-50">Cancel</button>
+          <button type="button" onClick={()=>void confirmFinalization()} disabled={isFinalizing} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-wait disabled:opacity-60">{isFinalizing?(pendingFinalization.isRevision?"Applying…":"Importing…"):(pendingFinalization.isRevision?"Apply revised statement":"Import transactions")}</button>
+        </div>
+      </div>
+    </div>}
   </div>;
 }

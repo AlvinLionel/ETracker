@@ -458,7 +458,7 @@ describe("ImportsPage", () => {
     expect(mocks.confirmAction).toHaveBeenCalledWith(expect.stringContaining("90-day retention period"));
   });
 
-  it("imports eligible rows together after one explicit confirmation", async () => {
+  it("uses an in-app confirmation before importing eligible rows", async () => {
     const batch = { id: "batch-1", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "now", revision_of_batch_id: null };
     const record = { id: "row-1", source_row_reference: "2", original_date: "2026-11-05", normalized_date: "2026-11-05T00:00:00Z", original_description: "Shop", normalized_description: "Shop", original_amount: "12.50", normalized_amount_minor: 1250, transaction_type: "expense", validation_status: "valid", duplicate_status: "unmatched", review_status: "pending", allocations: [] };
     mocks.invoke.mockImplementation((command: string) => {
@@ -473,9 +473,22 @@ describe("ImportsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Records" }));
     const reviewToggle = await screen.findByText(/Review rows \(optional\)/);
     expect(reviewToggle.closest("details")).not.toHaveAttribute("open");
+    expect(await screen.findByText("Unavailable")).toHaveClass("status-chip-warning");
     fireEvent.click(screen.getByRole("button", { name: "Import now" }));
+    const confirmation = await screen.findByRole("alertdialog", { name: "Ready to import?" });
+    expect(confirmation).toHaveTextContent("This will post 1 eligible transaction to your ledger");
+    expect(confirmation).toHaveTextContent("0 possible duplicates withheld");
+    expect(mocks.invoke).not.toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-1" });
+    expect(mocks.confirmAction).not.toHaveBeenCalled();
+
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-1" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Import now" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Import transactions" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-1" }));
-    expect(mocks.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Import 1 eligible transaction"));
+    expect(mocks.confirmAction).not.toHaveBeenCalled();
   });
 
   it("checks statement opening and closing balances and blocks an unreconciled import", async () => {
@@ -561,6 +574,7 @@ describe("ImportsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Records" }));
     expect(screen.queryByText("Statement balance check")).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Import 1 transaction" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Import transactions" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("finalize_import_batch", { batchId: "batch-1" }));
   });
 
