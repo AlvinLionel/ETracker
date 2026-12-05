@@ -8,6 +8,10 @@ type Suggestion = { category_name: string; category_type: "income" | "expense"; 
 type AppliedSuggestion = Suggestion & { updated_existing_category: boolean; categorized_transaction_count: number };
 type SavedRules = { rules: Rule[]; categorized_transaction_count: number };
 
+function normalizeCategoryText(value: string) {
+  return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ").replace(/s$/, "");
+}
+
 export default function CategoriesPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [name, setName] = useState("");
@@ -120,6 +124,10 @@ export default function CategoriesPage() {
     finally { setApplyingSuggestion(""); }
   }
 
+  const visibleSuggestions = suggestions.filter((suggestion) => !rules.some((rule) =>
+    rule.category_type === suggestion.category_type
+      && normalizeCategoryText(rule.match_text) === normalizeCategoryText(suggestion.match_text)));
+
   return <section className="mx-auto max-w-5xl space-y-6">
     <header><p className="workspace-accent text-xs font-semibold uppercase tracking-[0.14em]">Finance</p><h1 className="mt-2 text-2xl font-semibold tracking-tight">Categories</h1><p className="workspace-muted mt-2 max-w-3xl text-sm">Add identifying phrases to classify matching statement lines in future imports and previously imported transactions across your accounts. Existing manual category assignments are preserved.</p></header>
     {error && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg bg-red-50 p-3 text-sm text-red-800"><span className="mr-auto">{error}</span>{deleteBlocked && <button type="button" onClick={() => void archiveReferencedCategory()} className="rounded-md border border-rose-300 px-3 py-1.5 font-semibold hover:bg-rose-100">Archive instead</button>}</div>}
@@ -137,7 +145,7 @@ export default function CategoriesPage() {
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="text-lg font-semibold">Suggested categories</h2>
       <p className="workspace-muted mt-1 text-sm">Suggestions are based on repeated, uncategorized descriptions in finalized statement imports. Nothing changes until you approve a suggestion.</p>
-      {suggestionsBusy ? <p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p> : suggestions.length === 0 ? <p className="workspace-muted mt-4 rounded border border-dashed border-[var(--workspace-line)] p-4 text-sm">No suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p> : <ul className="mt-4 divide-y border-y">{suggestions.map((suggestion) => { const key = `${suggestion.category_type}:${suggestion.match_text}`; const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/s$/, ""); const matching = categories.filter((category) => category.category_type === suggestion.category_type && (category.name.toLocaleLowerCase() === suggestion.category_name.toLocaleLowerCase() || normalize(category.name) === normalize(suggestion.category_name))); const existing = matching.length === 1 ? matching[0] : undefined; return <li key={key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{existing?.name ?? suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.{existing ? ` It will be added as an identifying phrase to ${existing.name}.` : ""}</p></div><button type="button" onClick={() => void applySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion === key ? "Applying…" : existing ? `Update ${existing.name} & categorize matches` : "Add category & categorize matches"}</button></li>; })}</ul>}
+      {suggestionsBusy ? <p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p> : visibleSuggestions.length === 0 ? <p className="workspace-muted mt-4 rounded border border-dashed border-[var(--workspace-line)] p-4 text-sm">No suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p> : <ul className="mt-4 divide-y border-y">{visibleSuggestions.map((suggestion) => { const key = `${suggestion.category_type}:${suggestion.match_text}`; const matching = categories.filter((category) => category.category_type === suggestion.category_type && normalizeCategoryText(category.name) === normalizeCategoryText(suggestion.category_name)); const existing = matching.length === 1 ? matching[0] : undefined; return <li key={key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{existing?.name ?? suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.{existing ? ` It will be added as an identifying phrase to ${existing.name}.` : ""}</p></div><button type="button" onClick={() => void applySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion === key ? "Applying…" : existing ? `Update ${existing.name} & categorize matches` : "Add category & categorize matches"}</button></li>; })}</ul>}
     </section>
   </section>;
 }

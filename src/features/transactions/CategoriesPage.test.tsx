@@ -96,6 +96,18 @@ describe("CategoriesPage", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Updated “Bundles” with “bundle”");
   });
 
+  it("does not suggest an identifying phrase already assigned to a category", async () => {
+    invoke.mockImplementation((command: string, args?: { categoryType?: string }) => {
+      if (command === "list_active_categories") return Promise.resolve(args?.categoryType === "expense" ? [{ id: "friends", name: "Friends", category_type: "expense", is_system: false }] : []);
+      if (command === "list_import_category_rules") return Promise.resolve([{ category_id: "friends", category_name: "Friends", category_type: "expense", match_text: "Ryan-Thuku" }]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Ryan Thuku", category_type: "expense", match_text: "ryan thuku", occurrence_count: 3 }]);
+      return Promise.resolve(undefined);
+    });
+    render(<CategoriesPage />);
+    expect(await screen.findByText("Friends")).toBeInTheDocument();
+    expect(screen.queryByText(/appears in 3 uncategorized imported transactions/)).not.toBeInTheDocument();
+  });
+
   it("offers archive when history prevents category deletion", async () => {
     let categories = [{ id: "food", name: "Food", category_type: "expense", is_system: false }];
     invoke.mockImplementation((command: string, args?: { categoryType?: string; id?: string }) => {

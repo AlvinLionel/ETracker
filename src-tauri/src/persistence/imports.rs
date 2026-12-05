@@ -1819,6 +1819,7 @@ impl SqliteImportRepository<'_> {
                 [&id],
             )
             .map_err(|error| ImportError::Database(error.to_string()))?;
+        let existing_rules = active_import_category_rules(&transaction)?;
         for term in normalized {
             let conflict: bool = transaction
                 .query_row(
@@ -1827,7 +1828,15 @@ impl SqliteImportRepository<'_> {
                     |row| row.get(0),
                 )
                 .map_err(|error| ImportError::Database(error.to_string()))?;
-            if conflict {
+            let normalized_term = normalize_category_match_text(&term);
+            let normalized_conflict = existing_rules.iter().any(
+                |(existing_category_id, existing_type, existing_term)| {
+                    existing_category_id != &id
+                        && existing_type == category_type
+                        && normalize_category_match_text(existing_term) == normalized_term
+                },
+            );
+            if conflict || normalized_conflict {
                 return Err(ImportError::InvalidBatch);
             }
             transaction
@@ -4185,6 +4194,10 @@ mod tests {
             repository.save_category_rule(None, "Meals", "expense", &["inland hotel".into()]),
             Err(ImportError::InvalidBatch)
         ));
+        assert!(matches!(
+            repository.save_category_rule(None, "Meals", "expense", &["inland-hotel".into()]),
+            Err(ImportError::InvalidBatch)
+        ));
         let (replacement, _) = repository
             .save_category_rule(
                 Some(&category_id),
@@ -4209,6 +4222,63 @@ mod tests {
             )
             .unwrap();
         assert!(category_exists);
+    }
+
+    #[test]
+    fn one_transaction_matching_multiple_phrases_in_one_category_gets_one_allocation() {
+        let db = db();
+        account(&db);
+        let repository = SqliteImportRepository::new(&db);
+        repository
+            .save_category_rule(
+                None,
+                "Shop",
+                "expense",
+                &["traders".into(), "merchants".into()],
+            )
+            .unwrap();
+        let batch = repository
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "shops.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: b"statement fixture".to_vec(),
+            })
+            .unwrap();
+        repository
+            .stage_csv(
+                &batch,
+                "date,details,amount\n2026-11-06,Payment to traders and merchants,25.00\n",
+                &CsvImportMapping {
+                    date_column: "date".into(),
+                    description_column: Some("details".into()),
+                    amount_column: "amount".into(),
+                    positive_amount_type: "expense".into(),
+                    date_format: "iso_date".into(),
+                },
+            )
+            .unwrap();
+
+        repository.finalize(&batch).unwrap();
+
+        let connection = db.connection().lock().unwrap();
+        let allocation_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM category_allocations a JOIN imported_records r ON r.linked_transaction_id=a.transaction_id WHERE r.batch_id=?1",
+                [&batch],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let distinct_category_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(DISTINCT a.category_id) FROM category_allocations a JOIN imported_records r ON r.linked_transaction_id=a.transaction_id WHERE r.batch_id=?1",
+                [&batch],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(allocation_count, 1);
+        assert_eq!(distinct_category_count, 1);
     }
 
     #[test]
