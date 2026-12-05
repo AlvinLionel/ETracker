@@ -76,6 +76,15 @@ pub struct ImportCategorySuggestion {
     pub occurrence_count: usize,
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct ImportCategorySuggestionTransaction {
+    pub id: String,
+    pub occurred_at: String,
+    pub account_name: String,
+    pub description: String,
+    pub amount_minor: i64,
+    pub currency_code: String,
+}
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct AppliedImportCategorySuggestion {
     pub category_name: String,
     pub category_type: String,
@@ -97,6 +106,11 @@ pub enum ImportError {
 pub trait ImportRepository {
     fn create_batch(&self, batch: &NewImportBatch) -> Result<String, ImportError>;
     fn list_category_suggestions(&self) -> Result<Vec<ImportCategorySuggestion>, ImportError>;
+    fn list_category_suggestion_transactions(
+        &self,
+        category_type: &str,
+        match_text: &str,
+    ) -> Result<Vec<ImportCategorySuggestionTransaction>, ImportError>;
     fn apply_category_suggestion(
         &self,
         category_type: &str,
@@ -155,6 +169,20 @@ impl<R: ImportRepository> ImportService<R> {
     }
     pub fn list_category_suggestions(&self) -> Result<Vec<ImportCategorySuggestion>, ImportError> {
         self.repository.list_category_suggestions()
+    }
+    pub fn list_category_suggestion_transactions(
+        &self,
+        category_type: &str,
+        match_text: &str,
+    ) -> Result<Vec<ImportCategorySuggestionTransaction>, ImportError> {
+        if !matches!(category_type, "income" | "expense")
+            || match_text.trim().is_empty()
+            || match_text.chars().count() > 100
+        {
+            return Err(ImportError::InvalidBatch);
+        }
+        self.repository
+            .list_category_suggestion_transactions(category_type, match_text)
     }
     pub fn apply_category_suggestion(
         &self,

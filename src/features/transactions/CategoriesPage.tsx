@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { confirmAction } from "../../shared/confirmAction";
+import { formatMoney } from "../../shared/formatMoney";
 
 type Category = { id: string; name: string; category_type: "income" | "expense" | "emergency"; is_system: boolean };
 type Rule = { category_id: string; category_name: string; category_type: "income" | "expense"; match_text: string };
 type Suggestion = { category_name: string; category_type: "income" | "expense"; match_text: string; occurrence_count: number };
 type AppliedSuggestion = Suggestion & { updated_existing_category: boolean; categorized_transaction_count: number };
+type SuggestionTransaction = { id: string; occurred_at: string; account_name: string; description: string; amount_minor: number; currency_code: string };
 type SavedRules = { rules: Rule[]; categorized_transaction_count: number };
 
 function normalizeCategoryText(value: string) {
@@ -20,6 +22,9 @@ export default function CategoriesPage() {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [suggestionsBusy, setSuggestionsBusy] = useState(true);
   const [applyingSuggestion, setApplyingSuggestion] = useState("");
+  const [reviewingSuggestion, setReviewingSuggestion] = useState("");
+  const [reviewTransactions, setReviewTransactions] = useState<SuggestionTransaction[]>([]);
+  const [loadingReview, setLoadingReview] = useState("");
   const [editing, setEditing] = useState<Category | null>(null);
   const [editingName, setEditingName] = useState("");
   const [editingTerms, setEditingTerms] = useState("");
@@ -124,6 +129,22 @@ export default function CategoriesPage() {
     finally { setApplyingSuggestion(""); }
   }
 
+  async function toggleSuggestionReview(suggestion: Suggestion) {
+    const key = `${suggestion.category_type}:${suggestion.match_text}`;
+    if (reviewingSuggestion === key) {
+      setReviewingSuggestion("");
+      setReviewTransactions([]);
+      return;
+    }
+    setLoadingReview(key); setError("");
+    try {
+      const rows = await invoke<SuggestionTransaction[]>("list_import_category_suggestion_transactions", { categoryType: suggestion.category_type, matchText: suggestion.match_text });
+      setReviewTransactions(rows);
+      setReviewingSuggestion(key);
+    } catch (reason) { setError(typeof reason === "string" ? reason : "Transactions behind this suggestion could not be loaded."); }
+    finally { setLoadingReview(""); }
+  }
+
   const visibleSuggestions = suggestions.filter((suggestion) => !rules.some((rule) =>
     rule.category_type === suggestion.category_type
       && normalizeCategoryText(rule.match_text) === normalizeCategoryText(suggestion.match_text)));
@@ -145,7 +166,7 @@ export default function CategoriesPage() {
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="text-lg font-semibold">Suggested categories</h2>
       <p className="workspace-muted mt-1 text-sm">Suggestions are based on repeated, uncategorized descriptions in finalized statement imports. Nothing changes until you approve a suggestion.</p>
-      {suggestionsBusy ? <p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p> : visibleSuggestions.length === 0 ? <p className="workspace-muted mt-4 rounded border border-dashed border-[var(--workspace-line)] p-4 text-sm">No suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p> : <ul className="mt-4 divide-y border-y">{visibleSuggestions.map((suggestion) => { const key = `${suggestion.category_type}:${suggestion.match_text}`; const matching = categories.filter((category) => category.category_type === suggestion.category_type && normalizeCategoryText(category.name) === normalizeCategoryText(suggestion.category_name)); const existing = matching.length === 1 ? matching[0] : undefined; return <li key={key} className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{existing?.name ?? suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.{existing ? ` It will be added as an identifying phrase to ${existing.name}.` : ""}</p></div><button type="button" onClick={() => void applySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion === key ? "Applying…" : existing ? `Update ${existing.name} & categorize matches` : "Add category & categorize matches"}</button></li>; })}</ul>}
+      {suggestionsBusy ? <p role="status" className="workspace-muted mt-4 text-sm">Checking imported transaction descriptions…</p> : visibleSuggestions.length === 0 ? <p className="workspace-muted mt-4 rounded border border-dashed border-[var(--workspace-line)] p-4 text-sm">No suggestions yet. A phrase needs to appear in at least three uncategorized imported transactions with the same direction.</p> : <ul className="mt-4 divide-y border-y">{visibleSuggestions.map((suggestion) => { const key = `${suggestion.category_type}:${suggestion.match_text}`; const matching = categories.filter((category) => category.category_type === suggestion.category_type && normalizeCategoryText(category.name) === normalizeCategoryText(suggestion.category_name)); const existing = matching.length === 1 ? matching[0] : undefined; return <li key={key} className="py-3"><div className="flex flex-col gap-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><strong>{existing?.name ?? suggestion.category_name}</strong><span className="workspace-muted ml-2 capitalize text-xs">{suggestion.category_type}</span><p className="workspace-muted mt-1 break-words text-sm">“{suggestion.match_text}” appears in {suggestion.occurrence_count} uncategorized imported transactions.{existing ? ` It will be added as an identifying phrase to ${existing.name}.` : ""}</p></div><div className="flex flex-wrap gap-2"><button type="button" onClick={() => void toggleSuggestionReview(suggestion)} disabled={loadingReview === key} className="w-fit rounded-md border border-[var(--workspace-line)] px-3 py-1.5 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)] disabled:cursor-wait disabled:opacity-60">{loadingReview === key ? "Loading…" : reviewingSuggestion === key ? "Hide transactions" : "Review transactions"}</button><button type="button" onClick={() => void applySuggestion(suggestion)} disabled={Boolean(applyingSuggestion)} className="w-fit rounded-md border border-emerald-700 px-3 py-1.5 text-sm font-semibold text-emerald-800 disabled:cursor-wait disabled:opacity-60">{applyingSuggestion === key ? "Applying…" : existing ? `Update ${existing.name} & categorize matches` : "Add category & categorize matches"}</button></div></div>{reviewingSuggestion === key&&<div role="region" aria-label={`Transactions for ${suggestion.match_text}`} className="mt-3 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4"><p className="text-sm font-semibold">Transactions behind this recommendation ({reviewTransactions.length})</p><p className="workspace-muted mt-1 text-xs">These uncategorized statement entries matched “{suggestion.match_text}”.</p><ul className="mt-3 divide-y">{reviewTransactions.map((row)=><li key={row.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-sm"><span className="workspace-muted shrink-0">{row.occurred_at.slice(0,10)} · {row.account_name}</span><span className="min-w-48 flex-1 break-words">{row.description}</span><strong className="tabular-nums">{formatMoney(row.amount_minor,row.currency_code)}</strong></li>)}</ul>{reviewTransactions.length===0&&<p className="workspace-muted mt-2 text-sm">No matching transactions remain.</p>}</div>}</li>; })}</ul>}
     </section>
   </section>;
 }

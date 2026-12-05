@@ -1,8 +1,9 @@
 use crate::{
     application::imports::{
         AppliedImportCategorySuggestion, CsvImportMapping, ImportCategorySuggestion, ImportError,
-        ImportReconciliation, ImportRepository, MAX_SOURCE_FILE_BYTES, MAX_WORKBOOK_EXPANDED_BYTES,
-        NewImportBatch, StagedCategoryAllocation, detect_csv_delimiter,
+        ImportCategorySuggestionTransaction, ImportReconciliation, ImportRepository,
+        MAX_SOURCE_FILE_BYTES, MAX_WORKBOOK_EXPANDED_BYTES, NewImportBatch,
+        StagedCategoryAllocation, detect_csv_delimiter,
     },
     infrastructure::database::Database,
 };
@@ -185,6 +186,9 @@ struct UncategorizedImportedTransaction {
     transaction_type: String,
     description: String,
     amount_minor: i64,
+    occurred_at: String,
+    account_name: String,
+    currency_code: String,
 }
 
 fn active_import_category_rules(
@@ -207,7 +211,7 @@ fn unallocated_imported_transactions(
 ) -> Result<Vec<UncategorizedImportedTransaction>, ImportError> {
     let mut statement = connection
         .prepare(
-            "SELECT r.id,t.id,r.batch_id,r.transaction_type,t.description,t.amount_minor FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(t.description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations a WHERE a.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations a WHERE a.imported_record_id=r.id) ORDER BY r.created_at,r.id",
+            "SELECT r.id,t.id,r.batch_id,r.transaction_type,t.description,t.amount_minor,t.occurred_at,a.name,t.currency_code FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(t.description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations ira WHERE ira.imported_record_id=r.id) ORDER BY r.created_at,r.id",
         )
         .map_err(|error| ImportError::Database(error.to_string()))?;
     statement
@@ -219,6 +223,9 @@ fn unallocated_imported_transactions(
                 transaction_type: row.get(3)?,
                 description: row.get(4)?,
                 amount_minor: row.get(5)?,
+                occurred_at: row.get(6)?,
+                account_name: row.get(7)?,
+                currency_code: row.get(8)?,
             })
         })
         .map_err(|error| ImportError::Database(error.to_string()))?
@@ -791,6 +798,53 @@ impl ImportRepository for SqliteImportRepository<'_> {
         let rules = active_import_category_rules(&connection)?;
         let transactions = unallocated_imported_transactions(&connection)?;
         Ok(build_category_suggestions(&transactions, &rules))
+    }
+
+    fn list_category_suggestion_transactions(
+        &self,
+        category_type: &str,
+        match_text: &str,
+    ) -> Result<Vec<ImportCategorySuggestionTransaction>, ImportError> {
+        let connection = self
+            .database
+            .connection()
+            .lock()
+            .map_err(|_| ImportError::ConnectionPoisoned)?;
+        let rules = active_import_category_rules(&connection)?;
+        let transactions = unallocated_imported_transactions(&connection)?;
+        let available = build_category_suggestions(&transactions, &rules)
+            .iter()
+            .any(|suggestion| {
+                suggestion.category_type == category_type
+                    && normalize_category_match_text(&suggestion.match_text)
+                        == normalize_category_match_text(match_text)
+            });
+        if !available {
+            return Err(ImportError::InvalidBatch);
+        }
+        let normalized_match = normalize_category_match_text(match_text);
+        Ok(transactions
+            .into_iter()
+            .filter(|transaction| {
+                transaction.transaction_type == category_type
+                    && best_import_category_rule(
+                        &rules,
+                        &transaction.description,
+                        &transaction.transaction_type,
+                    )
+                    .is_none()
+                    && normalize_category_match_text(&transaction.description)
+                        .contains(&normalized_match)
+            })
+            .map(|transaction| ImportCategorySuggestionTransaction {
+                id: transaction.transaction_id,
+                occurred_at: transaction.occurred_at,
+                account_name: transaction.account_name,
+                description: transaction.description,
+                amount_minor: transaction.amount_minor,
+                currency_code: transaction.currency_code,
+            })
+            .collect())
     }
 
     fn apply_category_suggestion(
@@ -4425,6 +4479,13 @@ mod tests {
                 && suggestion.match_text == "example consulting"
                 && suggestion.occurrence_count == 3
         }));
+        let review_rows = repository
+            .list_category_suggestion_transactions("expense", "green valley hotel")
+            .unwrap();
+        assert_eq!(review_rows.len(), 3);
+        assert!(review_rows.iter().all(|row| row.account_name == "Main"));
+        assert!(review_rows.iter().all(|row| row.currency_code == "KES"));
+        assert!(review_rows.iter().all(|row| row.description.contains("Green Valley Hotel")));
         assert!(
             !suggestions
                 .iter()

@@ -72,11 +72,17 @@ describe("CategoriesPage", () => {
       if (command === "list_active_categories") return Promise.resolve(args?.categoryType === "expense" ? [{ id: "food", name: "Food", category_type: "expense", is_system: false }] : []);
       if (command === "list_import_category_rules") return Promise.resolve([]);
       if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Green Valley Hotel", category_type: "expense", match_text: "green valley hotel", occurrence_count: 3 }]);
+      if (command === "list_import_category_suggestion_transactions") return Promise.resolve([{ id: "tx-1", occurred_at: "2026-11-01T10:00:00Z", account_name: "Main", description: "Payment at Green Valley Hotel", amount_minor: 1250, currency_code: "KES" }]);
       if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Green Valley Hotel", category_type: "expense", match_text: args?.matchText, occurrence_count: 3, updated_existing_category: false, categorized_transaction_count: 3 });
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
     expect(await screen.findByText(/appears in 3 uncategorized imported transactions/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review transactions" }));
+    const review = await screen.findByRole("region", { name: "Transactions for green valley hotel" });
+    expect(review).toHaveTextContent("Payment at Green Valley Hotel");
+    expect(review).toHaveTextContent("2026-11-01 · Main");
+    expect(review).toHaveTextContent("KES 12.50");
     fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel" }));
   });

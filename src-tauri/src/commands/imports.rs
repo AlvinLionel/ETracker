@@ -261,6 +261,22 @@ pub fn list_import_category_suggestions(
         .map_err(|_| "Category suggestions could not be loaded.".into())
 }
 #[tauri::command]
+pub fn list_import_category_suggestion_transactions(
+    state: State<'_, Database>,
+    category_type: String,
+    match_text: String,
+) -> Result<Vec<crate::application::imports::ImportCategorySuggestionTransaction>, String> {
+    ImportService::new(SqliteImportRepository::new(state.inner()))
+        .list_category_suggestion_transactions(&category_type, &match_text)
+        .map_err(|error| match error {
+            ImportError::InvalidBatch => {
+                "This category suggestion is no longer available. Refresh suggestions and try again."
+                    .into()
+            }
+            _ => "Transactions behind this category suggestion could not be loaded.".into(),
+        })
+}
+#[tauri::command]
 pub fn apply_import_category_suggestion(
     state: State<'_, Database>,
     category_type: String,
