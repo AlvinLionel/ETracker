@@ -5,11 +5,10 @@ import { writeFile } from "@tauri-apps/plugin-fs";
 import { applyAppearancePreferences } from "./theme";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { saveTextFile } from "../../shared/saveTextFile";
-import { Bell, FileText, HardDrive, Palette, ShieldCheck } from "lucide-react";
+import { Bell, FileText, HardDrive, Palette } from "lucide-react";
 
 type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
 type Subscription = { id: string; name: string; amount_minor: number; currency_code: string; frequency: string; next_due_date: string; status: string };
-type IntegrityReport = { integrity_messages: string[]; foreign_key_violations: string[] };
 type DiagnosticReport = { app_version: string; operating_system: string; architecture: string; sqlite_version: string; schema_version: number; latest_supported_schema_version: number; database_integrity: "passed" | "issues_found"; foreign_key_check: "passed" | "issues_found"; diagnostic_retention_days: number; recent_events: { event_code: string; occurred_at: string }[] };
 const money = (minor: number, currency: string) => formatCurrency(minor, currency, { maximumFractionDigits: 2 });
 const defaultPreferences: Preferences = { subscription_reminders_enabled: true, subscription_reminder_days: 7, theme: "system", grid_opacity: 5, row_density: "standard" };
@@ -17,7 +16,6 @@ const settingsSections = [
   { label: "Appearance", target: "Appearance", icon: Palette },
   { label: "Reminders", target: "Subscription reminders", icon: Bell },
   { label: "Backup & Restore", target: "Encrypted backup", icon: HardDrive },
-  { label: "Data Health", target: "Local data integrity", icon: ShieldCheck },
   { label: "Diagnostics", target: "Diagnostic report", icon: FileText },
 ];
 
@@ -33,8 +31,6 @@ export default function SettingsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
-  const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
-  const [checking, setChecking] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [backupConfirmation, setBackupConfirmation] = useState("");
   const [restorePassphrase, setRestorePassphrase] = useState("");
@@ -81,13 +77,6 @@ export default function SettingsPage() {
     try { await invoke("set_user_preferences", { preferences }); applyAppearancePreferences(preferences.theme, preferences.grid_opacity, preferences.row_density); setMessage("Preferences saved."); }
     catch { setError("Preferences could not be saved."); }
     finally { setSaving(false); }
-  }
-
-  async function checkIntegrity() {
-    setChecking(true); setError(""); setIntegrity(null);
-    try { setIntegrity(await invoke<IntegrityReport>("check_database_integrity")); }
-    catch { setError("The local data check could not be completed."); }
-    finally { setChecking(false); }
   }
 
   async function cleanupTemporaryAttachments() {
@@ -155,7 +144,7 @@ export default function SettingsPage() {
       setRestoreComplete(true);
       setMessage("Database restored. Reload ETracker to view the restored data.");
       setRestorePassphrase(""); setRestoreConfirmation("");
-    } catch { setError("Restore failed. Check the passphrase and selected file. If replacement was interrupted, run the local data check before making further edits."); }
+    } catch {     setError("Restore failed. Check the passphrase and selected file. If replacement was interrupted, contact support before making further changes."); }
     finally { setRestoreBusy(false); }
   }
 
@@ -173,7 +162,7 @@ export default function SettingsPage() {
   }
 
   return <section className="settings-screen space-y-5">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="workspace-accent font-mono text-xs font-semibold uppercase tracking-[0.1em]">System / Preferences · Local data</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Application settings</h1><p className="workspace-muted mt-2 text-sm">Appearance, in-app reminders, encrypted backups, and local data health.</p></div><button type="button" disabled={saving || resetBusy} onClick={save} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save changes"}</button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="workspace-accent font-mono text-xs font-semibold uppercase tracking-[0.1em]">System / Preferences · Local data</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Application settings</h1><p className="workspace-muted mt-2 text-sm">Appearance, in-app reminders, encrypted backups, and support diagnostics.</p></div><button type="button" disabled={saving || resetBusy} onClick={save} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save changes"}</button></header>
     {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}{message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
     <div className="settings-layout grid gap-5 lg:grid-cols-[14rem_minmax(0,1fr)]">
       <nav aria-label="Settings sections" className="settings-index h-fit rounded-lg border border-slate-200 bg-white p-3 lg:sticky lg:top-4">
@@ -223,7 +212,6 @@ export default function SettingsPage() {
     </section>
     <section className="rounded-xl border border-rose-200 bg-rose-50 p-5"><h2 className="font-semibold text-rose-900">Reset system</h2><p className="mt-1 text-sm text-rose-800">Permanently erase all saved records, settings, imported statements, and attached documents on this device. Your encrypted backup files are not affected.</p><button type="button" disabled={resetBusy || saving || backupBusy || restoreBusy} onClick={resetSystem} className="mt-3 rounded-md bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{resetBusy ? "Erasing saved data…" : "Reset system"}</button></section>
     <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Temporary document copies</h2><p className="mt-1 text-sm text-slate-600">Opening an encrypted attachment in another app creates a temporary decrypted copy on this device. ETracker removes these copies the next time it starts. Close any open documents before removing copies now.</p><button type="button" disabled={attachmentCleanupBusy} onClick={cleanupTemporaryAttachments} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{attachmentCleanupBusy ? "Removing temporary copies…" : "Remove temporary copies now"}</button></section>
-    <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Check your saved data</h2><p className="mt-1 text-sm text-slate-600">This quick check looks for problems reading your local records or links between them. It does not change or upload your data.</p><button type="button" disabled={checking} onClick={checkIntegrity} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{checking ? "Checking your data…" : "Check saved data"}</button>{integrity && <div role="status" className="mt-3 text-sm">{integrity.integrity_messages.length === 1 && integrity.integrity_messages[0].toLowerCase() === "ok" && integrity.foreign_key_violations.length === 0 ? <p className="text-emerald-800">Your saved data passed the check. No problems were found.</p> : <div className="text-rose-700"><p>We found a problem with some saved data. Avoid editing affected records and contact support for help.</p><details className="mt-2"><summary className="cursor-pointer font-medium">View technical details</summary><div className="mt-2 space-y-1 break-all text-xs">{integrity.integrity_messages.map((item) => <p key={item}>{item}</p>)}{integrity.foreign_key_violations.map((item) => <p key={item}>{item}</p>)}</div></details></div>}</div>}</section>
     <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Share app information with support</h2><p className="mt-1 text-sm text-slate-600">Save a report with app details, a basic data check, and up to 100 recent app events from the last 30 days. Events use fixed labels only and do not contain transactions, balances, account names, file names, or statement contents. ETracker does not send the report; you decide whether to share the downloaded file.</p><button type="button" disabled={diagnosticsBusy} onClick={exportDiagnostics} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{diagnosticsBusy ? "Preparing support report…" : "Save support report"}</button></section>
       </div>
     </div>

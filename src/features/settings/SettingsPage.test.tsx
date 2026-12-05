@@ -35,15 +35,13 @@ describe("SettingsPage", () => {
     expect(await screen.findByText("Subscription reminders are turned off.")).toBeInTheDocument();
   });
 
-  it("runs and displays the local database integrity check", async () => {
-    invoke.mockImplementation((command: string) => command === "get_user_preferences"
-      ? Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, theme: "system", grid_opacity: 5, row_density: "standard" })
-      : command === "list_subscriptions" ? Promise.resolve([])
-        : Promise.resolve({ integrity_messages: ["ok"], foreign_key_violations: [] }));
+  it("does not expose a manual saved-data integrity check", async () => {
     render(<SettingsPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check saved data" }));
-    expect(await screen.findByText("Your saved data passed the check. No problems were found.")).toBeInTheDocument();
-    expect(invoke).toHaveBeenCalledWith("check_database_integrity");
+    expect(await screen.findByRole("heading", { name: "Application settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Check saved data" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Data Health" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Diagnostics" })).toBeInTheDocument();
+    expect(invoke).not.toHaveBeenCalledWith("check_database_integrity");
   });
 
   it("removes temporary decrypted document copies on request", async () => {
@@ -51,18 +49,6 @@ describe("SettingsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remove temporary copies now" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("cleanup_temporary_attachment_views"));
     expect(await screen.findByText(/Temporary decrypted document copies were removed/)).toBeInTheDocument();
-  });
-
-  it("shows a diagnostic report when the database has broken references", async () => {
-    invoke.mockImplementation((command: string) => command === "get_user_preferences"
-      ? Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, theme: "system", grid_opacity: 5, row_density: "standard" })
-      : command === "list_subscriptions" ? Promise.resolve([])
-        : Promise.resolve({ integrity_messages: ["ok"], foreign_key_violations: ["account_entries row Some(3) references accounts (constraint 0)"] }));
-    render(<SettingsPage />);
-    fireEvent.click(await screen.findByRole("button", { name: "Check saved data" }));
-    expect(await screen.findByText(/Avoid editing affected records/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("View technical details"));
-    expect(screen.getByText(/references accounts/)).toBeInTheDocument();
   });
 
   it("saves and applies the selected theme", async () => {

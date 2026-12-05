@@ -6,7 +6,6 @@ pub mod dashboard;
 pub mod diagnostics;
 pub mod forecasting;
 pub mod imports;
-pub mod integrity;
 pub mod planning;
 pub mod preferences;
 pub mod reset;
