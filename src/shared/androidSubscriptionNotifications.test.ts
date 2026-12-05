@@ -99,6 +99,18 @@ describe("buildSubscriptionReminderPlan", () => {
     expect(notifications.requestPermission).not.toHaveBeenCalled();
   });
 
+  it("surfaces scheduling failures to the settings flow", async () => {
+    notifications.sendNotification.mockRejectedValueOnce(new Error("Scheduling failed"));
+    const now = new Date();
+    const due = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 3);
+    const dueDate = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+
+    await expect(syncAndroidSubscriptionNotifications(
+      { android_subscription_notifications_enabled: true, subscription_reminder_days: 7 },
+      [{ id: "internet", next_due_date: dueDate, status: "active" }],
+    )).rejects.toThrow("Scheduling failed");
+  });
+
   it("requests notification permission only on Android", async () => {
     await expect(requestAndroidSubscriptionNotificationPermission()).resolves.toBe("granted");
     expect(notifications.requestPermission).toHaveBeenCalledOnce();

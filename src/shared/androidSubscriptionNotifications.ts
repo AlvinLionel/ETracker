@@ -140,7 +140,7 @@ export async function syncAndroidSubscriptionNotifications(
 
   await cancelManaged();
   for (const reminder of plan) {
-    sendNotification({
+    await sendNotification({
       id: reminder.id,
       title: notificationTitle,
       body: notificationBody,
