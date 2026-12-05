@@ -16,7 +16,8 @@
     "test:e2e": "npm run build:e2e && node --test e2e/desktop.e2e.mjs",
     "setup:e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-e2e.ps1",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "test:all": "npm run test:run && node --test scripts/merge-linux-updater-manifest.node-test.mjs && cargo test --locked --manifest-path src-tauri/Cargo.toml && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",
