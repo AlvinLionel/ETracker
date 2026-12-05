@@ -17,6 +17,15 @@ describe("TransactionsPage",()=>{
   expect(await screen.findByText("Showing 1 of 3 matching transactions in the selected account and date range")).toBeInTheDocument();
   expect(screen.getByText("Gross inflow · current page")).toBeInTheDocument();
  });
+ it("filters journal results by category and uncategorized status",async()=>{
+  render(<TransactionsPage/>);
+  const filter=await screen.findByRole("combobox",{name:"Transaction category filter"});
+  await screen.findByRole("option",{name:"Food"});
+  fireEvent.change(filter,{target:{value:"food"}});
+  await waitFor(()=>expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({categoryId:"food"})));
+  fireEvent.change(filter,{target:{value:"uncategorized"}});
+  await waitFor(()=>expect(mocks.search).toHaveBeenLastCalledWith(expect.objectContaining({categoryId:"uncategorized"})));
+ });
  it("allows an uncategorized expense",async()=>{
   render(<TransactionsPage/>); expect(screen.queryByLabelText("Amount")).not.toBeInTheDocument(); fireEvent.click(screen.getByRole("button",{name:"New transaction"})); await screen.findByRole("option",{name:"Main (KES)"});
   fireEvent.change(screen.getAllByLabelText("Account",{selector:"select"})[0],{target:{value:"a"}});

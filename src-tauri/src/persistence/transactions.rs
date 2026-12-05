@@ -328,7 +328,7 @@ impl SqliteTransactionRepository<'_> {
         from: Option<&str>,
         to: Option<&str>,
     ) -> Result<Vec<TransactionRecord>, TransactionRepositoryError> {
-        self.list_page(account_id, from, to, None, None, None, 0, 1000)
+        self.list_page(account_id, from, to, None, None, None, None, 0, 1000)
             .map(|page| page.items)
     }
 
@@ -340,6 +340,7 @@ impl SqliteTransactionRepository<'_> {
         query: Option<&str>,
         status: Option<&str>,
         flow: Option<&str>,
+        category_id: Option<&str>,
         offset: usize,
         limit: usize,
     ) -> Result<TransactionPage, TransactionRepositoryError> {
@@ -350,17 +351,17 @@ impl SqliteTransactionRepository<'_> {
             .map_err(|_| TransactionRepositoryError::ConnectionPoisoned)?;
         let pattern =
             query.map(|value| format!("%{}%", value.replace('%', "\\%").replace('_', "\\_")));
-        let where_clause = "FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE (?1 IS NULL OR e.account_id=?1) AND (?2 IS NULL OR date(t.occurred_at)>=date(?2)) AND (?3 IS NULL OR date(t.occurred_at)<=date(?3)) AND (?4 IS NULL OR t.status=?4) AND (?5 IS NULL OR t.description LIKE ?5 ESCAPE '\\' OR a.name LIKE ?5 ESCAPE '\\' OR t.source_reference LIKE ?5 ESCAPE '\\') AND (?6 IS NULL OR (?6='income' AND t.transaction_type='income') OR (?6='expense' AND (t.transaction_type='expense' OR EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id))) OR (?6='transfers' AND t.transaction_type='transfer'))";
+        let where_clause = "FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE (?1 IS NULL OR e.account_id=?1) AND (?2 IS NULL OR date(t.occurred_at)>=date(?2)) AND (?3 IS NULL OR date(t.occurred_at)<=date(?3)) AND (?4 IS NULL OR t.status=?4) AND (?5 IS NULL OR t.description LIKE ?5 ESCAPE '\\' OR a.name LIKE ?5 ESCAPE '\\' OR t.source_reference LIKE ?5 ESCAPE '\\') AND (?6 IS NULL OR (?6='income' AND t.transaction_type='income') OR (?6='expense' AND (t.transaction_type='expense' OR EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id))) OR (?6='transfers' AND t.transaction_type='transfer')) AND (?7 IS NULL OR (?7='uncategorized' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id)) OR EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id AND ca.category_id=?7))";
         let count_sql = format!("SELECT COUNT(*) {where_clause}");
         let total: i64 = connection
             .query_row(
                 &count_sql,
-                params![account_id, from, to, status, pattern, flow],
+                params![account_id, from, to, status, pattern, flow, category_id],
                 |r| r.get(0),
             )
             .map_err(|e| TransactionRepositoryError::Database(e.to_string()))?;
         let sql = format!(
-            "SELECT t.id,e.account_id,CASE WHEN EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN 'refund' ELSE t.transaction_type END,t.amount_minor,e.amount_minor,t.currency_code,t.occurred_at,t.description,t.status,EXISTS(SELECT 1 FROM savings_withdrawals w WHERE w.transaction_id=t.id) {where_clause} GROUP BY t.id,e.account_id ORDER BY datetime(t.occurred_at) DESC,t.created_at DESC LIMIT ?7 OFFSET ?8"
+            "SELECT t.id,e.account_id,CASE WHEN EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN 'refund' ELSE t.transaction_type END,t.amount_minor,e.amount_minor,t.currency_code,t.occurred_at,t.description,t.status,EXISTS(SELECT 1 FROM savings_withdrawals w WHERE w.transaction_id=t.id) {where_clause} GROUP BY t.id,e.account_id ORDER BY datetime(t.occurred_at) DESC,t.created_at DESC LIMIT ?8 OFFSET ?9"
         );
         let mut statement = connection
             .prepare(&sql)
@@ -374,6 +375,7 @@ impl SqliteTransactionRepository<'_> {
                     status,
                     pattern,
                     flow,
+                    category_id,
                     limit.clamp(1, 1000) as i64,
                     offset.min(1_000_000) as i64
                 ],

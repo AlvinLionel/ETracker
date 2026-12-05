@@ -193,6 +193,7 @@ pub fn search_transactions(
     query: Option<String>,
     status: Option<String>,
     flow: Option<String>,
+    category_id: Option<String>,
     offset: Option<usize>,
     limit: Option<usize>,
 ) -> Result<crate::persistence::transactions::TransactionPage, String> {
@@ -214,6 +215,7 @@ pub fn search_transactions(
             query.as_deref(),
             status.as_deref(),
             flow.as_deref(),
+            category_id.as_deref(),
             offset.unwrap_or(0),
             limit.unwrap_or(50).clamp(1, 200),
         )
