@@ -10,6 +10,7 @@
     "dialog:allow-confirm",
     "dialog:allow-save",
     "fs:allow-write-file",
+    "notification:default",
     "updater:default"
   ]
 }

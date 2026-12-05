@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 pub struct UserPreferences {
     pub subscription_reminders_enabled: bool,
     pub subscription_reminder_days: u8,
+    pub android_subscription_notifications_enabled: bool,
     pub theme: String,
     pub grid_opacity: u8,
     pub row_density: String,
@@ -32,6 +33,10 @@ impl<'a> SqlitePreferencesRepository<'a> {
         ).map_err(|e| e.to_string())?;
         let days: String = connection.query_row(
             "SELECT preference_value FROM user_preferences WHERE preference_key='subscription_reminder_days'",
+            [], |row| row.get(0),
+        ).map_err(|e| e.to_string())?;
+        let android_notifications_enabled: String = connection.query_row(
+            "SELECT preference_value FROM user_preferences WHERE preference_key='android_subscription_notifications_enabled'",
             [], |row| row.get(0),
         ).map_err(|e| e.to_string())?;
         let theme: String = connection
@@ -77,6 +82,9 @@ impl<'a> SqlitePreferencesRepository<'a> {
             subscription_reminder_days: days
                 .parse()
                 .map_err(|_| "Stored reminder window is invalid")?,
+            android_subscription_notifications_enabled: android_notifications_enabled
+                .parse()
+                .map_err(|_| "Stored Android notification preference is invalid")?,
             theme,
             grid_opacity,
             row_density,
@@ -111,6 +119,12 @@ impl<'a> SqlitePreferencesRepository<'a> {
                 "subscription_reminder_days",
                 preferences.subscription_reminder_days.to_string(),
             ),
+            (
+                "android_subscription_notifications_enabled",
+                preferences
+                    .android_subscription_notifications_enabled
+                    .to_string(),
+            ),
             ("theme", preferences.theme.clone()),
             ("grid_opacity", preferences.grid_opacity.to_string()),
             ("row_density", preferences.row_density.clone()),
@@ -138,6 +152,7 @@ mod tests {
             UserPreferences {
                 subscription_reminders_enabled: true,
                 subscription_reminder_days: 7,
+                android_subscription_notifications_enabled: false,
                 theme: "system".into(),
                 grid_opacity: 5,
                 row_density: "standard".into()
@@ -148,6 +163,7 @@ mod tests {
                 .set(&UserPreferences {
                     subscription_reminders_enabled: false,
                     subscription_reminder_days: 0,
+                    android_subscription_notifications_enabled: false,
                     theme: "dark".into(),
                     grid_opacity: 5,
                     row_density: "standard".into()
@@ -157,6 +173,7 @@ mod tests {
         let updated = UserPreferences {
             subscription_reminders_enabled: false,
             subscription_reminder_days: 14,
+            android_subscription_notifications_enabled: true,
             theme: "dark".into(),
             grid_opacity: 11,
             row_density: "compact".into(),

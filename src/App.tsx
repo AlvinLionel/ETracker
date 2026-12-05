@@ -103,7 +103,7 @@ function App() {
   async function changeTheme(theme: ThemePreference) {
     setThemeError("");
     try {
-      const preferences = await invoke<{ subscription_reminders_enabled: boolean; subscription_reminder_days: number; theme: ThemePreference; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" }>("get_user_preferences");
+      const preferences = await invoke<{ subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: ThemePreference; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" }>("get_user_preferences");
       await invoke("set_user_preferences", { preferences: { ...preferences, theme } });
       setThemePreference(theme);
       setAppearance({ grid_opacity: preferences.grid_opacity, row_density: preferences.row_density });

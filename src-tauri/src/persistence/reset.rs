@@ -46,6 +46,17 @@ pub fn reset_all_user_data(database: &Database, app_data_dir: &Path) -> Result<(
                     .execute(&format!("DELETE FROM \"{quoted_table}\""), [])
                     .map_err(|error| format!("The saved data could not be reset: {error}"))?;
             }
+            transaction
+                .execute_batch(
+                    "INSERT INTO user_preferences(preference_key,preference_value) VALUES
+                     ('subscription_reminders_enabled','true'),
+                     ('subscription_reminder_days','7'),
+                     ('android_subscription_notifications_enabled','false'),
+                     ('theme','system'),
+                     ('grid_opacity','5'),
+                     ('row_density','standard')",
+                )
+                .map_err(|error| format!("Default settings could not be restored: {error}"))?;
             if has_sequence_table {
                 transaction
                     .execute("DELETE FROM sqlite_sequence", [])
@@ -112,6 +123,7 @@ fn remove_data_directory(path: &PathBuf) -> std::io::Result<()> {
 mod tests {
     use super::reset_all_user_data;
     use crate::infrastructure::database::Database;
+    use crate::persistence::preferences::{SqlitePreferencesRepository, UserPreferences};
     use std::{env, fs, path::PathBuf};
     use uuid::Uuid;
 
@@ -169,6 +181,17 @@ mod tests {
 
         assert_eq!(account_count, 0);
         assert_eq!(migrations_after, migrations_before);
+        assert_eq!(
+            SqlitePreferencesRepository::new(&database).get().unwrap(),
+            UserPreferences {
+                subscription_reminders_enabled: true,
+                subscription_reminder_days: 7,
+                android_subscription_notifications_enabled: false,
+                theme: "system".into(),
+                grid_opacity: 5,
+                row_density: "standard".into(),
+            }
+        );
         assert_eq!(attachment_count, 0);
         assert!(!temporary_dir_exists);
 

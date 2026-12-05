@@ -6,13 +6,18 @@ import { applyAppearancePreferences } from "./theme";
 import { PanelCard } from "../../shared/ui/PanelCard";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { saveTextFile } from "../../shared/saveTextFile";
+import {
+  isAndroidNotificationPlatform,
+  requestAndroidSubscriptionNotificationPermission,
+  syncAndroidSubscriptionNotifications,
+} from "../../shared/androidSubscriptionNotifications";
 import { Bell, FileText, HardDrive, Palette } from "lucide-react";
 
-type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
+type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
 type Subscription = { id: string; name: string; amount_minor: number; currency_code: string; frequency: string; next_due_date: string; status: string };
 type DiagnosticReport = { app_version: string; operating_system: string; architecture: string; sqlite_version: string; schema_version: number; latest_supported_schema_version: number; database_integrity: "passed" | "issues_found"; foreign_key_check: "passed" | "issues_found"; diagnostic_retention_days: number; recent_events: { event_code: string; occurred_at: string }[] };
 const money = (minor: number, currency: string) => formatCurrency(minor, currency, { maximumFractionDigits: 2 });
-const defaultPreferences: Preferences = { subscription_reminders_enabled: true, subscription_reminder_days: 7, theme: "system", grid_opacity: 5, row_density: "standard" };
+const defaultPreferences: Preferences = { subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard" };
 const settingsSections = [
   { label: "Appearance", target: "Appearance", icon: Palette },
   { label: "Reminders", target: "Subscription reminders", icon: Bell },
@@ -75,9 +80,44 @@ export default function SettingsPage() {
 
   async function save() {
     setSaving(true); setError(""); setMessage("");
-    try { await invoke("set_user_preferences", { preferences }); applyAppearancePreferences(preferences.theme, preferences.grid_opacity, preferences.row_density); setMessage("Preferences saved."); }
-    catch { setError("Preferences could not be saved."); }
-    finally { setSaving(false); }
+    const notificationPermission = isAndroidNotificationPlatform() && preferences.android_subscription_notifications_enabled
+      ? requestAndroidSubscriptionNotificationPermission().then(
+        (permission) => ({ permission }),
+        (reason: unknown) => ({ error: reason }),
+      )
+      : undefined;
+    try {
+      try {
+        await invoke("set_user_preferences", { preferences });
+      } catch {
+        setError("Preferences could not be saved.");
+        return;
+      }
+      applyAppearancePreferences(preferences.theme, preferences.grid_opacity, preferences.row_density);
+      if (isAndroidNotificationPlatform()) {
+        try {
+          const permissionResult = notificationPermission ? await notificationPermission : undefined;
+          if (permissionResult && "error" in permissionResult) {
+            setError(`Preferences were saved, but Android notification permission could not be requested: ${String(permissionResult.error)}`);
+            return;
+          }
+          const result = await syncAndroidSubscriptionNotifications(preferences, subscriptions);
+          if (result === "permission-denied") {
+            setMessage("Preferences saved, but Android notification permission was not granted. Allow notifications in Android settings to receive payment alerts.");
+          } else if (result === "disabled") {
+            setMessage("Preferences saved. Android payment notifications are off.");
+          } else {
+            setMessage("Preferences saved. Android payment reminders are up to date.");
+          }
+        } catch (reason) {
+          setError(`Preferences were saved, but Android payment reminders could not be updated: ${String(reason)}`);
+        }
+      } else {
+        setMessage("Preferences saved.");
+      }
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function cleanupTemporaryAttachments() {
@@ -142,8 +182,21 @@ export default function SettingsPage() {
         binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
       }
       await invoke("restore_encrypted_backup", { backupBase64: btoa(binary), passphrase: restorePassphrase });
+      const [restoredPreferences, restoredSubscriptions] = await Promise.all([
+        invoke<Preferences>("get_user_preferences"),
+        invoke<Subscription[]>("list_subscriptions"),
+      ]);
+      setPreferences(restoredPreferences);
+      setSubscriptions(restoredSubscriptions);
+      try {
+        const result = await syncAndroidSubscriptionNotifications(restoredPreferences, restoredSubscriptions);
+        setMessage(result === "permission-denied"
+          ? "Database restored. Android notification permission is off, so payment alerts are not scheduled. Reload ETracker to view the restored data."
+          : "Database restored. Reload ETracker to view the restored data.");
+      } catch (reason) {
+        setError(`Database restored, but Android payment reminders could not be updated: ${String(reason)}`);
+      }
       setRestoreComplete(true);
-      setMessage("Database restored. Reload ETracker to view the restored data.");
       setRestorePassphrase(""); setRestoreConfirmation("");
     } catch {     setError("Restore failed. Check the passphrase and selected file. If replacement was interrupted, contact support before making further changes."); }
     finally { setRestoreBusy(false); }
@@ -154,6 +207,12 @@ export default function SettingsPage() {
     setResetBusy(true); setError(""); setMessage("");
     try {
       await invoke("reset_all_data");
+      try {
+        await syncAndroidSubscriptionNotifications(defaultPreferences, []);
+      } catch (reason) {
+        setError(`Saved data was reset, but Android payment reminders could not be canceled: ${String(reason)}`);
+        return;
+      }
       window.location.reload();
     } catch (reason) {
       setError(typeof reason === "string" ? reason : "System reset failed. Your saved data may not have been fully removed.");
@@ -174,7 +233,8 @@ export default function SettingsPage() {
       <div className="settings-content min-w-0 space-y-5">
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="font-semibold">Subscription reminders</h2>
-      <label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" checked={preferences.subscription_reminders_enabled} onChange={(event) => setPreferences((current) => ({ ...current, subscription_reminders_enabled: event.target.checked }))} /><span><strong className="block">Show upcoming payment reminders</strong><span className="text-slate-600">Reminders appear here when you open the app. ETracker does not send background or operating-system notifications.</span></span></label>
+      <label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" checked={preferences.subscription_reminders_enabled} onChange={(event) => setPreferences((current) => ({ ...current, subscription_reminders_enabled: event.target.checked }))} /><span><strong className="block">Show upcoming payment reminders</strong><span className="text-slate-600">Show due payments in ETracker when you open the app.</span></span></label>
+      {isAndroidNotificationPlatform() && <label className="mt-4 flex items-start gap-3 text-sm"><input type="checkbox" checked={preferences.android_subscription_notifications_enabled} onChange={(event) => setPreferences((current) => ({ ...current, android_subscription_notifications_enabled: event.target.checked }))} /><span><strong className="block">Schedule Android notifications</strong><span className="text-slate-600">Save changes to request Android notification permission. ETracker schedules a private alert the day before an active payment is due, or on its due date if that time has passed. Alerts do not show subscription names or amounts.</span></span></label>}
       <label className="mt-4 block text-sm font-medium">Remind me within <span className="sr-only">days</span><input aria-label="Reminder window in days" type="number" min="1" max="30" value={preferences.subscription_reminder_days} onChange={(event) => setPreferences((current) => ({ ...current, subscription_reminder_days: Number(event.target.value) }))} className="ml-2 w-20 rounded-md border border-slate-300 px-2 py-1" /> days</label>
     </section>
     <section className="workspace-panel rounded-lg p-5">
