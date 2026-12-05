@@ -3,6 +3,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { getAnalyticsSummary, type AnalyticsSummary } from "../analytics/api/analytics";
 import { DashboardCashFlowChart } from "../analytics/AnalyticsCharts";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
+import { EmptyState } from "../../shared/ui/EmptyState";
+import { PageHeader } from "../../shared/ui/PageHeader";
 
 type Summary = {
   currency_code: string;
@@ -76,17 +78,16 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
 
   return (
     <section className="dashboard-page space-y-5">
-      <header className="page-heading flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="workspace-accent text-xs font-semibold uppercase tracking-[0.12em]">Overview / Ledger</p>
-          <h1 className="mt-1 text-2xl font-semibold">Financial dashboard</h1>
-          <p className="workspace-muted mt-1 text-sm">Current balances and posted activity from your local ledger.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <PageHeader
+        eyebrow="Overview / Ledger"
+        title="Financial dashboard"
+        titleClassName="text-2xl"
+        description="Current balances and posted activity from your local ledger."
+        actions={<>
           <button type="button" onClick={() => navigate("Imports")} className="rounded-md border border-slate-200 px-3 py-2 text-sm font-medium">Import statement</button>
           <button type="button" onClick={() => navigate("Transactions")} className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white">+ Add transaction</button>
-        </div>
-      </header>
+        </>}
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
         {metrics.map((metric) => (
@@ -115,7 +116,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
                   <strong className="shrink-0 font-mono tabular-nums">{money(account.balance_minor, account.currency_code)}</strong>
                 </button>
               ))}
-            </div> : <p className="workspace-muted mt-3 text-sm">No accounts yet.</p>}
+            </div> : <EmptyState className="mt-3">No accounts yet.</EmptyState>}
           </section>
           <section className="workspace-panel min-w-0 rounded-lg p-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Budget allocation</h2><button type="button" onClick={() => navigate("Budgeting")} className="workspace-accent text-xs font-semibold">Budgeting</button></div>
@@ -157,7 +158,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
                 <span className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${transaction.entry_amount_minor < 0 ? "text-rose-700" : "text-emerald-700"}`}>{transaction.entry_amount_minor < 0 ? "−" : "+"}{money(Math.abs(transaction.entry_amount_minor), transaction.currency_code)}</span>
               </button>
             ))}
-          </div> : <p className="workspace-muted p-4 text-sm">No posted transactions yet.</p>}
+          </div> : <EmptyState className="p-4">No posted transactions yet.</EmptyState>}
         </section>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
           <section className="workspace-panel rounded-lg p-4">
@@ -165,7 +166,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
             {data.savings_goals.length ? data.savings_goals.map((goal) => {
               const progress = goal.target_amount_minor > 0 ? Math.min(100, Math.round(goal.contributed_minor / goal.target_amount_minor * 100)) : 0;
               return <div key={goal.id} className="mt-3"><div className="flex justify-between gap-3 text-sm"><span className="truncate">{goal.name}</span><strong className="font-mono text-xs tabular-nums">{progress}%</strong></div><div className="workspace-accent-track mt-2 h-2 overflow-hidden rounded-full"><div className="h-full rounded-full bg-emerald-700" style={{ width: `${progress}%` }} /></div><p className="workspace-muted mt-1 text-xs">{money(goal.contributed_minor, goal.currency_code)} of {money(goal.target_amount_minor, goal.currency_code)}</p></div>;
-            }) : <p className="workspace-muted mt-3 text-sm">No savings goals yet.</p>}
+            }) : <EmptyState className="mt-3">No savings goals yet.</EmptyState>}
           </section>
           <section className="workspace-panel rounded-lg p-4">
             <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Upcoming commitments</h2><button type="button" onClick={() => navigate("Subscriptions")} className="workspace-accent text-xs font-semibold">Subscriptions</button></div>
