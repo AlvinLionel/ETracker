@@ -5,6 +5,7 @@ import { DashboardCashFlowChart } from "../analytics/AnalyticsCharts";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { MetricCard } from "../../shared/ui/MetricCard";
+import { PanelCard } from "../../shared/ui/PanelCard";
 import { PageHeader } from "../../shared/ui/PageHeader";
 
 type Summary = {
@@ -102,8 +103,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
           {analytics?.daily_trends?.length ? <div className="mt-4"><DashboardCashFlowChart points={analytics.daily_trends} currency="KES" /></div> : <p role={analyticsError ? "alert" : "status"} className="workspace-muted mt-4 rounded-lg bg-slate-50 p-4 text-sm">{analyticsError || (analytics ? "No posted activity in this period." : "Loading account activity…")}</p>}
         </section>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
-          <section className="workspace-panel min-w-0 rounded-lg p-4">
-            <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Account liquidity</h2><p className="workspace-muted mt-1 text-xs">Balances by account</p></div><button type="button" onClick={() => navigate("Accounts")} className="workspace-accent text-xs font-semibold">All accounts</button></div>
+          <PanelCard title="Account liquidity" description="Balances by account" className="workspace-panel min-w-0 rounded-lg p-4" action={<button type="button" onClick={() => navigate("Accounts")} className="workspace-accent text-xs font-semibold">All accounts</button>}>
             {data.accounts.length ? <div className="mt-3">
               {data.accounts.map((account) => (
                 <button key={account.id} type="button" onClick={() => navigate("Accounts")} className="workspace-row workspace-divider flex w-full items-center justify-between gap-3 border-b px-2 py-3 text-left text-sm last:border-b-0">
@@ -112,9 +112,8 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
                 </button>
               ))}
             </div> : <EmptyState className="mt-3">No accounts yet.</EmptyState>}
-          </section>
-          <section className="workspace-panel min-w-0 rounded-lg p-4">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Budget allocation</h2><button type="button" onClick={() => navigate("Budgeting")} className="workspace-accent text-xs font-semibold">Budgeting</button></div>
+          </PanelCard>
+          <PanelCard title="Budget allocation" className="workspace-panel min-w-0 rounded-lg p-4" action={<button type="button" onClick={() => navigate("Budgeting")} className="workspace-accent text-xs font-semibold">Budgeting</button>}>
             {data.budgets.length ? data.budgets.map((budget) => {
             const progress = budget.planned_expense_minor > 0
               ? Math.max(0, Math.min(100, budget.actual_expense_minor / budget.planned_expense_minor * 100))
@@ -139,7 +138,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
               </div>
             );
           }) : <p className="workspace-muted mt-3 text-sm">No current budget periods.</p>}
-          </section>
+          </PanelCard>
         </div>
       </div>
 
@@ -156,17 +155,15 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
           </div> : <EmptyState className="p-4">No posted transactions yet.</EmptyState>}
         </section>
         <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1">
-          <section className="workspace-panel rounded-lg p-4">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Savings goals</h2><button type="button" onClick={() => navigate("Savings")} className="workspace-accent text-xs font-semibold">View goals</button></div>
+          <PanelCard title="Savings goals" className="workspace-panel rounded-lg p-4" action={<button type="button" onClick={() => navigate("Savings")} className="workspace-accent text-xs font-semibold">View goals</button>}>
             {data.savings_goals.length ? data.savings_goals.map((goal) => {
               const progress = goal.target_amount_minor > 0 ? Math.min(100, Math.round(goal.contributed_minor / goal.target_amount_minor * 100)) : 0;
               return <div key={goal.id} className="mt-3"><div className="flex justify-between gap-3 text-sm"><span className="truncate">{goal.name}</span><strong className="font-mono text-xs tabular-nums">{progress}%</strong></div><div className="workspace-accent-track mt-2 h-2 overflow-hidden rounded-full"><div className="h-full rounded-full bg-emerald-700" style={{ width: `${progress}%` }} /></div><p className="workspace-muted mt-1 text-xs">{money(goal.contributed_minor, goal.currency_code)} of {money(goal.target_amount_minor, goal.currency_code)}</p></div>;
             }) : <EmptyState className="mt-3">No savings goals yet.</EmptyState>}
-          </section>
-          <section className="workspace-panel rounded-lg p-4">
-            <div className="flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Upcoming commitments</h2><button type="button" onClick={() => navigate("Subscriptions")} className="workspace-accent text-xs font-semibold">Subscriptions</button></div>
+          </PanelCard>
+          <PanelCard title="Upcoming commitments" className="workspace-panel rounded-lg p-4" action={<button type="button" onClick={() => navigate("Subscriptions")} className="workspace-accent text-xs font-semibold">Subscriptions</button>}>
             {data.upcoming_subscriptions.length ? data.upcoming_subscriptions.map((subscription) => <div key={subscription.id} className="workspace-divider flex justify-between gap-3 border-b py-3 text-sm last:border-b-0"><span className="min-w-0"><strong className="block truncate">{subscription.name}</strong><span className="workspace-muted text-xs">Due {subscription.next_due_date}</span></span><strong className="shrink-0 font-mono text-xs tabular-nums">{money(subscription.amount_minor, subscription.currency_code)}</strong></div>) : <p className="workspace-muted mt-3 text-sm">No active subscriptions due in the next 30 days.</p>}
-          </section>
+          </PanelCard>
         </div>
       </div>
     </section>

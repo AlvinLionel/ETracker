@@ -7,6 +7,7 @@ import { confirmAction } from "../../shared/confirmAction";
 import { deleteSavedAnalyticsReport, listSavedAnalyticsReports, saveAnalyticsReport, type SavedAnalyticsReport } from "./api/savedReports";
 import { saveTextFile } from "../../shared/saveTextFile";
 import { EmptyState } from "../../shared/ui/EmptyState";
+import { MetricCard } from "../../shared/ui/MetricCard";
 
 const today = new Date().toISOString().slice(0, 10);
 const yearAgo = new Date(new Date().setMonth(new Date().getMonth() - 11)).toISOString().slice(0, 7) + "-01";
@@ -23,7 +24,6 @@ function fillDailyRange(from: string, to: string, points: AnalyticsSummary["tren
     return byDay.get(key) ?? { period: key, income_minor: 0, expense_minor: 0, refund_minor: 0 };
   });
 }
-
 export default function AnalyticsPage() {
   const [from, setFrom] = useState(yearAgo);
   const [to, setTo] = useState(today);
@@ -171,7 +171,7 @@ export default function AnalyticsPage() {
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>}
     {exportMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{exportMessage}</p>}
     {busy && !data ? <p className="text-sm text-slate-600">Loading analytics…</p> : data && <>
-      <div role="group" aria-label="Period totals" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3"><Metric title="Total income" value={money(data.total_income_minor,currency)} /><Metric title="Gross expenses" value={money(data.total_expense_minor,currency)} /><Metric title="Net spending" value={money(data.total_net_spending_minor,currency)} /></div>
+      <div role="group" aria-label="Period totals" className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3"><MetricCard label="Total income" value={money(data.total_income_minor,currency)} tone="positive" /><MetricCard label="Gross expenses" value={money(data.total_expense_minor,currency)} tone="negative" /><MetricCard label="Net spending" value={money(data.total_net_spending_minor,currency)} /></div>
       {comparePrevious && (comparisonError ? <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{comparisonError}</p> : comparison && <section aria-label="Comparison with previous period" className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Change from previous period</h2><p className="workspace-muted text-xs">Previous range: {comparisonRange}</p></div><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{comparisonMetrics.map(([title, current, previous]) => { const delta = current - previous; return <div key={title} className="rounded-lg border border-emerald-100 bg-white p-3"><p className="text-xs text-slate-500">{title}</p><p className={`mt-1 font-semibold tabular-nums ${delta > 0 ? "text-amber-800" : delta < 0 ? "text-emerald-800" : "text-slate-700"}`}>{delta > 0 ? "+" : delta < 0 ? "−" : ""}{money(Math.abs(delta), currency)}</p><p className="mt-1 text-xs text-slate-500">Previous {money(previous, currency)}</p></div>; })}</div></section>)}
       <section className="workspace-panel rounded-xl p-5"><h2 className="text-lg font-semibold">Daily cash flow</h2><p className="workspace-muted mb-4 mt-1 text-xs">Daily income, gross expenses, refunds, net movement, and a 7-day average · {currency}</p><DailyTrendChart points={dailyPoints} currency={currency}/></section>
       <div className="analytics-report-grid grid gap-5 lg:grid-cols-2">
@@ -186,5 +186,3 @@ export default function AnalyticsPage() {
     </>}
   </section>;
 }
-
-function Metric({ title, value }: { title: string; value: string }) { return <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm text-slate-500">{title}</p><p className="mt-2 text-2xl font-bold tabular-nums">{value}</p></div>; }
