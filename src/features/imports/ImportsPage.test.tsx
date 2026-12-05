@@ -93,6 +93,43 @@ describe("ImportsPage", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("summarizes detected categories in their own import workspace tab", async () => {
+    const batch = { id: "batch-categories", account_id: "a", source_file_name: "shops.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
+    const makeRecord = (id: string, description: string) => ({
+      id, source_row_reference: id, original_date: "2026-11-06", normalized_date: "2026-11-06T00:00:00Z",
+      original_description: description, normalized_description: description, original_amount: "10.00",
+      normalized_amount_minor: 1000, transaction_type: "expense", validation_status: "valid",
+      duplicate_status: "unmatched", review_status: "pending", allocations: [],
+    });
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_batches") return Promise.resolve([batch]);
+      if (command === "list_import_category_rules") return Promise.resolve([
+        { category_id: "shops", category_name: "Shop", category_type: "expense", match_text: "traders" },
+        { category_id: "shops", category_name: "Shop", category_type: "expense", match_text: "merchants" },
+      ]);
+      if (command === "list_staged_import_records") return Promise.resolve([
+        makeRecord("1", "Payment to traders and merchants"),
+        makeRecord("2", "Payment to merchants"),
+        makeRecord("3", "Unmatched item"),
+      ]);
+      if (command === "list_import_logs") return Promise.resolve([]);
+      if (command === "get_import_reconciliation") return Promise.resolve({ opening_balance_minor: null, closing_balance_minor: null, expected_closing_balance_minor: null, difference_minor: null, outcome: "unavailable", explanation: "No balances." });
+      return Promise.resolve([]);
+    });
+    render(<ImportsPage />);
+    const actions = await screen.findByRole("group", { name: "Actions for shops.csv" });
+    fireEvent.click(within(actions).getByRole("button", { name: "Records" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Detected categories" }));
+
+    const summary = screen.getByRole("region", { name: "Detected category summary" });
+    await waitFor(() => {
+      expect(within(summary).getByText("Shop")).toBeInTheDocument();
+      expect(within(summary).getByText("2 transactions")).toBeInTheDocument();
+      expect(within(summary).getByText("Uncategorized")).toBeInTheDocument();
+      expect(within(summary).getByText("1 transaction")).toBeInTheDocument();
+    });
+  });
+
   it("opens a saved import's audit log directly", async () => {
     const batch = { id: "batch-audit", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
     mocks.invoke.mockImplementation((command: string) => {
