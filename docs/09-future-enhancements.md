@@ -52,7 +52,7 @@ Proceed only after provider access, user consent, privacy and security requireme
 
 **Priority:** Low
 
-- Subscription reminders remain in-app; operating-system notifications and import reminder cadence are not implemented.
+- Android supports opt-in operating-system subscription reminders; desktop reminders remain in-app. Statement-import reminder cadence and broader notification presentation are still open.
 - Complete a page-by-page interaction and export review, including archived-account and portfolio export actions.
 - Complete responsive, keyboard, and screen-reader review on supported Windows layouts.
 

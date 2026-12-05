@@ -11,6 +11,7 @@ Android is being added as a Tauri 2 target in `src-tauri/gen/android`. The React
 
 - Generated the Android Studio/Gradle project using the existing Tauri application identifier.
 - Added Android-native secure keyring support for the random SQLCipher database key. The Android keyring stores the secret in app-private SharedPreferences encrypted with a key held by Android Keystore. Key creation and retrieval fail closed. Linux continues using Secret Service; Windows continues using DPAPI.
+- Added an opt-in Android-only setting for scheduled subscription reminders. The preference is separate from the existing in-app reminder setting and defaults off. Notification text is generic and does not expose subscription names or amounts; reminders are scheduled for the local morning before a due date (or the due-date morning when that time has passed). Subscription changes, settings saves, restore, and reset reconcile the pending schedule.
 - Kept the existing SQLCipher and attachment encryption model. Data remains on-device; no sync service was added.
 
 ## Build environment and command
@@ -94,6 +95,8 @@ The emulator cold boot, ADB authorization and x86_64 APK installation are verifi
 - [x] ADB authorization, cold install, first-run startup and process-restart persistence verified on the `ETracker_API_37` x86_64 emulator.
 - [x] Fixed Android keyring startup: the app registers the native Android SharedPreferences/Keystore store directly through `keyring-core` instead of the unsupported desktop-oriented keyring `v1` initializer.
 - [x] Android attachment selection now opens Tauri `content://` file URIs through the native fs plugin and stores detected PDF/JPEG/PNG bytes through the encrypted attachment repository.
+- [x] Android subscription reminders are opt-in, permission-aware, and scheduled through the native notification plugin; unit tests cover date planning, filtering, permission handling, and replacing only this feature's pending notifications.
+- [ ] Build and exercise the notification permission prompt, scheduling, delivery while the app is closed, and reboot restoration on an Android device/emulator.
 - [x] Offline app launch verified with emulator Wi-Fi and mobile data disabled.
 - [ ] Exercise native file picker/import, backup/restore and attachment opening end-to-end on Android; the repository and native URI support are implemented, but emulator WebView automation remains incomplete.
 - [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths. Compact navigation, 639/1023 px CSS breakpoints and horizontally scrollable tables are present, but no physical-device visual audit is complete.

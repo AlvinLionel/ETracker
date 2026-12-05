@@ -12,7 +12,7 @@ This document records the behavior implied by the nine design screens that does 
 - **Savings:** goals, manual contributions, eligible incoming-transfer linking, and goal status changes are implemented.
 - **Analytics:** filtered summaries, trends, category breakdown, account comparisons, budget performance, savings progress, recurring expenses, and unusual expenses are implemented.
 - **Forecasting:** local forecast snapshots, schedule configuration, and month evaluation are implemented. The current model is documented by its returned assumptions and limitations.
-- **Settings:** theme and subscription reminder preferences, encrypted backup/restore, database integrity checks, and privacy-safe diagnostics are implemented.
+- **Settings:** theme and subscription reminder preferences, encrypted backup/restore, and privacy-safe diagnostics are implemented. Subscription operating-system notifications are opt-in on Android; desktop reminders remain in-app.
 - **Exports:** filtered journal, analytics report, monthly budget worksheet, savings contribution ledger, and active account portfolio CSV exports are implemented. Named Analytics filter sets can be saved and reopened. PDF/print output remains open.
 
 ## Backend Work Needed
@@ -61,7 +61,7 @@ This document records the behavior implied by the nine design screens that does 
 
 ### Settings
 
-- Persisted preferences now include theme, grid opacity and row density. Primary/reporting currencies, fiscal-year start, accounting method, backup schedule, vault sync, and background notification delivery remain open; notifications are currently shown only when the app is open.
+- Persisted preferences now include theme, grid opacity, row density, and a separate Android subscription-notification opt-in. Primary/reporting currencies, fiscal-year start, accounting method, backup schedule, vault sync, and notification delivery beyond Android subscription reminders remain open. Desktop reminders are shown only while the app is open; statement-import reminder cadence is undecided.
 - A local backup command exists, but automated scheduled backups need a lifecycle-safe scheduler and retention policy. The design's hardware keystore, SQLCipher state, and sync status must be sourced from actual platform capabilities before display.
 
 ## Implementation Rule
