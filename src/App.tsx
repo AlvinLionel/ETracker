@@ -33,6 +33,7 @@ const navigationItems = [
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
+  const [hasVisitedImports, setHasVisitedImports] = useState(false);
   const [selectedImportBatchId, setSelectedImportBatchId] = useState("");
   const [themePreference, setThemePreference] = useState<ThemePreference>("system");
   const [appearance, setAppearance] = useState<{ grid_opacity: number; row_density: "compact" | "standard" | "comfortable" }>({ grid_opacity: 5, row_density: "standard" });
@@ -52,6 +53,10 @@ function App() {
   const searchResults = navigationItems.filter((item) => `${item.label} ${item.section}`.toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const now = new Date();
   const calendarQuarter = `Calendar Q${Math.floor(now.getMonth() / 3) + 1} · ${now.getFullYear()}`;
+
+  useEffect(() => {
+    if (activePage === "Imports") setHasVisitedImports(true);
+  }, [activePage]);
 
   useEffect(() => {
     const query = searchQuery.trim();
@@ -208,7 +213,8 @@ function App() {
         </nav>
 
         <main className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 lg:px-6 ${activePage === "Dashboard" ? "app-dashboard-main" : ""} ${activePage === "Settings" ? "app-settings-main" : ""}`}>
-          {activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage openEntryRequest={openTransactionEntry} onEntryRequestHandled={() => setOpenTransactionEntry(false)} /> : activePage === "Imports" ? <ImportsPage navigate={setActivePage} initialBatchId={selectedImportBatchId} onInitialBatchOpened={() => setSelectedImportBatchId("")} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
+          {(hasVisitedImports || activePage === "Imports") && <div hidden={activePage !== "Imports"}><ImportsPage navigate={setActivePage} initialBatchId={selectedImportBatchId} onInitialBatchOpened={() => setSelectedImportBatchId("")} /></div>}
+          {activePage === "Imports" ? null : activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage openEntryRequest={openTransactionEntry} onEntryRequestHandled={() => setOpenTransactionEntry(false)} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
         </main>
       </div>
       </div>

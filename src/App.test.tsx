@@ -18,6 +18,22 @@ vi.mock("./features/dashboard/DashboardPage", () => ({
   default: () => <div>Dashboard test content</div>,
 }));
 
+vi.mock("./features/imports/ImportsPage", async () => {
+  const { useState } = await import("react");
+  return {
+    default: ({ navigate }: { navigate: (page: string) => void }) => {
+      const [progress, setProgress] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setProgress(true)}>Set import progress</button>
+          {progress && <p>Import progress retained</p>}
+          <button type="button" onClick={() => navigate("Transactions")}>Leave imports</button>
+        </div>
+      );
+    },
+  };
+});
+
 describe("application navigation shell", () => {
   beforeEach(() => {
     vi.stubGlobal(
@@ -64,6 +80,17 @@ describe("application navigation shell", () => {
     expect(await screen.findByRole("heading", { name: "Transaction Journal & Audit Ledger" })).toBeInTheDocument();
     expect(await screen.findByLabelText("Type")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("retains import workspace state when navigating away and back", async () => {
+    render(<App />);
+    const compactNavigation = screen.getByRole("navigation", { name: "Compact navigation" });
+    fireEvent.click(within(compactNavigation).getByRole("button", { name: "Imports" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set import progress" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave imports" }));
+    fireEvent.click(within(compactNavigation).getByRole("button", { name: "Imports" }));
+
+    expect(await screen.findByText("Import progress retained")).toBeInTheDocument();
   });
 
   it("reports when saved appearance preferences cannot be loaded", async () => {
