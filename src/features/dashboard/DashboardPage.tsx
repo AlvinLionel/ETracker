@@ -68,9 +68,10 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
   const totalSaved = data.savings_goals.reduce((sum, goal) => sum + goal.contributed_minor, 0);
   const metrics = [
     { title: "Total available balance", value: money(data.balance_minor, "KES"), note: `${data.accounts.length} linked accounts`, tone: "neutral" },
+    { title: "Money received this month", value: money(data.income_minor, "KES"), note: "Income recorded across your accounts", tone: "positive" },
+    { title: "Money spent this month", value: money(data.expense_minor, "KES"), note: `${money(data.net_spending_minor, "KES")} net of refunds`, tone: "negative" },
     { title: "Net cash flow this month", value: money(netFlow, "KES"), note: `${money(data.income_minor, "KES")} in · ${money(data.expense_minor, "KES")} out`, tone: netFlow >= 0 ? "positive" : "negative" },
     { title: "Savings and reserves", value: money(totalSaved, "KES"), note: `${data.savings_goals.length} active goals`, tone: "accent" },
-    { title: "Gross expenses this month", value: money(data.expense_minor, "KES"), note: `${money(data.net_spending_minor, "KES")} net of refunds`, tone: "negative" },
   ];
 
   return (
@@ -87,7 +88,7 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
         </div>
       </header>
 
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
         {metrics.map((metric) => (
           <article key={metric.title} className={`workspace-panel dashboard-metric dashboard-metric-${metric.tone} rounded-lg p-4`}>
             <p className="workspace-muted text-xs font-semibold uppercase tracking-[0.08em]">{metric.title}</p>

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import AnalyticsPage from "./AnalyticsPage";
 
@@ -34,6 +34,10 @@ describe("AnalyticsPage", () => {
   it("loads summaries with filters and exports reports", async () => {
     render(<AnalyticsPage />);
     expect(await screen.findByText("Daily cash flow")).toBeInTheDocument();
+    expect(within(screen.getByRole("group", { name: "Period totals" })).queryByText("Refunds")).not.toBeInTheDocument();
+    expect(screen.getByText("Daily cash flow").compareDocumentPosition(screen.getByText("Try a change to this period")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Savings progress").compareDocumentPosition(screen.getByText("Try a change to this period")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Spending well above recent average").closest("details")).not.toHaveAttribute("open");
     expect(screen.getByRole("img", { name: /Daily income, expenses, refunds and net cash flow/ })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Daily income, gross expenses, refunds, and net cash flow/ })).toHaveTextContent("2026-11-01");
     expect(screen.getByRole("img", { name: "Income, gross expenses and refunds by account" })).toBeInTheDocument();

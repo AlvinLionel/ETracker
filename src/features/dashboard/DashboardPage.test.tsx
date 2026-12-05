@@ -27,7 +27,10 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("heading", { name: "Financial dashboard" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import statement" }));
     expect(navigate).toHaveBeenCalledWith("Imports");
-    expect(screen.getByText("Gross expenses this month")).toBeInTheDocument();
+    expect(screen.getByText("Money received this month")).toBeInTheDocument();
+    expect(screen.getByText("KES 1,000.00")).toBeInTheDocument();
+    expect(screen.getByText("Money spent this month")).toBeInTheDocument();
+    expect(screen.getByText("KES 500.00")).toBeInTheDocument();
     expect(screen.getByText("KES 400.00 net of refunds")).toBeInTheDocument();
     expect(await screen.findByText("No posted activity in this period.")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Groceries spending" })).toHaveAttribute("aria-valuenow", "100");
