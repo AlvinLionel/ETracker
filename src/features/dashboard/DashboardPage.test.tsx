@@ -27,11 +27,11 @@ describe("DashboardPage", () => {
     expect(await screen.findByRole("heading", { name: "Financial dashboard" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Import statement" }));
     expect(navigate).toHaveBeenCalledWith("Imports");
-    expect(screen.getByText("Money received this month")).toBeInTheDocument();
-    expect(screen.getByText("KES 1,000.00")).toBeInTheDocument();
-    expect(screen.getByText("Money spent this month")).toBeInTheDocument();
-    expect(screen.getByText("KES 500.00")).toBeInTheDocument();
-    expect(screen.getByText("KES 400.00 net of refunds")).toBeInTheDocument();
+    expect(screen.queryByText("Money received this month")).not.toBeInTheDocument();
+    expect(screen.queryByText("Money spent this month")).not.toBeInTheDocument();
+    expect(screen.getByText("Net cash flow this month")).toBeInTheDocument();
+    expect(screen.getByText("KES 600.00")).toBeInTheDocument();
+    expect(screen.getByText("Income KES 1,000.00 + refunds KES 100.00 − expenses KES 500.00")).toBeInTheDocument();
     expect(await screen.findByText("No posted activity in this period.")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Groceries spending" })).toHaveAttribute("aria-valuenow", "100");
     fireEvent.click(screen.getByRole("button", { name: "All accounts" }));

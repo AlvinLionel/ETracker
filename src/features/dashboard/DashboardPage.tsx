@@ -4,6 +4,7 @@ import { getAnalyticsSummary, type AnalyticsSummary } from "../analytics/api/ana
 import { DashboardCashFlowChart } from "../analytics/AnalyticsCharts";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { EmptyState } from "../../shared/ui/EmptyState";
+import { MetricCard } from "../../shared/ui/MetricCard";
 import { PageHeader } from "../../shared/ui/PageHeader";
 
 type Summary = {
@@ -68,13 +69,6 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
 
   const netFlow = data.income_minor - data.expense_minor + data.refund_minor;
   const totalSaved = data.savings_goals.reduce((sum, goal) => sum + goal.contributed_minor, 0);
-  const metrics = [
-    { title: "Total available balance", value: money(data.balance_minor, "KES"), note: `${data.accounts.length} linked accounts`, tone: "neutral" },
-    { title: "Money received this month", value: money(data.income_minor, "KES"), note: "Income recorded across your accounts", tone: "positive" },
-    { title: "Money spent this month", value: money(data.expense_minor, "KES"), note: `${money(data.net_spending_minor, "KES")} net of refunds`, tone: "negative" },
-    { title: "Net cash flow this month", value: money(netFlow, "KES"), note: `${money(data.income_minor, "KES")} in · ${money(data.expense_minor, "KES")} out`, tone: netFlow >= 0 ? "positive" : "negative" },
-    { title: "Savings and reserves", value: money(totalSaved, "KES"), note: `${data.savings_goals.length} active goals`, tone: "accent" },
-  ];
 
   return (
     <section className="dashboard-page space-y-5">
@@ -89,14 +83,15 @@ function DashboardPage({ navigate }: { navigate: (page: string) => void }) {
         </>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-5">
-        {metrics.map((metric) => (
-          <article key={metric.title} className={`workspace-panel dashboard-metric dashboard-metric-${metric.tone} rounded-lg p-4`}>
-            <p className="workspace-muted text-xs font-semibold uppercase tracking-[0.08em]">{metric.title}</p>
-            <p className="mt-3 font-mono text-2xl font-semibold tabular-nums">{metric.value}</p>
-            <p className="workspace-muted mt-2 text-xs">{metric.note}</p>
-          </article>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+        <MetricCard label="Total available balance" value={money(data.balance_minor, "KES")} detail={`${data.accounts.length} linked accounts`} />
+        <MetricCard
+          label="Net cash flow this month"
+          value={money(netFlow, "KES")}
+          detail={`Income ${money(data.income_minor, "KES")} + refunds ${money(data.refund_minor, "KES")} − expenses ${money(data.expense_minor, "KES")}`}
+          tone={netFlow >= 0 ? "positive" : "negative"}
+        />
+        <MetricCard label="Savings and reserves" value={money(totalSaved, "KES")} detail={`${data.savings_goals.length} active goals`} tone="accent" />
       </div>
 
       {data.import_batches_pending_review > 0 && <section aria-label="Statement imports to review" className={`workspace-panel flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4 ${data.import_batches_with_discrepancy ? "border-amber-300 bg-amber-50/70" : "border-emerald-200 bg-emerald-50/50"}`}><div><h2 className="font-semibold">Statement imports to review</h2><p className="workspace-muted mt-1 text-sm">{data.import_batches_pending_review} unfinished workspace{data.import_batches_pending_review === 1 ? "" : "s"}{data.import_batches_with_discrepancy ? ` · ${data.import_batches_with_discrepancy} balance ${data.import_batches_with_discrepancy === 1 ? "difference needs" : "differences need"} attention` : ""}. Review these before posting imported activity.</p></div><button type="button" onClick={() => navigate("Imports")} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-semibold">Review imports</button></section>}
