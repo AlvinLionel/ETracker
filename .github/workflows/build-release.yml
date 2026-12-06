@@ -176,14 +176,28 @@ jobs:
         with:
           packages: platforms;android-36 build-tools;36.0.0 ndk;30.0.16248370
 
-      - name: Verify Android SDK and export NDK path
+      - name: Verify Android SDK and configure NDK cross-compilation tools
         shell: bash
         run: |
           set -euo pipefail
           test -d "$ANDROID_HOME/platforms/android-36"
           test -d "$ANDROID_HOME/build-tools/36.0.0"
-          test -d "$ANDROID_HOME/ndk/30.0.16248370"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
+          ndk_home="$ANDROID_HOME/ndk/30.0.16248370"
+          ndk_bin="$ndk_home/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          test -d "$ndk_home"
+          test -x "$ndk_bin/aarch64-linux-android24-clang"
+          test -x "$ndk_bin/aarch64-linux-android24-clang++"
+          test -x "$ndk_bin/llvm-ar"
+          test -x "$ndk_bin/llvm-ranlib"
+          {
+            echo "NDK_HOME=$ndk_home"
+            echo "CC_aarch64_linux_android=$ndk_bin/aarch64-linux-android24-clang"
+            echo "CXX_aarch64_linux_android=$ndk_bin/aarch64-linux-android24-clang++"
+            echo "AR_aarch64_linux_android=$ndk_bin/llvm-ar"
+            echo "RANLIB_aarch64_linux_android=$ndk_bin/llvm-ranlib"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$ndk_bin/aarch64-linux-android24-clang"
+          } >> "$GITHUB_ENV"
+          echo "$ndk_bin" >> "$GITHUB_PATH"
 
       - name: Install Linux build dependencies
         run: |
