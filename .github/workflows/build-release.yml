@@ -42,7 +42,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.release_tag || github.ref_name }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -123,7 +123,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate-release.outputs.release_tag }}
+          ref: ${{ github.sha }}
 
       - name: Verify Android release signing secrets
         env:
@@ -225,7 +225,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate-release.outputs.release_tag }}
+          ref: ${{ github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -272,7 +272,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate-release.outputs.release_tag }}
+          ref: ${{ github.sha }}
 
       - name: Install Tauri Linux dependencies
         run: |
@@ -318,7 +318,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate-release.outputs.release_tag }}
+          ref: ${{ github.sha }}
 
       - name: Download Linux packages
         uses: actions/download-artifact@v4
@@ -342,7 +342,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
-          ref: ${{ needs.validate-release.outputs.release_tag }}
+          ref: ${{ github.sha }}
 
       - name: Download Linux packages
         uses: actions/download-artifact@v4
