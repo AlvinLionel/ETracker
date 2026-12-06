@@ -71,7 +71,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 npm run test:run
 ```
 
-The Windows desktop end-to-end workflow uses Edge WebDriver. Install the matching driver with `npm run setup:e2e`, then run `npm run test:e2e`.
+The Windows desktop end-to-end workflow uses Edge WebDriver. Run `npm run test:e2e` to prepare the matching drivers, build the debug app, and execute the isolated workflow. To install or refresh the drivers separately, run `npm run setup:e2e`.
 
 ### Build Windows installers
 

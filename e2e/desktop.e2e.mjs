@@ -13,9 +13,12 @@ const repositoryRoot = process.cwd();
 const toolsDirectory = resolve(repositoryRoot, "src-tauri/target/e2e-tools/bin");
 const appBinary = resolve(repositoryRoot, "src-tauri/target/debug/etracker.exe");
 const testDataDirectory = resolve(repositoryRoot, "src-tauri/target/debug/etracker-e2e-data");
+const scannedPdfPath = resolve(repositoryRoot, "src/features/imports/fixtures/scanned-statement.pdf");
+const protectedPdfPath = resolve(repositoryRoot, "src/features/imports/fixtures/protected-statement.pdf");
 const tauriDriverBinary = resolve(toolsDirectory, "tauri-driver.exe");
 const webDriverPort = 54231;
 const nativeDriverPort = 54232;
+const temporaryFiles = new Set();
 let tauriDriver;
 let driver;
 
@@ -23,15 +26,25 @@ before(async () => {
   if (resolve(testDataDirectory) !== resolve(repositoryRoot, "src-tauri/target/debug/etracker-e2e-data")) {
     throw new Error("Refusing to clear an unexpected E2E app-data directory.");
   }
-  await rm(testDataDirectory, { recursive: true, force: true });
 
-  for (const requiredPath of [appBinary, tauriDriverBinary, resolve(toolsDirectory, "msedgedriver.exe")]) {
+  for (const requiredPath of [
+    appBinary,
+    tauriDriverBinary,
+    resolve(toolsDirectory, "msedgedriver.exe"),
+    scannedPdfPath,
+    protectedPdfPath,
+  ]) {
     try {
       await access(requiredPath);
     } catch {
-      throw new Error(`E2E prerequisite missing: ${requiredPath}. Run npm run setup:e2e first.`);
+      const setupHint = requiredPath.includes("e2e-tools")
+        ? "Run npm run setup:e2e."
+        : "Check the E2E build and fixture files.";
+      throw new Error(`E2E prerequisite missing: ${requiredPath}. ${setupHint}`);
     }
   }
+
+  await rm(testDataDirectory, { recursive: true, force: true });
 
   tauriDriver = spawn(tauriDriverBinary, [
     "--port", String(webDriverPort),
@@ -80,8 +93,12 @@ before(async () => {
 });
 
 after(async () => {
-  if (driver) await driver.quit();
-  if (tauriDriver && !tauriDriver.killed) tauriDriver.kill();
+  try {
+    if (driver) await driver.quit();
+  } finally {
+    if (tauriDriver && !tauriDriver.killed) tauriDriver.kill();
+    await Promise.all([...temporaryFiles].map((path) => unlink(path).catch(() => {})));
+  }
 });
 
 test("creates isolated accounts, posts income and transfers with a separate fee", async () => {
@@ -96,6 +113,11 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   const statementPath = join(tmpdir(), `etracker-${suffix}.csv`);
   const budgetPlanPath = join(tmpdir(), `etracker-budget-${suffix}.csv`);
   const accountListPath = join(tmpdir(), `etracker-accounts-${suffix}.csv`);
+
+  async function writeTemporaryFile(path, contents) {
+    temporaryFiles.add(path);
+    await writeFile(path, contents, "utf8");
+  }
 
   async function navigateTo(page) {
     const buttons = await driver.findElements(By.xpath(`//nav//button[normalize-space()='${page}']`));
@@ -129,20 +151,43 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
     });
   }
 
-  async function createExpenseCategory(name) {
+  async function createExpenseCategory(name, identifyingPhrase = `${name} merchant`) {
     await navigateTo("Categories");
     await driver.wait(until.elementLocated(By.xpath("//h1[normalize-space()='Categories']")), 15_000);
     await driver.findElement(By.css("input[aria-label='Category name']")).sendKeys(name);
     await new Select(await driver.findElement(By.css("select[aria-label='Category type']"))).selectByValue("expense");
-    await driver.findElement(By.css("input[aria-label='Identifying phrases']")).sendKeys(`${name} merchant`);
+    await driver.findElement(By.css("input[aria-label='Identifying phrases']")).sendKeys(identifyingPhrase);
     await driver.findElement(By.xpath("//button[normalize-space()='Add category']")).click();
     await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='${name}']]`)), 15_000);
+  }
+
+  async function openTransactionEntry() {
+    const form = await driver.findElements(By.css("#transaction-entry form"));
+    if (form.length === 0) {
+      await driver.findElement(By.xpath("//section[@id='transaction-entry']//button[normalize-space()='New transaction']")).click();
+    }
+    await driver.wait(until.elementLocated(By.css("#transaction-entry form select")), 15_000);
+  }
+
+  async function openReviewRows() {
+    const summary = await driver.findElement(By.xpath("//summary[starts-with(normalize-space(), 'Review rows (optional)')]"));
+    const details = await summary.findElement(By.xpath(".."));
+    if (!(await details.getAttribute("open"))) await summary.click();
+  }
+
+  async function selectStatementFile(path) {
+    const fileInput = By.css("input[aria-label='Statement file']");
+    await driver.wait(async () => {
+      const inputs = await driver.findElements(fileInput);
+      return inputs.length > 0 && inputs[0].isEnabled();
+    }, 15_000);
+    await driver.findElement(fileInput).sendKeys(path);
   }
 
   await createAccount(checking, "bank");
   await createAccount(savings, "other", "Savings wallet");
   const importedAccount = `E2E Imported Wallet ${suffix}`;
-  await writeFile(accountListPath, `Account Name,Account Number,Type,Institution,Opening Balance,Opening Date,Currency\n${checking},123456789012,bank,,,,KES\n${importedAccount},987654321098,mobile money,M-Pesa,12.50,2026-11-01,KES\n`, "utf8");
+  await writeTemporaryFile(accountListPath, `Account Name,Account Number,Type,Institution,Opening Balance,Opening Date,Currency\n${checking},123456789012,bank,,,,KES\n${importedAccount},987654321098,mobile money,M-Pesa,12.50,2026-11-01,KES\n`);
   await navigateTo("Accounts");
   await driver.findElement(By.xpath("//summary[normalize-space()='Import account list']")).click();
   await driver.findElement(By.css("input[aria-label='Account list file']")).sendKeys(accountListPath);
@@ -152,10 +197,10 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'1 account imported')]")), 15_000);
   await driver.wait(until.elementLocated(By.xpath(`//main//*[normalize-space()='${importedAccount}']`)), 15_000);
   await unlink(accountListPath).catch(() => {});
-  await createExpenseCategory(foodCategory);
+  await createExpenseCategory(foodCategory, correctedImportDescription);
   await createExpenseCategory(travelCategory);
 
-  await writeFile(budgetPlanPath, `Category,Planned Amount,Type\n${foodCategory},25.00,expense\n`, "utf8");
+  await writeTemporaryFile(budgetPlanPath, `Category,Planned Amount,Type\n${foodCategory},25.00,expense\n`);
   await navigateTo("Budgeting");
   await driver.wait(until.elementLocated(By.xpath("//h1[contains(normalize-space(), 'Monthly Budget & Envelope Allocation')]")), 15_000);
   await driver.findElement(By.css("input[aria-label='Budget plan file']")).sendKeys(budgetPlanPath);
@@ -166,13 +211,14 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   await unlink(budgetPlanPath).catch(() => {});
 
   await navigateTo("Transactions");
+  await openTransactionEntry();
   await new Select(await driver.findElement(By.css("#transaction-entry select"))).selectByValue("income");
-  const checkingAccountOption = By.xpath(`//form[@id='transaction-entry']//select/option[normalize-space()='${checking} (KES)']`);
+  const checkingAccountOption = By.xpath(`//section[@id='transaction-entry']//select/option[normalize-space()='${checking} (KES)']`);
   await driver.wait(until.elementLocated(checkingAccountOption), 15_000);
-  await new Select(await driver.findElement(By.xpath("//form[@id='transaction-entry']//select[.//option[contains(.,' (KES)')]]"))).selectByVisibleText(`${checking} (KES)`);
+  await new Select(await driver.findElement(By.xpath("//section[@id='transaction-entry']//select[.//option[contains(.,' (KES)')]]"))).selectByVisibleText(`${checking} (KES)`);
   await driver.findElement(By.css("#transaction-entry input[aria-label='Amount']")).sendKeys("125.00");
-  await driver.findElement(By.xpath("//form[@id='transaction-entry']//label[normalize-space()='Description']/input")).sendKeys(incomeDescription);
-  await driver.findElement(By.xpath("//form[@id='transaction-entry']//button[normalize-space()='Save transaction']")).click();
+  await driver.findElement(By.xpath("//section[@id='transaction-entry']//label[normalize-space()='Description']/input")).sendKeys(incomeDescription);
+  await driver.findElement(By.xpath("//section[@id='transaction-entry']//button[normalize-space()='Save transaction']")).click();
   await driver.wait(until.elementLocated(By.xpath(`//tbody/tr[.//td[normalize-space()='${incomeDescription}']]`)), 15_000);
 
   await new Select(await driver.findElement(By.css("#transaction-entry select"))).selectByValue("transfer");
@@ -180,7 +226,7 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   await new Select(await driver.findElement(By.css("#transaction-entry select[aria-label='To account']"))).selectByVisibleText(`${savings} (KES)`);
   await driver.findElement(By.css("input[aria-label='Transfer amount']")).sendKeys("50.00");
   await driver.findElement(By.css("input[aria-label='Transfer fee']")).sendKeys("2.00");
-  await driver.findElement(By.xpath("//form[@id='transaction-entry']//button[normalize-space()='Save transfer']")).click();
+  await driver.findElement(By.xpath("//section[@id='transaction-entry']//button[normalize-space()='Save transfer']")).click();
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Transfer saved')]")), 15_000);
   await driver.wait(until.elementLocated(By.xpath("//tbody/tr[.//td[normalize-space()='Transfer fee'] and .//td[normalize-space()='expense']]")), 15_000);
 
@@ -189,15 +235,15 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   const editedExpenseDescription = `E2E lunch edited ${suffix}`;
   await new Select(await driver.findElement(By.css("#transaction-entry select"))).selectByValue("expense");
   await driver.wait(until.elementLocated(checkingAccountOption), 15_000);
-  await new Select(await driver.findElement(By.xpath("//form[@id='transaction-entry']//select[.//option[contains(.,' (KES)')]]"))).selectByVisibleText(`${checking} (KES)`);
+  await new Select(await driver.findElement(By.xpath("//section[@id='transaction-entry']//select[.//option[contains(.,' (KES)')]]"))).selectByVisibleText(`${checking} (KES)`);
   await driver.findElement(By.css("#transaction-entry input[aria-label='Amount']")).sendKeys("10.00");
-  await driver.findElement(By.xpath("//form[@id='transaction-entry']//label[normalize-space()='Description']/input")).sendKeys(expenseDescription);
-  await driver.findElement(By.xpath("//form[@id='transaction-entry']//button[normalize-space()='Save transaction']")).click();
+  await driver.findElement(By.xpath("//section[@id='transaction-entry']//label[normalize-space()='Description']/input")).sendKeys(expenseDescription);
+  await driver.findElement(By.xpath("//section[@id='transaction-entry']//button[normalize-space()='Save transaction']")).click();
   await driver.wait(until.elementLocated(By.xpath(`//tbody/tr[.//td[normalize-space()='${expenseDescription}']]`)), 15_000);
 
   let expenseRow = await driver.findElement(By.xpath(`//tbody/tr[.//td[normalize-space()='${expenseDescription}']]`));
   await expenseRow.findElement(By.xpath(".//button[normalize-space()='Edit']")).click();
-  const editForm = (await driver.findElements(By.css("main form")))[0];
+  const editForm = await driver.findElement(By.css("#transaction-entry form"));
   const editAmount = editForm.findElement(By.css("input[placeholder='0.00']"));
   await editAmount.clear();
   await editAmount.sendKeys("12.00");
@@ -214,7 +260,7 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   await auditHistory.findElement(By.xpath(".//button[normalize-space()='Close']")).click();
 
   const refundDescription = `E2E refund ${suffix}`;
-  const entryForm = (await driver.findElements(By.css("main form")))[0];
+  const entryForm = await driver.findElement(By.css("#transaction-entry form"));
   const entrySelects = await entryForm.findElements(By.css("select"));
   await new Select(entrySelects[0]).selectByValue("refund");
   await entryForm.findElement(By.css("input[placeholder='0.00']")).sendKeys("2.00");
@@ -232,8 +278,9 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
 
   const refundRow = await driver.findElement(By.xpath(`//tbody/tr[.//td[normalize-space()='${refundDescription}'] and .//td[normalize-space()='refund']]`));
   await refundRow.findElement(By.xpath(".//button[normalize-space()='Reverse']")).click();
-  await driver.wait(until.elementLocated(By.xpath(`//tbody/tr[.//td[normalize-space()='${refundDescription}'] and .//td[normalize-space()='reversal']]`)), 15_000);
+  await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Reversal created')]")), 15_000);
 
+  expenseRow = await driver.findElement(By.xpath(`//tbody/tr[.//td[normalize-space()='${editedExpenseDescription}']]`));
   await expenseRow.findElement(By.xpath(".//button[normalize-space()='Void']")).click();
   await driver.wait(until.alertIsPresent(), 5_000);
   await driver.switchTo().alert().sendKeys("E2E void regression");
@@ -245,24 +292,21 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
 
   const transferFeeRow = await driver.findElement(By.xpath("//tbody/tr[.//td[normalize-space()='Transfer fee'] and .//td[normalize-space()='expense']]"));
   await transferFeeRow.findElement(By.xpath(".//button[normalize-space()='Reverse']")).click();
-  await driver.wait(until.elementLocated(By.xpath("//tbody/tr[.//td[normalize-space()='reversal']]")), 15_000);
+  await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Reversal created')]")), 15_000);
 
-  await writeFile(statementPath, `Date,Paid Out,Memo\n2026-11-01,8.00,${importDescription}\n`, "utf8");
+  await writeTemporaryFile(statementPath, `Date,Paid Out,Memo\n2026-11-01,8.00,${importDescription}\n`);
   await navigateTo("Imports");
   await driver.wait(until.elementLocated(By.xpath("//h1[normalize-space()='Financial Data Import']")), 15_000);
-  await driver.findElement(By.css("input[aria-label='Rule category name']")).sendKeys(foodCategory);
-  await driver.findElement(By.css("textarea[aria-label='Description phrases']")).sendKeys(correctedImportDescription);
-  await driver.findElement(By.xpath("//form[.//button[normalize-space()='Add rule']]//button[normalize-space()='Add rule']")).click();
-  await driver.wait(until.elementLocated(By.xpath(`//li[.//strong[normalize-space()='${foodCategory}']]`)), 15_000);
-  const importAccountOption = await driver.wait(until.elementLocated(By.xpath(`//main//select[1]/option[contains(.,'${checking}')]`)), 15_000);
-  await new Select(await driver.findElement(By.css("main form select"))).selectByValue(await importAccountOption.getAttribute("value"));
-  await driver.findElement(By.css("input[type='file']")).sendKeys(statementPath);
-  await driver.wait(async () => (await driver.findElement(By.css("main form")).findElements(By.css("select"))).length >= 5, 15_000);
+  const importFormLocator = By.xpath("//input[@aria-label='Statement file']/ancestor::form");
+  await driver.wait(until.elementLocated(importFormLocator), 15_000);
+  const importForm = await driver.findElement(importFormLocator);
+  await new Select(await importForm.findElement(By.css("select"))).selectByVisibleText(checking);
+  await selectStatementFile(statementPath);
+  await driver.wait(async () => (await driver.findElement(importFormLocator).findElements(By.css("select"))).length >= 5, 15_000);
   await driver.findElement(By.xpath("//form//button[normalize-space()='Create import workspace']")).click();
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Created workspace with 1 staged rows')]")), 15_000);
 
-  const scannedPdfPath = resolve(repositoryRoot, "src/features/imports/fixtures/scanned-statement.pdf");
-  await driver.findElement(By.css("input[type='file']")).sendKeys(scannedPdfPath);
+  await selectStatementFile(scannedPdfPath);
   const scannedPdfSubmit = await driver.wait(until.elementLocated(By.xpath("//form//button[normalize-space()='Create import workspace']")), 15_000);
   await driver.wait(until.elementIsEnabled(scannedPdfSubmit), 15_000);
   await scannedPdfSubmit.click();
@@ -271,10 +315,10 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   });
   const scannedPdfBatch = await driver.wait(until.elementLocated(By.xpath("//li[.//span[normalize-space()='scanned-statement.pdf']]")), 15_000);
   await scannedPdfBatch.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
+  await openReviewRows();
   await driver.wait(until.elementLocated(By.xpath("//tbody/tr[contains(.,'MARKET') and .//td[normalize-space()='Unclear direction']]")), 15_000);
 
-  const protectedPdfPath = resolve(repositoryRoot, "src/features/imports/fixtures/protected-statement.pdf");
-  await driver.findElement(By.css("input[type='file']")).sendKeys(protectedPdfPath);
+  await selectStatementFile(protectedPdfPath);
   const importSubmitButton = await driver.wait(until.elementLocated(By.xpath("//form//button[normalize-space()='Create import workspace']")), 15_000);
   await driver.wait(async () => importSubmitButton.isEnabled(), 15_000);
   await importSubmitButton.click();
@@ -292,10 +336,13 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   });
   const protectedPdfBatch = await driver.wait(until.elementLocated(By.xpath("//li[.//span[normalize-space()='protected-statement.pdf']]")), 15_000);
   await protectedPdfBatch.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
+  await openReviewRows();
   await driver.wait(until.elementLocated(By.xpath("//tbody/tr[.//td[contains(.,'Market purchase')]]")), 15_000);
 
-  const batchItem = await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='etracker-${suffix}.csv']]`)), 15_000);
+  const batchLocator = By.xpath(`//li[.//span[normalize-space()='etracker-${suffix}.csv']]`);
+  let batchItem = await driver.wait(until.elementLocated(batchLocator), 15_000);
   await batchItem.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
+  await openReviewRows();
   let importedRow = await driver.wait(until.elementLocated(By.xpath(`//tbody/tr[.//td[normalize-space()='${importDescription}']]`)), 15_000);
   assert.equal((await importedRow.findElements(By.xpath(`.//td[normalize-space()='${foodCategory}']`))).length, 0);
   await importedRow.findElement(By.xpath(".//button[normalize-space()='Correct']")).click();
@@ -307,45 +354,60 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Staged record corrected')]")), 15_000);
   importedRow = await driver.wait(until.elementLocated(By.xpath(`//tbody/tr[.//td[normalize-space()='${correctedImportDescription}']]`)), 15_000);
   assert.equal((await importedRow.findElements(By.xpath(`.//td[normalize-space()='${foodCategory}']`))).length, 1);
-  await clickCentered(await batchItem.findElement(By.xpath(".//button[normalize-space()='Import 1 transaction']")));
+  batchItem = await driver.findElement(batchLocator);
+  const importButton = await batchItem.findElement(By.xpath(".//button[normalize-space()='Import 1 transaction']"));
+  await clickCentered(importButton);
+  const importConfirmation = await driver.wait(until.elementLocated(By.xpath("//div[@role='alertdialog']//button[normalize-space()='Import transactions']")), 15_000);
+  await clickCentered(importConfirmation);
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Imported 1 transaction')]")), 15_000);
   await unlink(statementPath).catch(() => {});
 
   const revisedStatementPath = join(tmpdir(), `etracker-revised-${suffix}.csv`);
-  await writeFile(revisedStatementPath, `Date,Paid Out,Memo\n2026-11-01,9.00,${correctedImportDescription}\n`, "utf8");
+  await writeTemporaryFile(revisedStatementPath, `Date,Paid Out,Memo\n2026-11-01,9.00,${correctedImportDescription}\n`);
   const revisionOption = await driver.wait(until.elementLocated(By.xpath(`//main//option[contains(.,'etracker-${suffix}.csv')]`)), 15_000);
   await new Select(await revisionOption.findElement(By.xpath(".."))).selectByValue(await revisionOption.getAttribute("value"));
-  await driver.findElement(By.css("input[type='file']")).sendKeys(revisedStatementPath);
-  await driver.wait(async () => (await driver.findElement(By.css("main form")).findElements(By.css("select"))).length >= 6, 15_000);
+  await selectStatementFile(revisedStatementPath);
+  await driver.wait(async () => (await driver.findElement(importFormLocator).findElements(By.css("select"))).length >= 6, 15_000);
   await driver.findElement(By.xpath("//form//button[normalize-space()='Create import workspace']")).click();
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Created workspace with 1 staged rows')]")), 15_000);
   const revisedBatchItem = await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='etracker-revised-${suffix}.csv']]`)), 15_000);
   await revisedBatchItem.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
+  await openReviewRows();
   await driver.wait(until.elementLocated(By.xpath("//h3[normalize-space()='Revised statement comparison']")), 15_000);
   await driver.wait(until.elementLocated(By.xpath("//td[normalize-space()='modified']")), 15_000);
   const revisedDecision = await driver.findElement(By.css("select[aria-label^='Review change']"));
   await new Select(revisedDecision).selectByValue("use_revised");
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Statement change decision saved')]")), 15_000);
-  await clickCentered(await revisedBatchItem.findElement(By.xpath(".//button[normalize-space()='Apply revised statement']")));
+  const currentRevisedBatch = await driver.findElement(By.xpath(`//li[.//span[normalize-space()='etracker-revised-${suffix}.csv']]`));
+  await clickCentered(await currentRevisedBatch.findElement(By.xpath(".//button[normalize-space()='Apply revised statement']")));
+  const revisionConfirmation = await driver.wait(until.elementLocated(By.xpath("//div[@role='alertdialog']//button[normalize-space()='Apply revised statement']")), 15_000);
+  await clickCentered(revisionConfirmation);
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Finalized')]")), 15_000);
   await unlink(revisedStatementPath).catch(() => {});
 
   const invalidStatementPath = join(tmpdir(), `etracker-invalid-${suffix}.csv`);
-  await writeFile(invalidStatementPath, `Date,Paid Out,Memo\n2026-02-31,9.00,E2E invalid row ${suffix}\n`, "utf8");
-  await driver.findElement(By.css("input[type='file']")).sendKeys(invalidStatementPath);
-  await driver.wait(async () => (await driver.findElement(By.css("main form")).findElements(By.css("select"))).length >= 5, 15_000);
+  await writeTemporaryFile(invalidStatementPath, `Date,Paid Out,Memo\n2026-02-31,9.00,E2E invalid row ${suffix}\n`);
+  await new Select(await driver.findElement(By.xpath("//label[contains(.,'Compare with a previous statement')]/select"))).selectByValue("");
+  await selectStatementFile(invalidStatementPath);
+  await driver.wait(async () => (await driver.findElement(importFormLocator).findElements(By.css("select"))).length >= 5, 15_000);
   await driver.findElement(By.xpath("//form//button[normalize-space()='Create import workspace']")).click();
   await driver.wait(until.elementLocated(By.xpath("//*[@role='status'][contains(.,'Created workspace with 1 staged rows')]")), 15_000);
-  const invalidBatchItem = await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='etracker-invalid-${suffix}.csv']]`)), 15_000);
+  const invalidBatchLocator = By.xpath(`//li[.//span[normalize-space()='etracker-invalid-${suffix}.csv']]`);
+  let invalidBatchItem = await driver.wait(until.elementLocated(invalidBatchLocator), 15_000);
   await invalidBatchItem.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
+  await openReviewRows();
   await driver.wait(until.elementLocated(By.xpath("//tbody/tr[.//td[contains(.,'Needs correction — excluded')]]")), 15_000);
   assert.equal((await invalidBatchItem.findElements(By.xpath(".//button[normalize-space()='Import 0 transactions' and @disabled]"))).length, 1);
   await clickCentered(await invalidBatchItem.findElement(By.xpath(".//button[normalize-space()='Discard']")));
-  await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='etracker-invalid-${suffix}.csv']]//span[normalize-space()='discarded']`)), 10_000);
-  assert.equal((await invalidBatchItem.findElements(By.xpath(".//button[normalize-space()='Finalize']"))).length, 0);
+  await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='etracker-invalid-${suffix}.csv']]//span[contains(normalize-space(), 'Status: discarded')]`)), 15_000);
+  invalidBatchItem = await driver.findElement(invalidBatchLocator);
+  assert.equal((await invalidBatchItem.findElements(By.xpath(".//button[normalize-space()='Discard']"))).length, 0);
   assert.equal((await invalidBatchItem.findElements(By.xpath(".//button[normalize-space()='Download source']"))).length, 1);
   await invalidBatchItem.findElement(By.xpath(".//button[normalize-space()='Records']")).click();
   await driver.wait(until.elementLocated(By.xpath("//*[contains(.,'was discarded and is read-only')]")), 10_000);
+  await openReviewRows();
+  const discardedRow = await driver.findElement(By.xpath("//tbody/tr[.//td[contains(.,'Needs correction — excluded')]]"));
+  assert.equal((await discardedRow.findElements(By.xpath(".//button[normalize-space()='Correct']"))).length, 0);
   await unlink(invalidStatementPath).catch(() => {});
 
   await navigateTo("Dashboard");
@@ -394,6 +456,7 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   assert.ok(Array.isArray(backupBytes));
   assert.equal(String.fromCharCode(...backupBytes.slice(0, 8)), "ETRBKUP1");
   const backupPath = join(tmpdir(), `etracker-backup-${suffix}.etracker-backup`);
+  temporaryFiles.add(backupPath);
   await writeFile(backupPath, Uint8Array.from(backupBytes));
   await driver.findElement(By.css("input[aria-label='Encrypted backup file']")).sendKeys(backupPath);
   await driver.findElement(By.css("input[aria-label='Restore passphrase']")).sendKeys("incorrect e2e passphrase");

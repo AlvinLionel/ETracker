@@ -13,7 +13,7 @@
     "tauri": "tauri",
     "build:e2e": "tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json",
     "build:e2e:frontend": "npm run prepare:ocr-assets && tsc && vite build --mode e2e",
-    "test:e2e": "npm run build:e2e && node --test e2e/desktop.e2e.mjs",
+    "test:e2e": "npm run setup:e2e && npm run build:e2e && node --test e2e/desktop.e2e.mjs",
     "setup:e2e": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-e2e.ps1",
     "test": "vitest",
     "test:run": "vitest run",
