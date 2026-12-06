@@ -5,21 +5,44 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing draft release tag to build (for example v0.2.2)
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   validate-release:
     name: Validate release metadata
     runs-on: ubuntu-22.04
+    outputs:
+      release_tag: ${{ steps.release-context.outputs.tag }}
     steps:
+      - name: Determine release tag
+        id: release-context
+        shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          release_tag="${INPUT_RELEASE_TAG:-$GITHUB_REF_NAME}"
+          if [[ ! "$release_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag must use vMAJOR.MINOR.PATCH; got $release_tag."
+            exit 1
+          fi
+          echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
+
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_tag || github.ref_name }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -37,7 +60,7 @@ jobs:
 
       - name: Verify tag and package versions
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.release-context.outputs.tag }}
         run: |
           set -euo pipefail
           package_version="$(node -p "require('./package.json').version")"
@@ -69,21 +92,23 @@ jobs:
     name: Create or validate draft release
     runs-on: ubuntu-22.04
     needs: validate-release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.validate-release.outputs.release_tag != ''
     steps:
       - name: Create draft release if needed
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
         run: |
           set -euo pipefail
-          if release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" 2>/dev/null)"; then
+          release="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty')"
+          if [[ -n "$release" ]]; then
             if [[ "$(jq -r '.draft' <<< "$release")" != true ]]; then
               echo "::error::Release $RELEASE_TAG already exists and is published; refusing to alter it."
               exit 1
             fi
           else
             gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
               --draft \
               --title "ETracker $RELEASE_TAG" \
@@ -97,6 +122,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-release.outputs.release_tag }}
 
       - name: Verify Android release signing secrets
         env:
@@ -186,50 +213,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
-      - name: Import Authenticode signing certificate
-        id: windows-signing
-        shell: pwsh
-        env:
-          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
-          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
-              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
-            throw 'Windows Authenticode signing requires WINDOWS_CERTIFICATE_BASE64 and WINDOWS_CERTIFICATE_PASSWORD GitHub Actions secrets.'
-          }
-
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'etracker-authenticode.pfx'
-          $configPath = Join-Path $env:RUNNER_TEMP 'tauri-windows-signing.json'
-          try {
-            $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64)
-            [IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
-            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
-            $certificates = @(Import-PfxCertificate -FilePath $certificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $password)
-            $certificate = $certificates | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
-            if (-not $certificate) {
-              throw 'The PFX does not contain a certificate with an available private key.'
-            }
-            if ($certificate.NotAfter -le (Get-Date)) {
-              throw 'The Authenticode certificate has expired.'
-            }
-
-            $config = @{
-              bundle = @{
-                windows = @{
-                  certificateThumbprint = $certificate.Thumbprint
-                  digestAlgorithm = 'sha256'
-                  timestampUrl = 'http://timestamp.digicert.com'
-                }
-              }
-            } | ConvertTo-Json -Depth 4
-            Set-Content -Path $configPath -Value $config -Encoding Ascii
-            "thumbprint=$($certificate.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
-          } finally {
-            if (Test-Path $certificatePath) {
-              Remove-Item $certificatePath -Force
-            }
-          }
+        with:
+          ref: ${{ needs.validate-release.outputs.release_tag }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -251,53 +236,22 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build and stage Authenticode-signed installers
+      - name: Build and stage unsigned Windows installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --bundles msi,nsis --config ${{ runner.temp }}/tauri-windows-signing.json
-          tagName: ${{ github.ref_name }}
-          releaseName: ${{ format('ETracker {0}', github.ref_name) }}
+          args: --bundles msi,nsis
+          tagName: ${{ needs.validate-release.outputs.release_tag }}
+          releaseName: ${{ format('ETracker {0}', needs.validate-release.outputs.release_tag) }}
           releaseBody: "ETracker Windows x64 installers, Linux x64 packages, Android ARM64 APK, and signed updater files. Review this draft before publishing it."
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           uploadWorkflowArtifacts: true
-
-      - name: Verify Authenticode signatures
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
-        run: |
-          $installers = @(
-            Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter '*.exe' -File
-            Get-ChildItem 'src-tauri/target/release/bundle/msi' -Filter '*.msi' -File
-          )
-          if ($installers.Count -lt 2) {
-            throw 'Expected both NSIS and MSI installers to verify.'
-          }
-
-          foreach ($installer in $installers) {
-            $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
-            if ($signature.Status -ne 'Valid' -or
-                $signature.SignerCertificate.Thumbprint -ne $env:WINDOWS_SIGNING_THUMBPRINT) {
-              throw "Authenticode signature is invalid or unexpected for $($installer.Name)."
-            }
-          }
-
-      - name: Remove Authenticode certificate from runner
-        if: always()
-        shell: pwsh
-        env:
-          WINDOWS_SIGNING_THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
-        run: |
-          if ($env:WINDOWS_SIGNING_THUMBPRINT) {
-            Remove-Item "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT" -ErrorAction SilentlyContinue
-          }
 
   build-linux-packages:
     name: Build Linux x64 packages
@@ -306,6 +260,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-release.outputs.release_tag }}
 
       - name: Install Tauri Linux dependencies
         run: |
@@ -345,11 +301,13 @@ jobs:
   publish-linux-packages:
     name: Add Linux packages to draft release
     runs-on: ubuntu-22.04
-    needs: [create-release-draft, build-linux-packages]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [validate-release, create-release-draft, build-linux-packages]
+    if: needs.validate-release.outputs.release_tag != ''
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-release.outputs.release_tag }}
 
       - name: Download Linux packages
         uses: actions/download-artifact@v4
@@ -360,18 +318,20 @@ jobs:
       - name: Upload Linux packages to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
         run: |
-          gh release upload "$RELEASE_TAG" linux-packages/deb/*.deb linux-packages/deb/*.deb.sig linux-packages/appimage/*.AppImage linux-packages/appimage/*.AppImage.sig --clobber
+          gh release upload "$RELEASE_TAG" linux-packages/deb/*.deb linux-packages/deb/*.deb.sig linux-packages/appimage/*.AppImage linux-packages/appimage/*.AppImage.sig --clobber --repo "$GITHUB_REPOSITORY"
 
   merge-linux-updater-manifest:
     name: Merge Linux updater entries
     runs-on: ubuntu-22.04
-    needs: [build-windows-installers, publish-linux-packages]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [validate-release, build-windows-installers, publish-linux-packages]
+    if: needs.validate-release.outputs.release_tag != ''
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate-release.outputs.release_tag }}
 
       - name: Download Linux packages
         uses: actions/download-artifact@v4
@@ -387,19 +347,25 @@ jobs:
       - name: Merge Linux updater entries into latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
         run: |
           set -euo pipefail
-          mkdir release-manifest
-          gh release download "$RELEASE_TAG" --pattern latest.json --dir release-manifest
+          release="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty')"
+          if [[ -z "$release" ]]; then
+            echo "::error::Could not find release $RELEASE_TAG."
+            exit 1
+          fi
+          manifest_asset_id="$(jq -er '[.assets[] | select(.name == "latest.json")][0].id // empty' <<< "$release")"
+          mkdir -p release-manifest
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$manifest_asset_id" > release-manifest/latest.json
           node scripts/merge-linux-updater-manifest.mjs release-manifest/latest.json linux-packages/deb linux-packages/appimage "$GITHUB_REPOSITORY" "$RELEASE_TAG"
-          gh release upload "$RELEASE_TAG" release-manifest/latest.json --clobber
+          gh release upload "$RELEASE_TAG" release-manifest/latest.json --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-android-package:
     name: Add Android APK to draft release
     runs-on: ubuntu-22.04
-    needs: [create-release-draft, build-android-packages]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [validate-release, create-release-draft, build-android-packages]
+    if: needs.validate-release.outputs.release_tag != ''
     steps:
       - name: Download Android package
         uses: actions/download-artifact@v4
@@ -410,8 +376,8 @@ jobs:
       - name: Upload Android package to the draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: gh release upload "$RELEASE_TAG" android-packages/*.apk --clobber
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" android-packages/*.apk --clobber --repo "$GITHUB_REPOSITORY"
 
   verify-release-assets:
     name: Verify release assets and updater manifest
@@ -425,7 +391,7 @@ jobs:
       - publish-linux-packages
       - publish-android-package
       - merge-linux-updater-manifest
-    if: always() && startsWith(github.ref, 'refs/tags/v')
+    if: always() && needs.validate-release.outputs.release_tag != ''
     steps:
       - name: Verify all release stages completed
         env:
@@ -463,10 +429,14 @@ jobs:
       - name: Verify required assets and updater manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ needs.validate-release.outputs.release_tag }}
         run: |
           set -euo pipefail
-          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
+          release="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s --arg tag "$RELEASE_TAG" '[.[][] | select(.tag_name == $tag)] | first // empty')"
+          if [[ -z "$release" ]]; then
+            echo "::error::Could not find release $RELEASE_TAG."
+            exit 1
+          fi
           for suffix in .exe .exe.sig .msi .msi.sig .deb .deb.sig .appimage .appimage.sig .apk latest.json; do
             if ! jq -e --arg suffix "$suffix" 'any(.assets[]; (.name | ascii_downcase | endswith($suffix)))' <<< "$release" >/dev/null; then
               echo "::error::Release $RELEASE_TAG is missing a required asset ending in $suffix."
@@ -476,7 +446,8 @@ jobs:
 
           manifest_dir="$RUNNER_TEMP/release-manifest"
           mkdir -p "$manifest_dir"
-          gh release download "$RELEASE_TAG" --pattern latest.json --dir "$manifest_dir"
+          manifest_asset_id="$(jq -er '[.assets[] | select(.name == "latest.json")][0].id // empty' <<< "$release")"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$manifest_asset_id" > "$manifest_dir/latest.json"
           jq -e '
             .platforms as $platforms |
             ([$platforms | keys[] | select(startswith("windows-x86_64"))] | length > 0) and

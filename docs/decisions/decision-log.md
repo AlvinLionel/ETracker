@@ -1415,7 +1415,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 #### ADR-020 — Sign public Windows installers
 
-**Status:** Approved release gate; configuration pending
+**Status:** Superseded by ADR-021
 
 **Date:** 29 November 2026
 
@@ -1424,6 +1424,20 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 **Decision:** Publicly distributed Windows installers must be Authenticode-signed. An unsigned build may be used for a clearly labelled private preview, but is not a public release. Signing the Tauri updater manifest does not replace signing the installer. Signing does not guarantee immediate SmartScreen reputation or eliminate all warnings. Keep signing keys outside the repository and configure them only as protected release secrets.
 
 **Rationale:** Tauri's Windows distribution guidance explains that signing affects SmartScreen trust and that Windows 11 Smart App Control can block unknown unsigned applications. This is a release-integrity and user-trust gate; it does not prescribe a certificate vendor or authorize spending.
+
+**Reference:** [Tauri 2 — Windows Code Signing](https://v2.tauri.app/distribute/sign/windows/).
+
+#### ADR-021 — Defer paid Authenticode signing for preview releases
+
+**Status:** Approved for current 0.x preview releases
+
+**Date:** 6 December 2026
+
+**Related documents:** DOC-007
+
+**Decision:** Do not require or purchase an Authenticode certificate for current non-commercial preview releases. Windows MSI and NSIS installers may be published unsigned; users may see SmartScreen or unknown-publisher warnings. Continue signing Tauri updater artifacts with the existing updater key. Reassess Authenticode signing before broader distribution.
+
+**Rationale:** The project is currently a non-commercial preview and will not incur certificate costs. This decision supersedes ADR-020 for the current preview scope; it does not treat updater signatures as a substitute for Authenticode signing.
 
 **Reference:** [Tauri 2 — Windows Code Signing](https://v2.tauri.app/distribute/sign/windows/).
 
@@ -1446,7 +1460,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 | Statement-batch reconciliation as v1 scope | Approved; import UI gap remains |
 | Explicit opt-in receipt retention | Approved |
 | Windows 11 x64 support baseline | Approved |
-| Authenticode signing for public Windows installers | Approved release gate; configuration pending |
+| Authenticode signing for Windows installers | Deferred for current non-commercial preview releases (`ADR-021`) |
 | Financial ledger and account-entry separation | Approved |
 | Import staging and atomic finalization | Approved |
 | Reconciliation and revised-statement handling | Approved |
@@ -1459,7 +1473,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 | Import libraries and institution-specific processing | Pending |
 | Final UI design and component libraries | Pending |
 | Testing toolchain | Selected: Vitest, React Testing Library, Rust test framework and rustfmt; Selenium/tauri-driver/Edge for desktop E2E |
-| Installer, backup, encryption and update policies | Core policies approved; implementation, secret configuration and release verification remain |
+| Installer, backup, encryption and update policies | Core policies approved; installer signing deferred for current preview releases, other release secrets and verification remain |
 
 ---
 

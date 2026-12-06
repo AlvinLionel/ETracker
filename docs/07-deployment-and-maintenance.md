@@ -149,7 +149,7 @@ Build configuration must prevent accidental use of test settings in production r
 
 ### 4.1 Packaging
 
-The tagged release workflow builds Windows x64 MSI and NSIS installers, Linux x64 `.deb` and AppImage packages, and a signed Android ARM64 APK. It verifies that the release tag matches the npm, Cargo, and Tauri versions, and checks the draft assets and updater manifest before the draft is considered complete. Linux and Android assets are attached independently, so an Android build failure does not prevent Linux packages from being retained and attached. A pushed `vMAJOR.MINOR.PATCH` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). The `Recover v0.2.1 Linux release assets` workflow runs when its workflow file is pushed to `main` and can also be started manually. It attaches the retained Linux artifact to the published v0.2.1 release without replacing existing assets. After a Linux update installs, ETracker asks the user to close and reopen the app. Linux update installation remains unverified on a Linux desktop.
+The tagged release workflow builds Windows x64 MSI and NSIS installers, Linux x64 `.deb` and AppImage packages, and a signed Android ARM64 APK. It verifies that the release tag matches the npm, Cargo, and Tauri versions, and checks the draft assets and updater manifest before the draft is considered complete. Linux and Android assets are attached independently, so an Android build failure does not prevent Linux packages from being retained and attached. A pushed `vMAJOR.MINOR.PATCH` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). The workflow can also be manually run from `main` with an existing draft tag, rebuilding from that tag’s source and replacing its draft assets. The `Recover v0.2.1 Linux release assets` workflow runs when its workflow file is pushed to `main` and can also be started manually. It attaches the retained Linux artifact to the published v0.2.1 release without replacing existing assets. After a Linux update installs, ETracker asks the user to close and reopen the app. Linux update installation remains unverified on a Linux desktop.
 
 ### 4.2 Installation Requirements
 
@@ -295,9 +295,9 @@ A verified backup may be required before restoring an earlier database state.
 
 ### 6.5 Signed desktop updates
 
-The desktop app checks the latest published GitHub release at startup. A failed or offline check is silent and does not block local work. When a newer signed version exists, the user may install and restart from the in-app notice or defer it. Tauri verifies the update signature before installation. Windows updater packages use MSI and NSIS. The release workflow creates a reviewable draft, attaches the Linux packages and Android APK, and verifies the required installer assets and Linux/Windows entries in `latest.json`; draft and prerelease assets are not discoverable through the app's latest-published-release endpoint.
+The desktop app checks the latest published GitHub release at startup. A failed or offline check is silent and does not block local work. When a newer signed version exists, the user may install and restart from the in-app notice or defer it. Tauri verifies the update signature before installation. Windows updater packages use MSI and NSIS; the installers are not Authenticode-signed, so Windows may show an unknown-publisher or SmartScreen warning. The release workflow creates a reviewable draft, attaches the Linux packages and Android APK, and verifies the required installer assets and Linux/Windows entries in `latest.json`; draft and prerelease assets are not discoverable through the app's latest-published-release endpoint.
 
-Before a release build, configure the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` from the generated local key; its passphrase is blank, so the workflow password variable may remain unset. Windows Authenticode signing requires a code-signing PFX in `WINDOWS_CERTIFICATE_BASE64` and its password in `WINDOWS_CERTIFICATE_PASSWORD`. Android release builds require `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep signing keys outside the repository and retain protected backups; the desktop updater public key is embedded in the app and must remain stable for subsequent updates. Review and publish a complete draft release to make the version discoverable. Tags must follow `vMAJOR.MINOR.PATCH` and match the npm, Cargo, and Tauri app versions. Existing installations built before updater support need one manual installation of an updater-enabled build before they can detect later releases. Updates must preserve the app-data directory and database.
+Before a release build, configure the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` from the generated local key; its passphrase is blank, so the workflow password variable may remain unset. Android release builds require `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep signing keys outside the repository and retain protected backups; the desktop updater public key is embedded in the app and must remain stable for subsequent updates. Review and publish a complete draft release to make the version discoverable. Tags must follow `vMAJOR.MINOR.PATCH` and match the npm, Cargo, and Tauri app versions. Existing installations built before updater support need one manual installation of an updater-enabled build before they can detect later releases. Updates must preserve the app-data directory and database.
 
 ---
 
@@ -476,7 +476,7 @@ The final credential-storage approach remains subject to security evaluation.
 
 Release packages should use appropriate integrity verification.
 
-Public Windows installers must be Authenticode-signed. Keep signing keys outside the repository and configure them only as protected release secrets. Signing does not guarantee immediate SmartScreen reputation (`ADR-020`).
+Current Windows preview installers are unsigned by choice; Windows may show SmartScreen or unknown-publisher warnings. Tauri updater artifacts remain cryptographically signed. Revisit Authenticode signing before positioning the project for broader distribution (`ADR-021`).
 
 ### 10.4 Data Protection
 
@@ -766,8 +766,8 @@ The exact synchronization architecture must be designed and approved separately 
 | ID | Topic | Status |
 |---|---|---|
 | DM-001 | Supported Windows versions | Approved: x64 Windows 11 editions in Microsoft's supported lifecycle; clean-profile verification pending (`ADR-019`) |
-| DM-002 | Installer format | x64 MSI (primary) and NSIS (alternative); public installers must be Authenticode-signed; unsigned builds are private-preview only (`DB-036`, `ADR-020`) |
-| DM-003 | Code signing and installer trust | Approved public-release gate: Authenticode-sign Windows installers; protected signing-secret configuration and clean-profile verification remain (`ADR-020`) |
+| DM-002 | Installer format | x64 MSI (primary) and NSIS (alternative); current preview installers are unsigned and may trigger Windows trust warnings (`DB-036`, `ADR-021`) |
+| DM-003 | Code signing and installer trust | Paid Authenticode signing deferred for the current non-commercial preview; reassess before broader distribution (`ADR-021`) |
 | DM-004 | Update and distribution mechanism | Implemented: signed startup checks, user-confirmed installs, and draft GitHub releases; secrets, hosted release and install/upgrade checks remain (`DB-042`) |
 | DM-005 | Backup format and retention | Approved: manual encrypted exports, user-managed retention (`DB-030`) |
 | DM-006 | Backup encryption | Approved: passphrase-based authenticated encryption (`DB-030`) |
@@ -806,9 +806,9 @@ As of 8 November 2026:
 | Encrypted backup and restoration | Implemented and automated tests pass; manual desktop verification pending |
 | CI pipeline | Hosted Windows and Linux jobs run formatting, frontend tests/build and Rust tests; final cross-platform release packaging is validated separately |
 | First preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
-| Installer workflow | Latest hosted Windows and Linux builds succeeded; Android failed on an unsupported CLI flag, and workflow fixes await a new run. Configure the required Windows PFX secrets before that run |
+| Installer workflow | Windows installers are built without Authenticode signing; the workflow still requires Android signing secrets for a release APK |
 | Installation on this development profile | Not attempted because this machine already has data under the production app identifier; avoid replacing the existing local profile |
-| Stable release | v0.2.1 is published but missing Linux `.deb` and AppImage assets; signed install/upgrade, native file prompts, Windows 11 clean-profile checks and offline smoke checks remain |
+| Stable release | v0.2.1 Linux `.deb` and AppImage assets have been recovered; signed install/upgrade, native file prompts, Windows 11 clean-profile checks and offline smoke checks remain |
 
 ---
 
