@@ -9,13 +9,106 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-android-packages:
-    name: Build Android ARM64 APK
+  validate-release:
+    name: Validate release metadata
     runs-on: ubuntu-22.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify updater signing key is configured
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [[ -z "$TAURI_SIGNING_PRIVATE_KEY" ]]; then
+            echo "::error::TAURI_SIGNING_PRIVATE_KEY is required to produce signed updater artifacts."
+            exit 1
+          fi
+
+      - name: Verify tag and package versions
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          package_version="$(node -p "require('./package.json').version")"
+          lock_version="$(node -p "require('./package-lock.json').packages[''].version")"
+          tauri_version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          cargo_version="$(awk '
+            /^\[package\]$/ { in_package = 1; next }
+            /^\[/ { in_package = 0 }
+            in_package && /^version[[:space:]]*=/ {
+              gsub(/"/, "", $3)
+              print $3
+              exit
+            }
+          ' src-tauri/Cargo.toml)"
+
+          if [[ "$RELEASE_TAG" != "v$package_version" ]]; then
+            echo "::error::Release tag $RELEASE_TAG must match package version v$package_version."
+            exit 1
+          fi
+
+          for version in "$lock_version" "$tauri_version" "$cargo_version"; do
+            if [[ "$version" != "$package_version" ]]; then
+              echo "::error::Release version mismatch: package=$package_version lock=$lock_version tauri=$tauri_version cargo=$cargo_version."
+              exit 1
+            fi
+          done
+
+  create-release-draft:
+    name: Create or validate draft release
+    runs-on: ubuntu-22.04
+    needs: validate-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Create draft release if needed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" 2>/dev/null)"; then
+            if [[ "$(jq -r '.draft' <<< "$release")" != true ]]; then
+              echo "::error::Release $RELEASE_TAG already exists and is published; refusing to alter it."
+              exit 1
+            fi
+          else
+            gh release create "$RELEASE_TAG" \
+              --verify-tag \
+              --draft \
+              --title "ETracker $RELEASE_TAG" \
+              --notes "ETracker Windows x64 installers, Linux x64 packages, Android ARM64 APK, and signed updater files. Review this draft before publishing it."
+          fi
+
+  build-android-packages:
+    name: Build Android ARM64 APK
+    runs-on: ubuntu-22.04
+    needs: validate-release
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Verify Android release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" || -z "$ANDROID_KEYSTORE_PASSWORD" || -z "$ANDROID_KEY_ALIAS" || -z "$ANDROID_KEY_PASSWORD" ]]; then
+            echo "::error::Android release signing requires ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -29,6 +122,23 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > src-tauri/gen/android/etracker-release.jks
+          keytool -list -keystore src-tauri/gen/android/etracker-release.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          cat > src-tauri/gen/android/key.properties <<EOF
+          storeFile=etracker-release.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
       - name: Set up stable Rust
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -37,7 +147,19 @@ jobs:
       - name: Set up Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platforms;android-36 build-tools;36.0.0 ndk;30.0.16248370
+          packages: |
+            platforms;android-36
+            build-tools;36.0.0
+            ndk;30.0.16248370
+
+      - name: Verify Android SDK and export NDK path
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$ANDROID_HOME/platforms/android-36"
+          test -d "$ANDROID_HOME/build-tools/36.0.0"
+          test -d "$ANDROID_HOME/ndk/30.0.16248370"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
 
       - name: Install Linux build dependencies
         run: |
@@ -47,33 +169,8 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Configure Android release signing
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-              echo "ANDROID_KEYSTORE_BASE64 requires ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD."
-              exit 1
-            fi
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > src-tauri/gen/android/etracker-release.jks
-            cat > src-tauri/gen/android/key.properties <<EOF
-          storeFile=etracker-release.jks
-          storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
-          keyPassword=$ANDROID_KEY_PASSWORD
-          EOF
-          fi
-
       - name: Build Android ARM64 release APK
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
-        run: npm run tauri -- android build --release --target aarch64 --apk --ci
+        run: npm run tauri -- android build --target aarch64 --apk --ci
 
       - name: Retain Android APK
         uses: actions/upload-artifact@v4
@@ -83,11 +180,56 @@ jobs:
           if-no-files-found: error
           retention-days: 14
   build-windows-installers:
-    name: Build signed Windows x64 packages
+    name: Build Windows x64 packages
     runs-on: windows-latest
+    needs: [validate-release, create-release-draft]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
+      - name: Import Authenticode signing certificate
+        id: windows-signing
+        shell: pwsh
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:WINDOWS_CERTIFICATE_PASSWORD)) {
+            throw 'Windows Authenticode signing requires WINDOWS_CERTIFICATE_BASE64 and WINDOWS_CERTIFICATE_PASSWORD GitHub Actions secrets.'
+          }
+
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'etracker-authenticode.pfx'
+          $configPath = Join-Path $env:RUNNER_TEMP 'tauri-windows-signing.json'
+          try {
+            $certificateBytes = [Convert]::FromBase64String($env:WINDOWS_CERTIFICATE_BASE64)
+            [IO.File]::WriteAllBytes($certificatePath, $certificateBytes)
+            $password = ConvertTo-SecureString $env:WINDOWS_CERTIFICATE_PASSWORD -AsPlainText -Force
+            $certificates = @(Import-PfxCertificate -FilePath $certificatePath -CertStoreLocation Cert:\CurrentUser\My -Password $password)
+            $certificate = $certificates | Where-Object { $_.HasPrivateKey } | Select-Object -First 1
+            if (-not $certificate) {
+              throw 'The PFX does not contain a certificate with an available private key.'
+            }
+            if ($certificate.NotAfter -le (Get-Date)) {
+              throw 'The Authenticode certificate has expired.'
+            }
+
+            $config = @{
+              bundle = @{
+                windows = @{
+                  certificateThumbprint = $certificate.Thumbprint
+                  digestAlgorithm = 'sha256'
+                  timestampUrl = 'http://timestamp.digicert.com'
+                }
+              }
+            } | ConvertTo-Json -Depth 4
+            Set-Content -Path $configPath -Value $config -Encoding Ascii
+            "thumbprint=$($certificate.Thumbprint)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } finally {
+            if (Test-Path $certificatePath) {
+              Remove-Item $certificatePath -Force
+            }
+          }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -109,16 +251,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Build signed installers and stage release assets
+      - name: Build and stage Authenticode-signed installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: --bundles msi,nsis
-          tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('ETracker {0}', github.ref_name) || '' }}
+          args: --bundles msi,nsis --config ${{ runner.temp }}/tauri-windows-signing.json
+          tagName: ${{ github.ref_name }}
+          releaseName: ${{ format('ETracker {0}', github.ref_name) }}
           releaseBody: "ETracker Windows x64 installers, Linux x64 packages, Android ARM64 APK, and signed updater files. Review this draft before publishing it."
           releaseDraft: true
           prerelease: false
@@ -126,9 +268,41 @@ jobs:
           updaterJsonPreferNsis: true
           uploadWorkflowArtifacts: true
 
+      - name: Verify Authenticode signatures
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
+        run: |
+          $installers = @(
+            Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter '*.exe' -File
+            Get-ChildItem 'src-tauri/target/release/bundle/msi' -Filter '*.msi' -File
+          )
+          if ($installers.Count -lt 2) {
+            throw 'Expected both NSIS and MSI installers to verify.'
+          }
+
+          foreach ($installer in $installers) {
+            $signature = Get-AuthenticodeSignature -FilePath $installer.FullName
+            if ($signature.Status -ne 'Valid' -or
+                $signature.SignerCertificate.Thumbprint -ne $env:WINDOWS_SIGNING_THUMBPRINT) {
+              throw "Authenticode signature is invalid or unexpected for $($installer.Name)."
+            }
+          }
+
+      - name: Remove Authenticode certificate from runner
+        if: always()
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_THUMBPRINT: ${{ steps.windows-signing.outputs.thumbprint }}
+        run: |
+          if ($env:WINDOWS_SIGNING_THUMBPRINT) {
+            Remove-Item "Cert:\CurrentUser\My\$env:WINDOWS_SIGNING_THUMBPRINT" -ErrorAction SilentlyContinue
+          }
+
   build-linux-packages:
     name: Build Linux x64 packages
     runs-on: ubuntu-22.04
+    needs: validate-release
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -171,7 +345,7 @@ jobs:
   publish-linux-packages:
     name: Add Linux packages to draft release
     runs-on: ubuntu-22.04
-    needs: [build-windows-installers, build-linux-packages, build-android-packages]
+    needs: [create-release-draft, build-linux-packages]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
       - name: Check out source
@@ -183,27 +357,129 @@ jobs:
           name: linux-packages
           path: linux-packages
 
+      - name: Upload Linux packages to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" linux-packages/deb/*.deb linux-packages/deb/*.deb.sig linux-packages/appimage/*.AppImage linux-packages/appimage/*.AppImage.sig --clobber
+
+  merge-linux-updater-manifest:
+    name: Merge Linux updater entries
+    runs-on: ubuntu-22.04
+    needs: [build-windows-installers, publish-linux-packages]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: linux-packages
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Merge Linux updater entries into latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          mkdir release-manifest
+          gh release download "$RELEASE_TAG" --pattern latest.json --dir release-manifest
+          node scripts/merge-linux-updater-manifest.mjs release-manifest/latest.json linux-packages/deb linux-packages/appimage "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+          gh release upload "$RELEASE_TAG" release-manifest/latest.json --clobber
+
+  publish-android-package:
+    name: Add Android APK to draft release
+    runs-on: ubuntu-22.04
+    needs: [create-release-draft, build-android-packages]
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
       - name: Download Android package
         uses: actions/download-artifact@v4
         with:
           name: android-arm64-release
           path: android-packages
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+      - name: Upload Android package to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release upload "$RELEASE_TAG" android-packages/*.apk --clobber
 
-      - name: Upload Linux packages to the draft release
+  verify-release-assets:
+    name: Verify release assets and updater manifest
+    runs-on: ubuntu-22.04
+    needs:
+      - validate-release
+      - create-release-draft
+      - build-windows-installers
+      - build-linux-packages
+      - build-android-packages
+      - publish-linux-packages
+      - publish-android-package
+      - merge-linux-updater-manifest
+    if: always() && startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Verify all release stages completed
+        env:
+          VALIDATE_RESULT: ${{ needs.validate-release.result }}
+          WINDOWS_RESULT: ${{ needs.build-windows-installers.result }}
+          LINUX_RESULT: ${{ needs.build-linux-packages.result }}
+          ANDROID_RESULT: ${{ needs.build-android-packages.result }}
+          DRAFT_RESULT: ${{ needs.create-release-draft.result }}
+          PUBLISH_LINUX_RESULT: ${{ needs.publish-linux-packages.result }}
+          PUBLISH_ANDROID_RESULT: ${{ needs.publish-android-package.result }}
+          MERGE_MANIFEST_RESULT: ${{ needs.merge-linux-updater-manifest.result }}
+        run: |
+          set -euo pipefail
+          failed=0
+          for stage in \
+            "release validation:$VALIDATE_RESULT" \
+            "Windows build:$WINDOWS_RESULT" \
+            "Linux build:$LINUX_RESULT" \
+            "Android build:$ANDROID_RESULT" \
+            "draft release:$DRAFT_RESULT" \
+            "Linux publish:$PUBLISH_LINUX_RESULT" \
+            "Android publish:$PUBLISH_ANDROID_RESULT" \
+            "Linux updater manifest:$MERGE_MANIFEST_RESULT"; do
+            name="${stage%%:*}"
+            result="${stage#*:}"
+            if [[ "$result" != success ]]; then
+              echo "::error::$name did not complete successfully (result: $result)."
+              failed=1
+            fi
+          done
+          if [[ "$failed" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Verify required assets and updater manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          gh release upload "$RELEASE_TAG" android-packages/*.apk --clobber
-          gh release upload "$RELEASE_TAG" linux-packages/deb/*.deb linux-packages/deb/*.deb.sig linux-packages/appimage/*.AppImage linux-packages/appimage/*.AppImage.sig --clobber
+          set -euo pipefail
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
+          for suffix in .exe .exe.sig .msi .msi.sig .deb .deb.sig .appimage .appimage.sig .apk latest.json; do
+            if ! jq -e --arg suffix "$suffix" 'any(.assets[]; (.name | ascii_downcase | endswith($suffix)))' <<< "$release" >/dev/null; then
+              echo "::error::Release $RELEASE_TAG is missing a required asset ending in $suffix."
+              exit 1
+            fi
+          done
 
-          mkdir release-manifest
-          gh release download "$RELEASE_TAG" --pattern latest.json --dir release-manifest
-          node scripts/merge-linux-updater-manifest.mjs release-manifest/latest.json linux-packages/deb linux-packages/appimage "$GITHUB_REPOSITORY" "$RELEASE_TAG"
-          gh release upload "$RELEASE_TAG" release-manifest/latest.json --clobber
+          manifest_dir="$RUNNER_TEMP/release-manifest"
+          mkdir -p "$manifest_dir"
+          gh release download "$RELEASE_TAG" --pattern latest.json --dir "$manifest_dir"
+          jq -e '
+            .platforms as $platforms |
+            ([$platforms | keys[] | select(startswith("windows-x86_64"))] | length > 0) and
+            ($platforms | has("linux-x86_64-deb")) and
+            ($platforms | has("linux-x86_64-appimage"))
+          ' "$manifest_dir/latest.json" >/dev/null

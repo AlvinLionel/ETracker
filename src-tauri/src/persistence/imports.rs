@@ -1,7 +1,7 @@
 use crate::{
     application::imports::{
-        AppliedImportCategorySuggestion, CsvImportMapping, ImportCategorySuggestion, ImportError,
-        ImportCategorySuggestionTransaction, ImportReconciliation, ImportRepository,
+        AppliedImportCategorySuggestion, CsvImportMapping, ImportCategorySuggestion,
+        ImportCategorySuggestionTransaction, ImportError, ImportReconciliation, ImportRepository,
         MAX_SOURCE_FILE_BYTES, MAX_WORKBOOK_EXPANDED_BYTES, NewImportBatch,
         StagedCategoryAllocation, detect_csv_delimiter,
     },
@@ -4485,7 +4485,11 @@ mod tests {
         assert_eq!(review_rows.len(), 3);
         assert!(review_rows.iter().all(|row| row.account_name == "Main"));
         assert!(review_rows.iter().all(|row| row.currency_code == "KES"));
-        assert!(review_rows.iter().all(|row| row.description.contains("Green Valley Hotel")));
+        assert!(
+            review_rows
+                .iter()
+                .all(|row| row.description.contains("Green Valley Hotel"))
+        );
         assert!(
             !suggestions
                 .iter()

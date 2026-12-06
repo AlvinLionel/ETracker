@@ -149,7 +149,7 @@ Build configuration must prevent accidental use of test settings in production r
 
 ### 4.1 Packaging
 
-Tauri builds Windows x64 MSI and NSIS setup packages plus Linux x64 `.deb` and AppImage packages. For the 0.1.x preview, MSI is the primary managed-install option and NSIS is an alternative on Windows. The tagged release workflow merges signed Linux `.deb` and AppImage updater entries into the Windows update manifest and attaches both packages to the same draft release. After a Linux update installs, ETracker asks the user to close and reopen the app. A pushed `v*` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). Linux update installation remains unverified on a Linux desktop.
+The tagged release workflow builds Windows x64 MSI and NSIS installers, Linux x64 `.deb` and AppImage packages, and a signed Android ARM64 APK. It verifies that the release tag matches the npm, Cargo, and Tauri versions, and checks the draft assets and updater manifest before the draft is considered complete. Linux and Android assets are attached independently, so an Android build failure does not prevent Linux packages from being retained and attached. A pushed `vMAJOR.MINOR.PATCH` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). After a Linux update installs, ETracker asks the user to close and reopen the app. Linux update installation remains unverified on a Linux desktop.
 
 ### 4.2 Installation Requirements
 
@@ -295,9 +295,9 @@ A verified backup may be required before restoring an earlier database state.
 
 ### 6.5 Signed desktop updates
 
-The desktop app checks the latest published GitHub release at startup. A failed or offline check is silent and does not block local work. When a newer signed version exists, the user may install and restart from the in-app notice or defer it. Tauri verifies the update signature before installation. Windows updater packages use MSI and NSIS; the Tauri release action publishes a draft containing the signed assets and `latest.json`.
+The desktop app checks the latest published GitHub release at startup. A failed or offline check is silent and does not block local work. When a newer signed version exists, the user may install and restart from the in-app notice or defer it. Tauri verifies the update signature before installation. Windows updater packages use MSI and NSIS. The release workflow creates a reviewable draft, attaches the Linux packages and Android APK, and verifies the required installer assets and Linux/Windows entries in `latest.json`; draft and prerelease assets are not discoverable through the app's latest-published-release endpoint.
 
-Before a release build, configure the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` from the generated local key; its passphrase is blank, so the workflow password variable may remain unset. Keep a protected backup of the private key; the public key is embedded in the app and must remain stable for subsequent updates. Review and publish the draft release to make the version discoverable. Tags must follow `vMAJOR.MINOR.PATCH`, and the app version must be increased for each update. Existing installations built before updater support need one manual installation of an updater-enabled build before they can detect later releases. Updates must preserve the app-data directory and database.
+Before a release build, configure the GitHub Actions secret `TAURI_SIGNING_PRIVATE_KEY` from the generated local key; its passphrase is blank, so the workflow password variable may remain unset. Windows Authenticode signing requires a code-signing PFX in `WINDOWS_CERTIFICATE_BASE64` and its password in `WINDOWS_CERTIFICATE_PASSWORD`. Android release builds require `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`. Keep signing keys outside the repository and retain protected backups; the desktop updater public key is embedded in the app and must remain stable for subsequent updates. Review and publish a complete draft release to make the version discoverable. Tags must follow `vMAJOR.MINOR.PATCH` and match the npm, Cargo, and Tauri app versions. Existing installations built before updater support need one manual installation of an updater-enabled build before they can detect later releases. Updates must preserve the app-data directory and database.
 
 ---
 
@@ -804,11 +804,11 @@ As of 8 November 2026:
 | x64 MSI and NSIS installer packages | Built; manual install/upgrade verification pending |
 | Database migrations | Implemented and tested |
 | Encrypted backup and restoration | Implemented and automated tests pass; manual desktop verification pending |
-| CI pipeline | Implemented for Windows: formatting, frontend tests/build and Rust tests; first hosted run pending |
+| CI pipeline | Hosted Windows and Linux jobs run formatting, frontend tests/build and Rust tests; final cross-platform release packaging is validated separately |
 | First preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
-| Installer workflow | Configured to build signed MSI/NSIS update files and create a draft release; signing secrets and first hosted run pending |
+| Installer workflow | Latest hosted Windows and Linux builds succeeded; Android failed on an unsupported CLI flag, and workflow fixes await a new run. Configure the required Windows PFX secrets before that run |
 | Installation on this development profile | Not attempted because this machine already has data under the production app identifier; avoid replacing the existing local profile |
-| Stable release | Not produced; signed install/upgrade, native file prompts, Windows 11 clean-profile checks and offline smoke checks remain |
+| Stable release | v0.2.1 is published but missing Linux `.deb` and AppImage assets; signed install/upgrade, native file prompts, Windows 11 clean-profile checks and offline smoke checks remain |
 
 ---
 
