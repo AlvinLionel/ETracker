@@ -214,7 +214,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-arm64-release
-          path: src-tauri/gen/android/app/build/outputs/apk/arm64/release/*.apk
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/release/*.apk
           if-no-files-found: error
           retention-days: 14
   build-windows-installers:
