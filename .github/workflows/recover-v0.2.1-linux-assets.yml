@@ -79,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t assets < "$RUNNER_TEMP/missing-assets.txt"
-          gh release upload "$RELEASE_TAG" "${assets[@]}"
+          gh release upload "$RELEASE_TAG" "${assets[@]}" --repo "$GITHUB_REPOSITORY"
 
       - name: Verify all Linux assets are attached
         env:
