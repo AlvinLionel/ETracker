@@ -113,13 +113,16 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
     await element.click();
   }
 
-  async function createAccount(name, type) {
+  async function createAccount(name, type, customType) {
     await navigateTo("Accounts");
     await driver.wait(until.elementLocated(By.xpath("//h1[normalize-space()='Accounts & Balance Portfolio']")), 15_000);
     const addAccountButton = await driver.findElements(By.xpath("//button[contains(normalize-space(.), 'New account')]"));
     await addAccountButton[0].click();
     await driver.findElement(By.id("account-name")).sendKeys(name);
     await new Select(await driver.findElement(By.id("account-type"))).selectByValue(type);
+    if (type === "other") {
+      await driver.findElement(By.id("account-type-detail")).sendKeys(customType);
+    }
     await driver.findElement(By.xpath("//div[@role='dialog']//button[normalize-space()='Create account']")).click();
     await driver.wait(until.elementLocated(By.xpath(`//main//*[normalize-space()='${name}']`)), 15_000).catch(async (error) => {
       throw new Error(`${error.message}; accounts screen: ${await driver.findElement(By.css("main")).getText()}`);
@@ -136,7 +139,7 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
   }
 
   await createAccount(checking, "bank");
-  await createAccount(savings, "cash");
+  await createAccount(savings, "other", "Savings wallet");
   const importedAccount = `E2E Imported Wallet ${suffix}`;
   await writeFile(accountListPath, `Account Name,Account Number,Type,Institution,Opening Balance,Opening Date,Currency\n${checking},123456789012,bank,,,,KES\n${importedAccount},987654321098,mobile money,M-Pesa,12.50,2026-11-01,KES\n`, "utf8");
   await navigateTo("Accounts");
