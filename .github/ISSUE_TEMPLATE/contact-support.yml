@@ -23,9 +23,9 @@ body:
   - type: input
     id: app_version
     attributes:
-      label: ETracker version
-      description: Find the version in Settings → About.
-      placeholder: e.g. 0.1.0
+      label: ETracker version (optional)
+      description: In ETracker, open Settings → Diagnostics and choose “Save support report”. Find app_version in the downloaded JSON, or leave this blank if unavailable.
+      placeholder: e.g. 0.2.2
     validations:
       required: false
   - type: dropdown

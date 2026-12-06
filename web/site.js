@@ -2,12 +2,11 @@ const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 
 // Theme
-const themeButton = $("#theme-toggle"), themeLabel = $("#theme-label"), themeColor = $('meta[name="theme-color"]');
+const themeButton = $("#theme-toggle"), themeColor = $('meta[name="theme-color"]');
 const applyTheme = theme => {
   const light = theme === "light";
   document.documentElement.dataset.theme = light ? "light" : "dark";
   themeButton?.setAttribute("aria-label", `Switch to ${light ? "dark" : "light"} theme`);
-  if (themeLabel) themeLabel.textContent = light ? "Dark mode" : "Light mode";
   if (themeColor) themeColor.content = light ? "#f7f7f2" : "#101116";
 };
 if (themeButton) {

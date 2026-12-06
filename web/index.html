@@ -30,10 +30,11 @@
   <header class="top">
     <a class="brand" href="#top" aria-label="ETracker home"><img src="./icon.svg" alt="" width="30"
         height="30" />ETracker</a>
-    <button class="menu" aria-expanded="false" aria-controls="nav"
-      aria-label="Open navigation"><span></span><span></span></button>
     <nav id="nav" aria-label="Main navigation">
       <a href="#how">How it works</a><a href="#privacy">Privacy</a><a href="#first-use">Getting started</a><a href="#faq">FAQ</a>
+      <a class="btn btn-sm" href="#install">Download</a>
+    </nav>
+    <div class="header-controls">
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light theme">
         <svg class="sun" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.7" />
@@ -43,9 +44,11 @@
         </svg><svg class="moon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M20.2 15.1A8.5 8.5 0 0 1 8.9 3.8 8.6 8.6 0 1 0 20.2 15.1Z" stroke="currentColor" stroke-width="1.7"
             stroke-linejoin="round" />
-        </svg><span id="theme-label">Light mode</span></button>
-      <a class="btn btn-sm" href="#install">Download</a>
-    </nav>
+        </svg>
+      </button>
+      <button class="menu" aria-expanded="false" aria-controls="nav"
+        aria-label="Open navigation"><span></span><span></span></button>
+    </div>
   </header>
 
   <main id="main">
