@@ -1,0 +1,97 @@
+name: Recover v0.2.1 Linux release assets
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/recover-v0.2.1-linux-assets.yml
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: recover-v0.2.1-linux-assets
+  cancel-in-progress: false
+
+jobs:
+  recover-linux-assets:
+    name: Attach retained Linux packages
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download retained Linux package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-packages
+          path: linux-packages
+          repository: ${{ github.repository }}
+          run-id: 47054755563
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify the published release and package files
+        id: assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v0.2.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+
+          assets=(
+            linux-packages/deb/*.deb
+            linux-packages/deb/*.deb.sig
+            linux-packages/appimage/*.AppImage
+            linux-packages/appimage/*.AppImage.sig
+          )
+          if [[ ${#assets[@]} -ne 4 ]]; then
+            echo "::error::Expected one Debian package, one Debian updater signature, one AppImage, and one AppImage updater signature; found ${#assets[@]} files."
+            exit 1
+          fi
+
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
+          if ! jq -e '.draft == false and .prerelease == false' <<< "$release" >/dev/null; then
+            echo "::error::Refusing to modify a draft or prerelease."
+            exit 1
+          fi
+
+          missing=()
+          for asset in "${assets[@]}"; do
+            name="${asset##*/}"
+            if jq -e --arg name "$name" 'any(.assets[]; .name == $name)' <<< "$release" >/dev/null; then
+              echo "Already present: $name"
+            else
+              missing+=("$asset")
+            fi
+          done
+          printf '%s\n' "${missing[@]}" > "$RUNNER_TEMP/missing-assets.txt"
+          echo "count=${#missing[@]}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload missing Linux assets
+        if: steps.assets.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v0.2.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t assets < "$RUNNER_TEMP/missing-assets.txt"
+          gh release upload "$RELEASE_TAG" "${assets[@]}"
+
+      - name: Verify all Linux assets are attached
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: v0.2.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG")"
+          for suffix in .deb .deb.sig .appimage .appimage.sig; do
+            if ! jq -e --arg suffix "$suffix" 'any(.assets[]; (.name | ascii_downcase | endswith($suffix)))' <<< "$release" >/dev/null; then
+              echo "::error::Release $RELEASE_TAG is still missing an asset ending in $suffix."
+              exit 1
+            fi
+          done
