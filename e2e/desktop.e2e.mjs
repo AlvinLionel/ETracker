@@ -134,6 +134,7 @@ test("creates isolated accounts, posts income and transfers with a separate fee"
     await driver.wait(until.elementLocated(By.xpath("//h1[normalize-space()='Categories']")), 15_000);
     await driver.findElement(By.css("input[aria-label='Category name']")).sendKeys(name);
     await new Select(await driver.findElement(By.css("select[aria-label='Category type']"))).selectByValue("expense");
+    await driver.findElement(By.css("input[aria-label='Identifying phrases']")).sendKeys(`${name} merchant`);
     await driver.findElement(By.xpath("//button[normalize-space()='Add category']")).click();
     await driver.wait(until.elementLocated(By.xpath(`//li[.//span[normalize-space()='${name}']]`)), 15_000);
   }
