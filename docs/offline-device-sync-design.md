@@ -80,6 +80,24 @@ Two devices may already contain independent data and may not share a prior sync 
 
 For later sessions, compare changes since the last acknowledged sync state. Where both devices changed the same record, show relevant values side by side and let the user resolve conflicts field by field where the domain permits it. Delete-versus-edit conflicts require an explicit keep-or-delete decision. Domain invariants take precedence over a generic field merge; for example, a transaction's amount, account, allocations, and ledger entries must remain financially consistent.
 
+### Conflict-resolution rules to implement
+
+These are proposed defaults derived from the approved field-level review direction. They require domain-specific implementation and tests before release.
+
+| Change pattern | Proposed handling |
+|---|---|
+| An entity changed on only one device since the last common sync state | Offer that version to the other device without asking the user to resolve a conflict. |
+| Both devices changed different, independent fields | Merge the fields only if the resulting entity and all dependent records pass domain validation; show the combined result in the review. |
+| Both devices changed the same field to the same value | Treat as already converged; do not create a conflict. |
+| Both devices changed the same field to different values | Show both values and require a user choice. Never use timestamps or device priority to silently choose. |
+| A supported lifecycle deletion/archive/void/cancel/discard on one side conflicts with an edit on the other | Show the lifecycle action and edited version together; require an explicit keep, restore where supported, or remove/archive choice. Explain when a choice is unavailable because references or ledger rules prohibit it. |
+| Related financial fields or dependent records changed concurrently | Present and resolve as a domain-valid group. For example, transaction amount, currency, account entries, category allocations, reversal/refund links, and audit history cannot be independently combined into an invalid ledger state. |
+| A transaction-like financial activity exists on both sides but identities differ | Show duplicate-detection hints as review information only. Keep both unless the user explicitly confirms they are the same and the application can safely reconcile their audit and import provenance. |
+| An immutable finalized statement import is revised on one side | Preserve the existing finalized batch and its revision relationship. Do not overwrite it with the other device's stale copy; resolve competing revisions as a batch-level conflict. |
+| Two changes add equivalent categories, accounts, budgets, or subscriptions under different IDs | Do not merge based on matching labels or values automatically. Offer a user-confirmed mapping, then validate and update all references consistently. |
+
+If a chosen resolution violates a foreign key, ledger balance, uniqueness rule, or other domain invariant, reject the proposed full change set and explain what must be resolved. Do not partially apply the otherwise valid records.
+
 ## 7. Transfer protection and local storage
 
 The QR code is a temporary pairing/bootstrap mechanism, not a long-lived credential. The transfer must authenticate the paired session and protect financial data and statement files in transit. Exact cryptographic protocol selection requires security review before implementation.
