@@ -71,6 +71,7 @@ const setDownloadStatus = (message, state) => {
 const downloadPanels = {
   windows: $("#windows-downloads"),
   linux: $("#linux-downloads"),
+  android: $("#android-downloads"),
 };
 $$('input[name="download-os"]').forEach(choice => {
   choice.addEventListener("change", () => {
@@ -85,6 +86,7 @@ const installers = {
   msi: { label: "Windows installer", suffix: /\.msi$/i },
   deb: { label: "Linux .deb package", suffix: /\.deb$/i },
   appimage: { label: "Linux AppImage", suffix: /\.AppImage$/i },
+  apk: { label: "Android APK", suffix: /\.apk$/i },
 };
 $(".install-dl")?.addEventListener("click", async event => {
   const button = event.target.closest("button[data-installer]");

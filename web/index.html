@@ -62,12 +62,12 @@
             <span>in good order.</span>
           </span>
         </h1>
-        <p class="lede">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your computer.</p>
+        <p class="lede">Import a statement. Check each transaction. Build a monthly plan from the numbers you trust. ETracker keeps that work together on your device.</p>
         <div class="actions">
           <a class="btn" href="#install">Download ETracker <span class="arr" aria-hidden="true">↓</span></a>
           <a class="link" href="#how">See how it works</a>
         </div>
-        <p class="meta">Windows and Linux · Free</p>
+        <p class="meta">Windows, Linux and Android · Free</p>
         <figure class="ledger-flow" aria-hidden="true">
           <svg viewBox="0 0 390 88" role="presentation">
             <rect class="flow-frame" x=".5" y=".5" width="389" height="87" rx="4" />
@@ -168,8 +168,7 @@
     <section class="privacy" id="privacy">
       <h2 class="rv">Your ledger stays on your device.</h2>
       <div class="rv" style="--d:.1s">
-        <p>ETracker is designed to work locally on your computer. Your financial ledger is stored on your device
-          and protected with encryption.</p>
+        <p>ETracker is designed to work locally, storing your encrypted financial ledger on your device.</p>
         <dl>
           <div>
             <dt>Storage</dt>
@@ -204,6 +203,7 @@
           <div class="os-options">
             <label class="os-option"><input type="radio" name="download-os" value="windows"><span><b>Windows</b><small>Windows 10/11 · x64</small></span></label>
             <label class="os-option"><input type="radio" name="download-os" value="linux"><span><b>Linux</b><small>Debian/Ubuntu or AppImage · x64</small></span></label>
+            <label class="os-option"><input type="radio" name="download-os" value="android"><span><b>Android</b><small>Android 7+ · ARM64</small></span></label>
           </div>
         </fieldset>
         <p class="os-prompt" id="os-prompt">Select your operating system to see the available installers.</p>
@@ -227,14 +227,19 @@
           <button class="dl installer-option" type="button" data-installer="appimage"><span><b>AppImage</b><small>Other compatible Linux desktops · x64</small></span><span class="arr" aria-hidden="true">↓</span></button>
           <a class="link linux-guide" href="./linux.html">Linux installation guide ↗</a>
         </section>
+        <section class="download-platform" id="android-downloads" aria-labelledby="android-download-title" hidden>
+          <div class="platform-heading"><h3 id="android-download-title">Android</h3><span class="meta">ARM64 · APK</span></div>
+          <p class="platform-note">Download the APK on your Android device, open it from Downloads, and follow the install prompts. If asked, allow your browser or file manager to install unknown apps; the setting name varies by device. This is a direct APK install, not a Play Store install.</p>
+          <button class="dl dl-main installer-option" type="button" data-installer="apk"><span><b>Download Android APK</b><small>Android 7+ · ARM64</small></span><span class="arr" aria-hidden="true">↓</span></button>
+        </section>
         <p class="download-status" id="download-status" role="status" aria-live="polite"></p>
         <a class="link" href="https://github.com/AlvinLionel/ETracker/releases/latest">Release notes and all downloads
           ↗</a>
       </div>
       <ol class="after rv">
-        <li><b>Download</b>Choose the package for your computer above.</li>
-        <li><b>Install</b>Follow the setup prompts, package-manager instructions or Linux guide.</li>
-        <li><b>Set up your ledger</b>Create a financial account, then import a statement. Records stay on this computer.</li>
+        <li><b>Download</b>Choose the package for your device above.</li>
+        <li><b>Install</b>Follow the setup prompts, Android APK instructions, or Linux guide.</li>
+        <li><b>Set up your ledger</b>Create a financial account, then import a statement. Records stay on this device.</li>
         <li><b>Back up</b>In Settings, make an encrypted backup and keep the passphrase safe.</li>
       </ol>
       <a class="link guide" href="#first-use">Read the getting-started guide ↓</a>
@@ -244,7 +249,7 @@
       <div class="first-use-heading">
         <p class="meta">A calm start</p>
         <h2 id="first-use-title">From setup to first forecast.</h2>
-        <p>There’s no online account to sign up for. ETracker keeps your ledger on this computer. To bring in a statement, first create the local financial account it belongs to, then review what gets added.</p>
+        <p>There’s no online account to sign up for. ETracker keeps your ledger on this device. To bring in a statement, first create the local financial account it belongs to, then review what gets added.</p>
       </div>
       <ol class="first-use-steps">
         <li>
@@ -278,7 +283,7 @@
           <p>Open <b>Insights → Forecasting</b>, choose a currency and forecast horizon, then select <b>Generate forecast</b>. It uses completed history, active subscriptions, and saved budget context. Check the history coverage and confidence; forecasts are estimates and do not change your ledger.</p>
         </li>
       </ol>
-      <p class="first-use-note">Your ledger stays on this computer. ETracker does not connect to your bank or M-PESA automatically. For a useful forecast, import and review enough history first.</p>
+      <p class="first-use-note">Your ledger stays on this device. ETracker does not connect to your bank or M-PESA automatically. For a useful forecast, import and review enough history first.</p>
     </section>
 
     <section class="faq" id="faq">
@@ -296,7 +301,7 @@
         </details>
         <details>
           <summary>What happens to my financial data?</summary>
-          <p>Your ledger is stored locally in an encrypted database in your computer profile. ETracker does not upload
+          <p>Your ledger is stored locally in an encrypted database on your device. ETracker does not upload
             your transactions to a server. Backups are encrypted with a passphrase you choose.</p>
         </details>
         <details>
@@ -310,8 +315,8 @@
             notes and package details.</p>
         </details>
         <details>
-          <summary>Can I use the app on another computer?</summary>
-          <p>Install ETracker on the other computer and restore an encrypted backup. Keep your backup passphrase safe;
+          <summary>Can I use the app on another device?</summary>
+          <p>Install ETracker on another supported device and restore an encrypted backup. Keep your backup passphrase safe;
             it cannot be recovered by ETracker.</p>
         </details>
       </div>
