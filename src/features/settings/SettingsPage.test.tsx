@@ -4,6 +4,7 @@ import SettingsPage from "./SettingsPage";
 
 const invoke = vi.fn();
 const fileDialog = vi.hoisted(() => ({ save: vi.fn(), writeFile: vi.fn() }));
+const openerMocks = vi.hoisted(() => ({ openUrl: vi.fn() }));
 const notificationMocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   isPermissionGranted: vi.fn(),
@@ -14,6 +15,7 @@ const notificationMocks = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({ save: fileDialog.save }));
 vi.mock("@tauri-apps/plugin-fs", () => ({ writeFile: fileDialog.writeFile }));
+vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: openerMocks.openUrl }));
 vi.mock("@tauri-apps/plugin-notification", () => ({
   ...notificationMocks,
   Schedule: { at: (date: Date) => ({ at: { date } }) },
@@ -30,6 +32,7 @@ describe("SettingsPage", () => {
     notificationMocks.sendNotification.mockReset();
     fileDialog.save.mockReset().mockResolvedValue("C:\\Users\\Test\\ETracker_backup.etracker-backup");
     fileDialog.writeFile.mockReset().mockResolvedValue(undefined);
+    openerMocks.openUrl.mockReset().mockResolvedValue(undefined);
     invoke.mockImplementation((command: string) => command === "get_user_preferences"
       ? Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard" })
       : command === "list_subscriptions" ? Promise.resolve([
@@ -60,6 +63,14 @@ describe("SettingsPage", () => {
       },
     }));
     expect(await screen.findByRole("status")).toHaveTextContent("Android payment reminders are up to date.");
+  });
+
+  it("opens the website support section from Configuration", async () => {
+    render(<SettingsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Report an issue" }));
+
+    await waitFor(() => expect(openerMocks.openUrl).toHaveBeenCalledWith("https://alvinlionel.github.io/ETracker/#contact"));
   });
 
   it("lists active upcoming payments and persists reminder preferences", async () => {

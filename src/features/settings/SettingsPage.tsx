@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { applyAppearancePreferences } from "./theme";
 import { PanelCard } from "../../shared/ui/PanelCard";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { saveTextFile } from "../../shared/saveTextFile";
+import { SUPPORT_URL } from "../../shared/support";
 import {
   isAndroidNotificationPlatform,
   requestAndroidSubscriptionNotificationPermission,
   syncAndroidSubscriptionNotifications,
 } from "../../shared/androidSubscriptionNotifications";
-import { Bell, FileText, HardDrive, Palette } from "lucide-react";
+import { Bell, ExternalLink, FileText, HardDrive, Palette } from "lucide-react";
 
 type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
 type Subscription = { id: string; name: string; amount_minor: number; currency_code: string; frequency: string; next_due_date: string; status: string };
@@ -36,6 +38,7 @@ export default function SettingsPage() {
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [supportOpenError, setSupportOpenError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [backupPassphrase, setBackupPassphrase] = useState("");
   const [backupConfirmation, setBackupConfirmation] = useState("");
@@ -221,6 +224,16 @@ export default function SettingsPage() {
     }
   }
 
+  async function reportIssue() {
+    setSupportOpenError(false);
+    try {
+      await openUrl(SUPPORT_URL);
+    } catch (reason) {
+      console.error("Failed to open the support page:", reason);
+      setSupportOpenError(true);
+    }
+  }
+
   return <section className="settings-screen space-y-5">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="workspace-accent font-mono text-xs font-semibold uppercase tracking-[0.1em]">System / Preferences · Local data</p><h1 className="mt-1 text-3xl font-semibold tracking-tight">Application settings</h1><p className="workspace-muted mt-2 text-sm">Appearance, in-app reminders, encrypted backups, and support diagnostics.</p></div><button type="button" disabled={saving || resetBusy} onClick={save} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save changes"}</button></header>
     {error && <p role="alert" className="text-sm text-rose-700">{error}</p>}{message && <p role="status" className="text-sm text-emerald-800">{message}</p>}
@@ -228,6 +241,13 @@ export default function SettingsPage() {
       <nav aria-label="Settings sections" className="settings-index h-fit rounded-lg border border-slate-200 bg-white p-3 lg:sticky lg:top-4">
         <p className="px-2 py-2 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-slate-500">Configuration</p>
         <div className="space-y-1">{settingsSections.map(({ label, target, icon: Icon }) => <button key={label} type="button" aria-current={activeSection === label ? "location" : undefined} onClick={() => { setActiveSection(label); scrollToSettingsSection(target); }} className={`settings-index-link flex min-h-10 w-full items-center gap-3 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-slate-600 ${activeSection === label ? "settings-index-link-active" : ""}`}><Icon size={16} aria-hidden="true"/><span>{label}</span></button>)}</div>
+        <div className="mt-4 border-t border-slate-200 px-2 pt-3">
+          <button type="button" onClick={() => void reportIssue()} className="flex min-h-10 w-full items-center gap-2 rounded-sm px-1 text-left text-sm font-medium text-emerald-800 hover:bg-emerald-50">
+            <ExternalLink size={15} aria-hidden="true" />
+            <span>Report an issue</span>
+          </button>
+          {supportOpenError && <p role="alert" className="mt-2 text-xs text-rose-700">Could not open the support page. Visit {SUPPORT_URL}</p>}
+        </div>
         <div className="mt-4 border-t border-slate-200 px-2 pt-3"><p className="text-xs font-semibold">Local workspace</p><p className="workspace-muted mt-1 text-xs">Backup files are saved where you choose.</p></div>
       </nav>
       <div className="settings-content min-w-0 space-y-5">

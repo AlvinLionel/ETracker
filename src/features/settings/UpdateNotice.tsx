@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { isTauri } from "@tauri-apps/api/core";
 import { exit } from "@tauri-apps/api/app";
 import { check, type Update } from "@tauri-apps/plugin-updater";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Download, X } from "lucide-react";
+import { SUPPORT_URL } from "../../shared/support";
 
 export default function UpdateNotice() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [installing, setInstalling] = useState(false);
   const [installed, setInstalled] = useState(false);
-  const [installError, setInstallError] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
+  const [supportError, setSupportError] = useState(false);
   const updateRef = useRef<Update | null>(null);
 
   useEffect(() => {
@@ -38,7 +41,7 @@ export default function UpdateNotice() {
 
   if (installed) {
     return (
-      <section aria-label="Application update" className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:mx-5 lg:mx-6">
+      <section aria-label="Application update" className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:mx-5 lg:mx-6">
         <Download size={17} aria-hidden="true" className="shrink-0" />
         <p className="min-w-0 flex-1"><span className="font-semibold">ETracker {update.version} is installed.</span> Close and reopen ETracker to use the updated version.</p>
         <button type="button" onClick={() => void exit(0)} className="rounded-sm bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900">Close ETracker</button>
@@ -55,26 +58,46 @@ export default function UpdateNotice() {
 
   const install = async () => {
     setInstalling(true);
-    setInstallError(false);
+    setInstallError(null);
     try {
       await update.downloadAndInstall();
       setInstalled(true);
       setInstalling(false);
-    } catch {
-      setInstallError(true);
+    } catch (error) {
+      console.error("Failed to download and install update:", error);
+      const details = error instanceof Error ? error.message : String(error);
+      setInstallError(details || "No error details were provided.");
       setInstalling(false);
     }
   };
 
+  const reportIssue = async () => {
+    setSupportError(false);
+    try {
+      await openUrl(SUPPORT_URL);
+    } catch (error) {
+      console.error("Failed to open the support page:", error);
+      setSupportError(true);
+    }
+  };
+
   return (
-    <section aria-label="Application update" className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 sm:mx-5 lg:mx-6">
+    <section aria-label="Application update" className="mx-3 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 sm:mx-5 lg:mx-6">
       <Download size={17} aria-hidden="true" className="shrink-0" />
       <p className="min-w-0 flex-1">
         <span className="font-semibold">ETracker {update.version} is ready.</span>{" "}
-        {installing ? "Downloading and installing…" : installError ? "The update could not be installed. Check your connection and try again." : "Install it now or keep using this version."}
+        {installing ? "Downloading and installing…" : installError ? "The update could not be installed. Retry or install the latest version manually." : "Install it now or keep using this version."}
       </p>
+      {installError && (
+        <details className="basis-full min-w-0 text-xs">
+          <summary className="cursor-pointer font-medium">Technical details</summary>
+          <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words">{installError}</pre>
+        </details>
+      )}
+      {installError && <button type="button" onClick={() => void reportIssue()} className="rounded-sm border border-emerald-800 px-3 py-2 text-xs font-semibold hover:bg-emerald-100">Report this issue</button>}
+      {supportError && <p role="alert" className="basis-full text-xs">Could not open the support page. Visit {SUPPORT_URL}</p>}
       {!installing && <button type="button" onClick={() => void install()} className="rounded-sm bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900">Install update</button>}
-      {!installing && <button type="button" onClick={dismiss} aria-label="Remind me later" title="Remind me later" className="rounded-sm p-2 text-emerald-900 hover:bg-emerald-100"><X size={16} aria-hidden="true" /></button>}
+      {!installing && <button type="button" onClick={dismiss} aria-label="Remind me later" title="Remind me later" className="rounded-sm p-2 text-emerald-800 hover:bg-emerald-100"><X size={16} aria-hidden="true" /></button>}
       {installing && <span role="status" className="text-xs font-medium">Please keep ETracker open until installation starts.</span>}
     </section>
   );
