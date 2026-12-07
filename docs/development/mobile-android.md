@@ -1,11 +1,17 @@
 # Android development checkpoint
 
-**Status:** ARM64 debug APK packaged; x86_64 emulator ready; x86_64 build paused
-**Updated:** 2 December 2026
+**Status:** Signed ARM64 release APK built in hosted CI and attached to the v0.2.2 draft; physical ARM64 device checks remain
+**Updated:** 7 December 2026
 
 ## Scope and architecture
 
 Android is being added as a Tauri 2 target in `src-tauri/gen/android`. The React/TypeScript UI and Rust application services remain shared with desktop. No new product language or separate backend is introduced. Repository restructuring is unnecessary at this stage. This checkpoint covers an installable Android shell and local-only operation; cross-device/cloud synchronization is a later, separately designed phase. iOS is not part of this milestone.
+
+## Release distribution and installation
+
+The release workflow builds and signs an ARM64 APK using the Android keystore secrets, then uploads it to the selected GitHub release draft. The owner must publish the draft before it appears in the website's latest-release download lookup. The website's Android option downloads the `.apk` from the latest published release. Android users install it directly by opening the downloaded APK and approving the device's “install unknown apps” prompt if shown. This is not a Google Play distribution; Android updates are installed manually from a later published APK, not through the desktop Tauri updater.
+
+The release APK targets Android 7.0 (API 24) and newer and ARM64 devices. GitHub Actions expects `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`; keep the keystore and secret values outside the repository.
 
 ## Implemented in this checkpoint
 
@@ -100,9 +106,9 @@ The emulator cold boot, ADB authorization and x86_64 APK installation are verifi
 - [x] Offline app launch verified with emulator Wi-Fi and mobile data disabled.
 - [ ] Exercise native file picker/import, backup/restore and attachment opening end-to-end on Android; the repository and native URI support are implemented, but emulator WebView automation remains incomplete.
 - [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths. Compact navigation, 639/1023 px CSS breakpoints and horizontally scrollable tables are present, but no physical-device visual audit is complete.
-- [ ] Decide Android distribution/signing and update delivery; desktop Tauri updater behavior is not assumed to apply to Android app distribution.
-- Android releases are packaged as ARM64 APK artifacts. Public Android distribution requires `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` GitHub Actions secrets. The Gradle app uses `key.properties` locally and is unsigned if no release keystore is configured.
-- Android updates are not managed by the desktop Tauri updater endpoint. Choose Play/App Bundle signing and update delivery separately.
+- [x] Direct GitHub Releases APK distribution selected and configured. The hosted release workflow built the signed ARM64 APK and verified its release assets; it uploads to a draft which must be published before public downloads work.
+- [ ] Verify signed release APK installation and upgrade on a physical ARM64 Android device; emulator/debug verification does not replace this check.
+- Android is not currently distributed through Google Play or Android App Bundles. Updates are manual APK installs; the desktop Tauri updater does not manage Android updates.
 - [ ] Design synchronization separately. Never synchronize by copying the encrypted SQLite database between devices.
 
 No generated or temporary test data should be added to production data directories. The Android `.gitignore` excludes Gradle builds, generated web assets/native libraries, local SDK configuration, and signing files while retaining source project files and Gradle wrapper files.

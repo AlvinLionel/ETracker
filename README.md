@@ -2,34 +2,49 @@
 
 **A local-first personal financial management application.**
 
-ETracker is a Windows desktop application designed to help individuals understand, manage and plan their finances. It aims to bring financial accounts, transactions, budgeting, savings, subscriptions and financial insights together in one application.
+ETracker is a local-first personal finance application for Windows and Linux desktops and ARM64 Android devices. It helps individuals understand, manage and plan their finances, bringing financial accounts, transactions, budgeting, savings, subscriptions and financial insights together in one application.
+
+**[Visit the ETracker website](https://alvinlionel.github.io/ETracker/) · [Browse GitHub Releases](https://github.com/AlvinLionel/ETracker/releases)**
 
 Built with a local-first approach, ETracker is designed to keep core financial functionality available offline while prioritizing financial accuracy, data privacy and user control.
 
 ## Project Status
 
-ETracker is a local-first personal finance workspace. It supports accounts, transaction entry and audit history, receipt/document attachments, transfers, statement imports with review and optional balance reconciliation, editable monthly budget plans, savings and subscriptions, analytics, forecasts, encrypted backup and recovery, and light/dark themes. An unresolved statement-balance difference blocks import finalization; statements without balance information can still be imported with reconciliation marked unavailable. CSV, Excel and PDF statements can be staged locally; password-protected PDFs can be unlocked in the import workspace, and image-only pages use bundled offline English OCR. Imported PDF rows remain uncertain until reviewed. A table-aware PDF parser detects transaction rows and amount columns for the supported M-PESA statement layout; other provider formats still require review or mapping.
+ETracker is a local-first personal finance workspace. It supports accounts, transaction entry and audit history, receipt/document attachments, transfers, statement imports with review and optional balance reconciliation, editable monthly budget plans, savings and subscriptions, analytics, forecasts, encrypted backup and recovery, and system/light/dark themes. An unresolved statement-balance difference blocks import finalization; statements without balance information can still be imported with reconciliation marked unavailable. CSV, Excel and PDF statements can be staged locally; password-protected PDFs can be unlocked in the import workspace, and image-only pages use bundled offline English OCR. Imported PDF rows remain uncertain until reviewed. A table-aware PDF parser detects transaction rows and amount columns for the supported M-PESA statement layout; other provider formats still require review or mapping.
 
 Planning includes custom subscription intervals (1–365 days, weeks, months or years) and emergency expense categories. Transfers are created from the transaction form, with transfer-only account and fee fields. Forecasts can be saved as budget templates or exported as CSV. Savings allocation suggestions are previews only: they do not move money or create ledger entries. The month selector sets the month for a new budget; it is not a global date filter.
 
-Savings withdrawals are recorded as expense transactions against a goal's linked account and reduce the goal balance. Voiding or reversing a withdrawal restores the tracked goal balance. The local database is encrypted with SQLCipher using a random key protected by the current Windows user's DPAPI; attachment files use AES-GCM. Encrypted, passphrase-protected backups are the recovery path if the Windows profile or local key is lost. Opening an attachment in an external app creates a temporary decrypted copy, removed at the next app start or through Settings. Physical erasure of old file-system blocks cannot be guaranteed.
+Savings withdrawals are recorded as expense transactions against a goal's linked account and reduce the goal balance. Voiding or reversing a withdrawal restores the tracked goal balance. The local database is encrypted with SQLCipher using a random key protected by the platform's secret store: Windows DPAPI, Linux Secret Service, or Android Keystore. Attachment files use AES-GCM. Encrypted, passphrase-protected backups are the recovery path if the device profile or local key is lost. Opening an attachment in an external app creates a temporary decrypted copy, removed at the next app start or through Settings. Physical erasure of old file-system blocks cannot be guaranteed.
 
 The app also keeps a local, allowlisted diagnostics event history for up to 30 days. A support report can include recent event labels and timestamps, but not financial records or free-form event details; ETracker does not send the report.
+
+ETracker is currently a preview. Release builds target Windows x64, Linux x64 and Android ARM64, but physical-device Android verification and some clean-install, upgrade and native file-flow checks remain open; see [Known Issues](docs/development/known-issues.md).
+
+## Download released builds
+
+The [ETracker website](https://alvinlionel.github.io/ETracker/) links to currently published packages; [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) has the full release history.
+
+- **Windows x64:** MSI or NSIS installer. Windows installers are not Authenticode-signed and may show a security warning.
+- **Linux x64:** `.deb` or AppImage. See the [Linux installation guide](docs/linux-installation.md).
+- **Android ARM64:** signed APK for Android 7.0 (API 24) or newer. This is direct APK distribution, not Google Play. Download it on the device, open it from Downloads, and allow the browser or file manager to install apps from that source if Android prompts. Updates are manual APK installs, not through the desktop updater.
+
+The website resolves downloads from the latest **published** release, not drafts. As of 7 December 2026, v0.2.2 is a draft with the Android APK attached; the APK will appear on the website after that release is published.
 
 ## Technology Stack
 
 | Component | Technology |
 |---|---|
-| Desktop framework | Tauri 2 |
+| Application framework | Tauri 2 |
 | Frontend | React, TypeScript |
 | Backend | Rust |
 | Styling | Tailwind CSS |
 | Database | SQLite with SQLCipher encryption at rest |
 | Build tooling | Vite, Cargo |
+| Release targets | Windows x64, Linux x64, Android ARM64 |
 
 ## Getting Started
 
-### Prerequisites
+### Windows desktop development prerequisites
 
 - Node.js and npm
 - Rust and Cargo
@@ -52,7 +67,7 @@ Install frontend dependencies (including the locally bundled PDF reader):
 npm install
 ```
 
-Start the desktop application in development mode:
+Start the Windows desktop application in development mode:
 
 ```bash
 npm run tauri dev
@@ -115,7 +130,7 @@ The frontend follows a feature-oriented organization, while the Rust backend fol
 
 ## Documentation
 
-Detailed project documentation is maintained in [`docs/`](docs/). Start with the [documentation index](docs/README.md), then read the [first-use guide](docs/first-use-guide.md) for the current desktop product.
+Detailed project documentation is maintained in [`docs/`](docs/). Start with the [documentation index](docs/README.md), then read the [first-use guide](docs/first-use-guide.md) for shared app workflows. Android build and distribution details are in the [Android development checkpoint](docs/development/mobile-android.md).
 
 Proposed ideas that are outside the preview scope are tracked in [Future Enhancements](docs/09-future-enhancements.md).
 

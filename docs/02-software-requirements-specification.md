@@ -114,7 +114,7 @@ Initial target:
 - Local attachment storage.
 - Internet connection optional for core functionality.
 
-The architecture should avoid unnecessary operating-system dependencies and keep platform-specific behavior isolated for Windows and Linux.
+The architecture should avoid unnecessary operating-system dependencies and keep platform-specific behavior isolated for Windows, Linux, and Android.
 
 ### 2.4 System Constraints
 
