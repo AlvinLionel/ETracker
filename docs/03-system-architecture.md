@@ -32,7 +32,7 @@ The architecture must:
 9. Support reliable backup and recovery.
 10. Avoid unnecessary platform dependencies.
 11. Accommodate future Linux compatibility.
-12. Leave a clear architectural path toward optional cloud synchronization.
+12. Leave a clear architectural path toward optional local device synchronization without requiring a cloud service.
 
 ### 1.3 Architectural Style
 
@@ -105,7 +105,7 @@ The initial system may interact with:
 - Optional external AI services.
 - Operating-system facilities such as notifications and file selection.
 
-Future releases may introduce secure cloud synchronization.
+Future releases may introduce secure local device synchronization. The approved product direction and current non-implementation status are documented in the [offline device sync design](offline-device-sync-design.md).
 
 Direct integration with M-Pesa or bank APIs is outside the initial release scope.
 
@@ -1090,28 +1090,26 @@ Platform-specific functionality should be isolated behind appropriate infrastruc
 
 Linux compatibility should be evaluated during dependency selection and development.
 
-### 14.3 Future Cloud Synchronization
+### 14.3 Future Local Device Synchronization
 
-Cloud synchronization is not part of the initial release.
+No device synchronization is implemented in current releases. The approved direction is explicit, bidirectional synchronization between an Android phone and a Windows or Linux PC over local Wi-Fi, with the PC hosting a temporary QR-paired session. It does not require a cloud service.
 
-However, the architecture should avoid unnecessary obstacles to its future implementation.
+The sync design must avoid unnecessary obstacles to implementation while preserving local-first operation.
 
-Future synchronization will require:
+Future synchronization is expected to require:
 
-- Device identity.
-- Authentication.
-- Secure synchronization interfaces.
-- Change tracking.
-- Conflict detection and resolution.
-- Offline change handling.
-- Reconnection and retry mechanisms.
-- Privacy and encryption controls.
+- Stable device and record identities, durable change tracking, and deletion markers.
+- Authenticated pairing and a reviewed encrypted transport.
+- First-pair history matching and domain-aware conflict review.
+- Idempotent retries and recoverable interrupted sessions.
+- Atomic local database application and coordinated file staging.
+- Key separation: local database encryption keys are never transferred between devices.
 
-The future synchronization design must not rely on copying entire SQLite database files between devices.
+Synchronization must not rely on copying entire SQLite database files. Analytics remain locally derived from synchronized data; the first scope includes the data entities and statement files listed in the [sync design](offline-device-sync-design.md).
 
 ### 14.4 Local-First Guarantee
 
-The introduction of future cloud services must not make internet connectivity a requirement for basic financial management.
+Future synchronization must not make internet connectivity a requirement for basic financial management.
 
 Local records must remain usable offline.
 
@@ -1264,7 +1262,7 @@ As of 4 November 2026:
 | Local attachment storage | Approved |
 | Backup and recovery direction | Approved |
 | Future Linux readiness | Approved direction |
-| Future cloud synchronization readiness | Approved direction; implementation deferred |
+| Manual local device synchronization | Approved product direction; design and implementation pending (`ADR-022`) |
 | Tauri, React, TypeScript, Rust and SQLite | Provisional technology stack |
 | Exact database schema | Pending detailed design |
 | Specialist extraction libraries | Pending evaluation |

@@ -1114,9 +1114,9 @@ The backup strategy must account for SQLite's transaction and journaling behavio
 
 ---
 
-## 19. Future Synchronization Considerations
+## 19. Future Local Device Synchronization
 
-Cloud synchronization is outside the initial desktop release but must remain a future architectural consideration.
+No synchronization is implemented in current releases. The approved direction is manual, bidirectional sync over a local network, without a cloud service. See the [offline device sync design](offline-device-sync-design.md) for product scope and unresolved technical choices.
 
 The database should use:
 - Stable record identifiers.
@@ -1125,19 +1125,20 @@ The database should use:
 - Preserved audit history.
 - Controlled correction and deletion semantics.
 
-Future synchronization will require additional concepts, potentially including:
+Future synchronization is expected to require:
 
 - Device identifiers.
-- Synchronization state.
-- Change tracking.
-- Conflict records.
-- Remote identifiers.
-- Synchronization timestamps.
-- Conflict resolution policies.
+- A durable change journal/outbox and deletion markers.
+- Per-peer synchronization state and acknowledged operation identities.
+- Conflict previews and explicit resolution decisions.
+- Idempotent application and safe retry state.
+- File staging and transfer metadata for statement source files.
 
-The initial database must not assume that copying entire database files between devices will be an acceptable synchronization strategy.
+Creation timestamps and financial occurrence dates are not sufficient to determine whether a record is new or changed. Changes must be recorded when they occur. Existing import duplicate detection may identify review candidates but must not replace stable synchronization identities.
 
-Financial conflict resolution must preserve data integrity and avoid silent overwrites.
+The initial pairing must support independent histories: show possible matches for user confirmation and keep unmatched records distinct. Financial conflict resolution must preserve ledger, allocation, account, category, budget, savings, subscription, and import relationships. Conflicts—including delete-versus-edit—must never be silently overwritten.
+
+Each receiving database must apply a validated change set atomically. Since two independent databases cannot commit simultaneously over an unreliable connection, the protocol must provide durable acknowledgements and retries; it must not claim global distributed atomicity.
 
 ---
 
@@ -1192,7 +1193,7 @@ As of 4 November 2026:
 | Subscription separation from actual payments | Approved direction |
 | Forecast snapshots and evaluations | Approved direction |
 | Local attachment storage | Approved direction |
-| Future synchronization readiness | Approved direction |
+| Manual local device synchronization | Approved product direction; implementation pending (`ADR-022`) |
 | Physical database schema | Not finalized |
 | Migrations | Implemented through 0012 for foundation, imports, revisions, financial planning, refunds, forecasts and monthly schedule |
 | Database tests | Implemented for account, transaction, import, budget, savings, subscription, analytics and forecast workflows |

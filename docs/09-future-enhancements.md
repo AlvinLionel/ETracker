@@ -56,6 +56,27 @@ Proceed only after provider access, user consent, privacy and security requireme
 - Complete a page-by-page interaction and export review, including archived-account and portfolio export actions.
 - Complete responsive, keyboard, and screen-reader review on supported Windows layouts.
 
+### FE-005 — Manual offline device synchronization
+
+**Status:** Product direction approved; technical design and implementation pending
+
+**Priority:** Planned future capability
+
+#### Concept
+
+Let a user manually synchronize changes between an Android phone and a Windows or Linux PC over a nearby local Wi-Fi network. The PC hosts a short-lived session joined by scanning a temporary QR code. The planned design is bidirectional and does not require cloud infrastructure.
+
+The initial scope includes accounts, categories, transactions and their edits/deletions, budgets, savings, subscriptions, and completed statement imports with reconciliation history and original source files. Analytics are derived locally rather than synchronized. Conflicts are previewed and resolved by the user before application.
+
+#### Constraints
+
+- Keep each device's local database and encryption key local; never synchronize SQLite database files.
+- Track changes and deletions durably; make retries idempotent.
+- Validate the complete change set before applying it atomically to each local database.
+- Treat interrupted cross-device commits as recoverable rather than promising simultaneous distributed atomicity.
+- Review the transport and cryptographic protocol before implementation.
+- Current releases do not include device synchronization. See the [offline device sync design](offline-device-sync-design.md) for scope and open technical questions.
+
 ### f005 - Require password/pin to access the application
 
 **Status:** Proposed

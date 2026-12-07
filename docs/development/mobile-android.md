@@ -5,7 +5,7 @@
 
 ## Scope and architecture
 
-Android is being added as a Tauri 2 target in `src-tauri/gen/android`. The React/TypeScript UI and Rust application services remain shared with desktop. No new product language or separate backend is introduced. Repository restructuring is unnecessary at this stage. This checkpoint covers an installable Android shell and local-only operation; cross-device/cloud synchronization is a later, separately designed phase. iOS is not part of this milestone.
+Android is a Tauri 2 target in `src-tauri/gen/android`. The React/TypeScript UI and Rust application services are shared with desktop. No separate backend is introduced. This checkpoint covers an installable Android app and local-only operation; device synchronization is not implemented. A future local-network sync direction is documented in the [offline device sync design](../offline-device-sync-design.md). iOS is not part of this milestone.
 
 ## Release distribution and installation
 

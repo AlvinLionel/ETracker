@@ -38,7 +38,7 @@ The application must support:
 
 Core financial functionality must operate offline.
 
-Cloud synchronization is not part of the initial release. Linux support is currently an early preview rather than a release-verified platform.
+Device synchronization is not part of current releases. The approved future direction is local peer synchronization; cloud sync is not planned. Linux support is currently an early preview rather than a release-verified platform.
 
 ### 1.3 Intended Audience
 
@@ -125,7 +125,7 @@ The architecture should avoid unnecessary operating-system dependencies and keep
 - Imported records must undergo validation before entering the authoritative ledger.
 - Financial history must remain auditable.
 - Optional AI services require explicit consent.
-- Cloud synchronization is excluded from the initial release.
+- Device synchronization is excluded from current releases.
 
 ---
 
@@ -579,7 +579,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 | NFR-037 | Financial domain logic shall remain separate from presentation concerns. |
 | NFR-038 | Platform-specific functionality shall be isolated where practical. |
 | NFR-039 | The architecture should accommodate future Linux compatibility. |
-| NFR-040 | The architecture should accommodate future secure cloud synchronization without requiring it in the initial release. |
+| NFR-040 | The architecture should accommodate future secure, user-initiated local device synchronization without making it a dependency for core offline functionality. |
 | NFR-041 | The system shall support controlled database schema evolution through migrations. |
 
 ---
@@ -846,7 +846,7 @@ Dependencies must be evaluated before being adopted.
 ### 10.3 Constraints
 
 - No live financial institution API integration in the initial release.
-- No cloud synchronization in the initial release.
+- No device synchronization in the current release.
 - Core financial functionality must work offline.
 - Financial data must remain locally controlled.
 - External AI use must be optional and consent-based.
@@ -876,7 +876,7 @@ This list originated in the initial requirements baseline; check the current dec
 | OD-013 | Final local data encryption and key-management approach — resolved by DB-039 |
 | OD-014 | Exact backup retention and scheduling defaults |
 | OD-015 | Supported Windows versions and future Linux distribution targets |
-| OD-016 | Future synchronization architecture, conflict policy and authentication model |
+| OD-016 | Future local device synchronization transport, conflict policy and authentication protocol; see the [sync design](offline-device-sync-design.md) |
 | OD-017 | Final performance thresholds and representative workload sizes |
 
 These open decisions do not all block the current design phase. Their priority depends on the implementation area they affect.

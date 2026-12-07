@@ -13,7 +13,7 @@ ETracker is a personal-first, local-first financial management application inten
 
 The initial release will be a desktop application, targeting Windows first. Its core financial functionality must operate fully offline, with financial records stored locally and controlled by the user.
 
-Although the initial implementation focuses on desktop use, the architecture should accommodate future expansion to other desktop platforms, particularly Linux, and eventual cloud synchronization across multiple devices.
+The application is available for Windows and Linux desktops and Android. A future, user-initiated local device-sync capability is approved as a product direction; no sync is implemented in current releases, and cloud hosting is not part of that direction.
 
 ETracker is intended to be more than an expense tracker. It will provide an integrated environment for managing accounts, recording financial activity, importing statements, planning budgets, tracking savings, monitoring recurring obligations, analysing financial patterns and evaluating financial forecasts.
 
@@ -56,7 +56,7 @@ The primary objectives are to:
 9. Generate financial forecasts and evaluate their performance against actual results.
 10. Provide configurable reminders and notifications.
 11. Protect financial information through local data ownership, controlled access, backup and recovery mechanisms.
-12. Establish an architecture that can support future cross-platform availability and optional cloud synchronization.
+12. Establish an architecture that can support future cross-platform availability and optional local device synchronization.
 
 ## 5. Target Users
 
@@ -239,7 +239,7 @@ The following are excluded from the initial implementation:
 - Live bank API integration.
 - Automatic synchronization with financial institutions.
 - Cloud-hosted financial database.
-- Cross-device cloud synchronization.
+- Cross-device synchronization in current releases.
 - SaaS subscriptions and hosted multi-user services.
 - Shared household or organizational accounts.
 - Automatic execution of payments or transfers.
@@ -253,17 +253,16 @@ Although the initial application is desktop-first and local-first, its design sh
 
 Future capabilities may include:
 
-- Linux desktop support.
 - Additional desktop platforms.
-- Secure cloud synchronization between devices.
+- Manual, bidirectional synchronization between a user's Android phone and desktop over local Wi-Fi, without a cloud service.
 - Device identity and authentication.
 - Change tracking and conflict resolution.
 - Secure synchronization of locally created and modified records.
 - Optional online services.
 
-Future synchronization must not depend on blindly copying entire SQLite database files between devices. It will require a deliberate synchronization architecture.
+The approved sync direction and first-release scope are documented in the [offline device sync design](offline-device-sync-design.md). Synchronization must not depend on blindly copying entire SQLite database files between devices.
 
-Cloud functionality must not become a prerequisite for the core offline financial management capabilities.
+Any future online functionality must not become a prerequisite for the core offline financial management capabilities.
 
 ## 7. Financial Data Sources
 
@@ -333,7 +332,7 @@ Offline functionality includes:
 
 ### 9.2 Optional Online Functionality
 
-Internet connectivity may be used for explicitly optional services, such as external AI-assisted analysis and future cloud synchronization.
+Internet connectivity may be used for explicitly optional services, such as external AI-assisted analysis. The approved sync direction uses a local network and does not require internet access.
 
 External services must not silently receive financial information.
 
@@ -452,7 +451,7 @@ ETracker will be considered successful when the initial release can:
 12. Operate its core financial functions fully offline.
 13. Protect financial information through dependable local storage, auditability, backup and recovery.
 14. Provide a clear, usable desktop experience.
-15. Maintain an architecture that does not unnecessarily prevent future Linux support and cloud synchronization.
+15. Maintain an architecture that does not unnecessarily prevent future Linux support and local device synchronization.
 
 ## 15. Assumptions and Constraints
 
@@ -469,7 +468,7 @@ The current project is based on the following assumptions:
 - Users must be able to correct uncertain extracted information.
 - Core financial management must remain available offline.
 - Optional AI services require explicit user consent.
-- Future cloud synchronization is a direction, not an initial release requirement.
+- Future manual local device synchronization is an approved direction, not an implemented release capability.
 
 ## 16. Current Project Status
 

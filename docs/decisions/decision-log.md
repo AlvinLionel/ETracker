@@ -181,7 +181,7 @@ The application should be designed with future Linux compatibility in mind.
 
 ### ADR-008 — Future cloud synchronization readiness
 
-**Status:** Approved direction  
+**Status:** Superseded by ADR-022
 **Date:** 4 November 2026  
 **Related documents:** DOC-003, DOC-004, DOC-007
 
@@ -1441,6 +1441,31 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 **Reference:** [Tauri 2 — Windows Code Signing](https://v2.tauri.app/distribute/sign/windows/).
 
+#### ADR-022 — Manual local device synchronization
+
+**Status:** Approved product direction; technical design and implementation pending
+
+**Date:** 8 December 2026
+
+**Related documents:** DOC-001, DOC-002, DOC-003, DOC-004, DOC-005, DOC-006, DOC-007
+
+**Decision:** Plan for user-initiated, bidirectional synchronization between one Android phone and one Windows or Linux PC over a nearby local Wi-Fi network. The PC hosts a short-lived session joined by a temporary QR code. This direction does not require cloud infrastructure, and no synchronization is available in current releases.
+
+The initial data scope is accounts, categories, transactions (including edits and deletions), budgets, savings, subscriptions, and completed statement imports with reconciliation history and their original source files. Analytics are derived locally; explicit budget and savings changes are synchronized. During first pairing, users review possible matches between existing histories, confirm links, and leave unmatched records distinct. Subsequent conflicts are previewed and resolved by the user, with field-level choices where domain rules permit and explicit delete-versus-edit decisions.
+
+Each device must validate and apply its received changes atomically to its own database. The protocol must be retryable and idempotent. It must not copy database files or transfer local encryption keys. A network interruption cannot guarantee simultaneous commits across both independent devices; session recovery must make partial progress visible and safely converge on retry.
+
+**Rationale and implications:**
+
+- Local, user-started transfer supports the local-first and offline product direction without requiring accounts or hosting.
+- Durable change tracking, stable identities, deletion markers, and sync acknowledgements are required; timestamps and transaction-import heuristics alone are insufficient.
+- Existing independent histories require a user-reviewed first-pair matching flow.
+- Conflict handling must respect financial relationships and invariants rather than apply generic text merging.
+- Statement source files must be protected in transit and stored using the receiving device's own local encryption.
+- Transport selection, cryptographic protocol, file retention/limits, schema compatibility, and detailed per-entity conflict rules require further design and review.
+
+See the [offline device sync design](../offline-device-sync-design.md). ADR-022 supersedes ADR-008's cloud-sync readiness direction for this planned capability; cloud synchronization is not part of this decision.
+
 ## 10. Current Decision Status Summary
 
 | Category | Status |
@@ -1452,7 +1477,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 | No live M-Pesa/bank APIs in v1 | Approved |
 | Manual and imported transactions | Approved |
 | Future Linux compatibility direction | Approved |
-| Future cloud synchronization readiness | Approved |
+| Manual local device synchronization | Approved product direction; design and implementation pending (`ADR-022`) |
 | Optional AI with explicit consent | Approved |
 | Modular monolith architecture | Approved |
 | WCAG 2.2 Level AA accessibility target | Approved; audit pending |
@@ -1481,4 +1506,4 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 **Document status:** Active  
 **Version:** 0.1  
-**Last updated:** 29 November 2026
+**Last updated:** 8 December 2026

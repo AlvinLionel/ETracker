@@ -28,7 +28,7 @@ The deployment and maintenance strategy must ensure that:
 7. Releases are tested and traceable.
 8. Application failures can be diagnosed without exposing unnecessary financial information.
 9. Dependencies and security issues are maintained responsibly.
-10. The architecture remains suitable for future platform expansion and cloud synchronization.
+10. The architecture remains suitable for future platform expansion and local device synchronization.
 
 ### 1.3 Scope
 
@@ -739,21 +739,20 @@ Linux builds use Ubuntu 22.04 as the compatibility baseline and produce `.deb` a
 
 Platform-specific installation, storage and integration concerns must be isolated where practical.
 
-### 16.2 Cloud Synchronization
+### 16.2 Future Local Device Synchronization
 
-Cross-device synchronization is a future requirement, but not part of the initial desktop deployment.
+No device synchronization is available in current releases. The approved future direction is user-initiated, bidirectional sync between Android and desktop over local Wi-Fi; the PC hosts a short-lived QR-paired session. Cloud infrastructure is not part of this design. See the [offline device sync design](offline-device-sync-design.md).
 
-Future synchronization will require:
-- Secure remote infrastructure.
-- Authentication and authorization.
-- Device identity.
-- Change tracking.
-- Conflict resolution.
-- Data integrity verification.
-- Secure transport.
-- Recovery and backup policies.
+Before implementation and release, synchronization will require:
 
-The initial release must remain fully useful without these capabilities.
+- A reviewed peer-authentication and encryption protocol.
+- Stable identities, durable change tracking, deletion markers, and idempotent retries.
+- A first-pair matching flow and domain-aware conflict resolution.
+- Atomic local database application and recovery from interrupted sessions.
+- Integrity checks and coordinated staging of original statement files.
+- Cross-platform verification on Android, Windows, and Linux.
+
+The application must remain fully useful offline without synchronization.
 
 ### 16.3 Future Migration
 
@@ -802,7 +801,7 @@ As of 8 November 2026:
 | CI strategy | Defined conceptually |
 | Maintenance categories | Defined |
 | Linux x64 build and package workflow | Configured for hosted CI; Linux desktop installation and runtime verification pending |
-| Cloud synchronization | Future requirement; implementation deferred |
+| Manual local device synchronization | Approved future direction; technical design and implementation pending |
 | x64 MSI and NSIS installer packages | Built; manual install/upgrade verification pending |
 | Database migrations | Implemented and tested |
 | Encrypted backup and restoration | Implemented and automated tests pass; manual desktop verification pending |
