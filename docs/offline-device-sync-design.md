@@ -92,6 +92,34 @@ The receiver stages and validates the complete incoming change set and required 
 
 An unreliable connection cannot guarantee a simultaneous transaction across two independent devices. The protocol must instead use durable acknowledgements, stable operation identities, and safe retries so that a device can resume or repeat a session without data loss or duplication. The UI must report whether each side committed and whether another sync is needed to finish convergence.
 
+### Conceptual session lifecycle
+
+The following lifecycle is a product-level model, not a selected wire protocol:
+
+1. **Start and pair:** The PC starts a time-limited session. The user scans its QR code on the phone; pairing is short-lived and scoped to this session.
+2. **Negotiate:** The devices authenticate the peer, agree on supported sync-protocol/schema capabilities, and establish the encrypted channel. If either side cannot safely interpret the other's data, stop before import and report the incompatibility.
+3. **Exchange change sets:** Each side describes its pending operations relative to that peer. On first pairing, exchange the metadata needed to compare histories. Transfer required statement files through the protected channel.
+4. **Preview and resolve:** Both sides show the proposed additions, changes, lifecycle actions, and conflicts. The user resolves conflicts. Until confirmation, the application databases and peer acknowledgements remain unchanged.
+5. **Validate and prepare:** Both sides validate the complete resolved plan, dependencies, domain invariants, file hashes, storage availability, and local size limits. Each side reports ready or rejects the plan with actionable errors. Nothing is committed if either side rejects it.
+6. **Commit locally:** Following confirmation and readiness, apply the accepted incoming change set to each device's own database in one local transaction, coordinate staged file installation, and persist the session/operation identities needed for recovery.
+7. **Acknowledge and advance:** Exchange commit outcomes. Advance per-peer acknowledgement state only for operations known to have been committed. Report any side that still needs to finish or resume the session.
+
+The exact ordering and durability boundary between database commits, file installation, and acknowledgements must be designed before implementation. A generic network "success" response is not proof that both devices committed.
+
+### Failure and retry behavior
+
+| Failure point | Required behavior |
+|---|---|
+| Before pairing or during negotiation | Leave financial data and sync cursors unchanged; expire the temporary session and allow a fresh attempt. |
+| During transfer or preview | Discard incomplete plaintext staging safely; retain the sender's pending operations; allow an idempotent retry. |
+| Validation or conflict resolution rejected | Commit nothing on either side; explain blocking records and allow the user to revise the plan. |
+| Local database transaction fails | Roll back that device's entire change set; do not acknowledge its incoming operations. |
+| Disconnect before either side commits | Keep both sides' data and acknowledgements unchanged; retry the same operation identities or restart from the last acknowledged state. |
+| Disconnect after only one local commit | Do not pretend the pair committed atomically. Persist enough session state to identify the committed side; retry/reconcile the same operations without duplicating them, and clearly tell the user that the other device still needs to complete sync. |
+| Disconnect after both commits but before final acknowledgement | On retry, query durable operation/session state and acknowledge the already-applied operations without applying them twice. |
+
+These rules provide atomicity per local database and eventual convergence under retry; they do not promise a distributed transaction across two devices.
+
 ## 9. Out of scope for the first implementation
 
 - Cloud-hosted sync, user accounts, or a remote relay.
