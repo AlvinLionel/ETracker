@@ -1455,6 +1455,8 @@ The initial data scope is accounts, categories, transactions (including edits an
 
 Synced statement files preserve their remaining retention period; sync must not restart or extend the existing 90-day inactivity window. Each device must validate and apply its received changes atomically to its own database. The protocol must be retryable and idempotent. It must not copy database files or transfer local encryption keys. A network interruption cannot guarantee simultaneous commits across both independent devices; session recovery must make partial progress visible and safely converge on retry.
 
+The existing 25 MiB per-statement import limit also applies to sync. Each receiving device enforces a 500 MiB maximum for the complete incoming staged payload per sync session; exceeding it rejects the full change set without applying a partial result.
+
 **Rationale and implications:**
 
 - Local, user-started transfer supports the local-first and offline product direction without requiring accounts or hosting.
@@ -1462,7 +1464,7 @@ Synced statement files preserve their remaining retention period; sync must not 
 - Existing independent histories require a user-reviewed first-pair matching flow.
 - Conflict handling must respect financial relationships and invariants rather than apply generic text merging.
 - Statement source files must be protected in transit and stored using the receiving device's own local encryption.
-- Transport selection, cryptographic protocol, safe retention handling under device clock skew, file size limits, schema compatibility, and detailed per-entity conflict rules require further design and review.
+- Transport selection, cryptographic protocol, exact protocol compatibility matrix, over-limit recovery UX, and detailed per-entity conflict rules require further design and review. Sync must negotiate its protocol independently of local database migration versions and preserve source-file expiry using relative remaining duration, without invoking retention-refresh behavior.
 
 See the [offline device sync design](../offline-device-sync-design.md). ADR-022 supersedes ADR-008's cloud-sync readiness direction for this planned capability; cloud synchronization is not part of this decision.
 

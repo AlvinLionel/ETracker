@@ -34,7 +34,7 @@ The goal is to let one user's Android phone and Windows or Linux desktop exchang
 | Subscriptions | Subscription records, terms, status, and links to actual ledger payments |
 | Statement imports | Completed import history, reconciliation and revision details, and the original source statement file for cataloguing |
 
-Preferences, temporary import workspaces, derived analytics, and saved analytics/forecast artifacts are outside this initial scope unless separately approved. The receiver must preserve the remaining source-file retention period; a sync must not reset or extend the existing 90-day inactivity window. Maximum transfer size still requires a specific policy before implementation.
+Preferences, temporary import workspaces, derived analytics, and saved analytics/forecast artifacts are outside this initial scope unless separately approved. The receiver must preserve the remaining source-file retention period; a sync must not reset or extend the existing 90-day inactivity window. Each statement source file retains the current 25 MiB import limit, and each receiver enforces a 500 MiB maximum for all incoming staged payload in one sync session.
 
 ## 4. Change tracking and identity
 
@@ -48,7 +48,7 @@ Existing import duplicate detection can provide review hints, but it is not a su
 
 - The database is SQLCipher-encrypted using a random key protected by the local platform key store. Current schema migration version is 24.
 - Entity primary keys are stored as `TEXT`. The sync design must introduce or validate stable cross-device identity rather than assume that matching names, dates, or independently generated local IDs identify the same entity.
-- Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and is retained for up to 90 days after the latest batch activity. Sync must preserve the remaining retention period and must not silently extend or shorten it; how to represent that safely across devices with clock skew remains a technical detail.
+- Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and an expiry deadline. Import-related writes and reading a source file can refresh its retention window; sync must avoid those refresh paths and preserve the remaining retention period.
 - Transaction attachments are stored separately under the app data directory and encrypted with a key derived from the local database key. They are distinct from original statement files and are not in the first sync scope.
 - The database uses foreign keys and audit/history tables extensively. Its constraints commonly use `ON DELETE RESTRICT`; direct row deletion is not the normal correction model.
 
@@ -117,6 +117,13 @@ This approach fits the current app boundaries:
 
 This is a candidate, not an approved wire protocol. Evaluate platform support, certificate pinning, IP/interface selection, IPv4/IPv6 behavior, cancellation, timeouts, size limits, and firewall UX before committing to an implementation.
 
+### Transfer limits, compatibility, and source retention
+
+- Enforce the existing 25 MiB maximum for each statement source file. Each receiving device must also enforce a hard 500 MiB limit on the complete incoming staged payload for one sync session, including source-file bytes and serialized changes. Stream data into protected staging rather than buffering the full transfer in memory. Validate declared and actual sizes, available storage, and file hashes before applying changes. If the complete change set exceeds the cap or cannot be staged, reject it with a clear error and apply nothing; do not silently split it into partial commits.
+- Negotiate an explicit sync-protocol version and required data capabilities independently of each device's SQLite migration version. Before exchanging or applying changes, require a mutually supported protocol and all capabilities needed for the complete proposed change set. If not compatible, stop before mutation and explain that an app update is required. Never infer sync compatibility from matching database versions, copy a database, or silently drop unknown required data. Maintain an explicit compatibility matrix as protocol versions evolve.
+- Treat `expires_at` as a local wall-clock deadline, not a timestamp to copy between devices. For a new source file, the sender reports its non-negative remaining retention duration; the receiver subtracts transfer time measured with a monotonic clock and derives a local deadline from the remaining duration. For a source already present on the receiver, preserve its local deadline unchanged; do not extend or shorten it based on the peer's clock. Sync reads must use a non-refreshing source-file path, not the existing user-facing read operation that renews retention. Since inserts and updates to related import records can also refresh expiry through database triggers, the receiver must restore the intended deadline after applying those records and before committing the local transaction. Replays of the same sync operation must not refresh the deadline. The exact duration precision and transfer-time accounting should be defined in implementation tests; no cross-device clock comparison is required.
+- If an original source file has already expired or been removed on the sending device, its bytes cannot be reconstructed by sync. The import's available history and metadata may still sync, but the receiver must represent the original source as unavailable rather than fabricating a file or resetting its retention.
+
 ### Transfer protection and local storage
 
 The QR code is a temporary pairing/bootstrap mechanism, not a long-lived credential. The transfer must authenticate the paired session and protect financial data and statement files in transit. Exact cryptographic protocol selection requires security review before implementation.
@@ -172,7 +179,9 @@ These rules provide atomicity per local database and eventual convergence under 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
 - Define account and category matching identifiers and user-visible mapping choices.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
-- Decide transfer size limits, supported statement-file formats, and compatibility behavior when one app version cannot read the other's sync schema.
+- Define the user-facing recovery path for an over-limit or insufficient-storage transfer, and maintain the sync-protocol compatibility matrix as versions evolve.
+- Confirm supported statement-file formats against the current completed-import scope.
+- Specify exact retention-duration rounding and transfer-time accounting, with tests ensuring sync reads, database triggers, and retries do not renew source-file retention.
 - Specify recoverable session states and the precise order of staging, local commits, acknowledgements, and cleanup.
 - Determine how the feature will be tested across Android, Windows, and Linux, including interrupted transfers and device/network failures.
 
