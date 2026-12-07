@@ -1116,7 +1116,7 @@ The backup strategy must account for SQLite's transaction and journaling behavio
 
 ## 19. Future Local Device Synchronization
 
-No synchronization is implemented in current releases. The approved direction is manual, bidirectional sync over a local network, without a cloud service. See the [offline device sync design](offline-device-sync-design.md) for product scope and unresolved technical choices.
+No synchronization is implemented in current releases. The approved direction is manual, bidirectional sync over a local network, without a cloud service. The [offline device sync design](offline-device-sync-design.md) maps current data aggregates, relationships, and storage considerations to that direction and lists unresolved technical choices.
 
 The database should use:
 - Stable record identifiers.

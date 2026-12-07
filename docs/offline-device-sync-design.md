@@ -43,7 +43,33 @@ The implementation is expected to introduce stable synchronization identities an
 
 Existing import duplicate detection can provide review hints, but it is not a substitute for stable identity. Similar-looking transactions may both be legitimate; heuristic matches must not silently discard or merge financial activity.
 
-## 5. First pairing and conflict review
+### Current implementation facts
+
+- The database is SQLCipher-encrypted using a random key protected by the local platform key store. Current schema migration version is 24.
+- Entity primary keys are stored as `TEXT`. The sync design must introduce or validate stable cross-device identity rather than assume that matching names, dates, or independently generated local IDs identify the same entity.
+- Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and is retained for up to 90 days after the latest batch activity. Sync must define how remaining retention is represented, and must not silently extend or shorten a user's expected retention.
+- Transaction attachments are stored separately under the app data directory and encrypted with a key derived from the local database key. They are distinct from original statement files and are not in the first sync scope.
+- The database uses foreign keys and audit/history tables extensively. Its constraints commonly use `ON DELETE RESTRICT`; direct row deletion is not the normal correction model.
+
+These are observations of the current code and schema, not guarantees about a future sync protocol. Recheck them against the migrations and storage implementation when implementation begins.
+
+## 5. Data aggregates and dependency order
+
+Sync should operate on validated domain aggregates rather than blindly copying individual rows. The current schema implies these relationships and dependency order:
+
+| Aggregate | Current records and relationships | Sync consequence |
+|---|---|---|
+| Account | `accounts`; referenced by ledger `account_entries`, import batches, optional savings-goal and subscription links | Resolve or create accounts before importing dependent transactions, imports, goals, or subscriptions. Account archive state is represented by `archived_at`. |
+| Category | `categories`, including self-reference through `parent_id`; referenced by transaction `category_allocations`, budget items, subscription links, and import allocations/rules | Resolve parent categories first; preserve category identity and type. Category archive uses `archived_at`; referenced categories cannot be hard-deleted. |
+| Transaction | `financial_transactions`, `account_entries`, `category_allocations`, `transaction_audit_log`, and optional refund, reversal, or other domain-link rows | Transfer and validate the transaction's complete financial effect as one unit. Amount, account entries, allocations, currency, and linked audit/reversal/refund state must satisfy existing invariants together. Voids use transaction status and audit records; corrections may be reversals rather than physical deletion. |
+| Budget | `budget_templates` + `budget_template_items`; `budget_periods` + `budget_period_items`; items may reference categories and periods may reference templates | Preserve template/period identity and parent-child relationships. A detached period (`template_id` set to NULL) remains valid and must not be reattached by guesswork. |
+| Savings | `savings_goals` may reference an account; contributions reference a goal and optionally a transaction; withdrawals link a goal and a transaction | Sync linked transactions and goals before contributions/withdrawals, while committing each complete financial operation atomically. |
+| Subscription | `subscriptions` may reference accounts/categories; `subscription_history` references subscriptions; `subscription_payments` links subscriptions to ledger transactions | Sync dependencies before history and payment links. Preserve payment links to avoid duplicating a transaction already recorded in the ledger. |
+| Completed statement import | `import_batches` references an account and source-file BLOB; finalized `imported_records` link to posted transactions; reconciliations, category allocations, import logs, and revision records belong to the batch | Transfer the finalized batch and its required linked records/file as a consistent unit. Do not send mutable review workspaces in the first scope. Preserve source hashes and verify transferred bytes. |
+
+The schema's deletion and lifecycle semantics need to be respected. Accounts and categories are commonly archived, transactions may be voided or reversed, subscriptions can be cancelled, and import batches can be discarded. Foreign keys often restrict hard deletion. Sync tombstones must represent the user's intended lifecycle action without bypassing these domain rules. Explicit delete-versus-edit conflict resolution must distinguish a true supported deletion from archive, void, cancellation, discard, or reversal.
+
+## 6. First pairing and conflict review
 
 Two devices may already contain independent data and may not share a prior sync baseline. During first pairing:
 
@@ -54,19 +80,19 @@ Two devices may already contain independent data and may not share a prior sync 
 
 For later sessions, compare changes since the last acknowledged sync state. Where both devices changed the same record, show relevant values side by side and let the user resolve conflicts field by field where the domain permits it. Delete-versus-edit conflicts require an explicit keep-or-delete decision. Domain invariants take precedence over a generic field merge; for example, a transaction's amount, account, allocations, and ledger entries must remain financially consistent.
 
-## 6. Transfer protection and local storage
+## 7. Transfer protection and local storage
 
 The QR code is a temporary pairing/bootstrap mechanism, not a long-lived credential. The transfer must authenticate the paired session and protect financial data and statement files in transit. Exact cryptographic protocol selection requires security review before implementation.
 
 Each device's local database key remains protected by that device's existing platform key store and is never transferred. Received statement files must be validated and staged, then protected with the receiving device's local attachment/file-encryption mechanism. The sync process must not copy a SQLite database file or reuse the other device's local encryption key.
 
-## 7. Atomicity, retries, and recovery
+## 8. Atomicity, retries, and recovery
 
 The receiver stages and validates the complete incoming change set and required files before applying it. Database changes on each device are committed in one local database transaction; validation or persistence failure leaves that device's database unchanged. File staging and cleanup must be coordinated so a failed session does not leave database references to missing files or orphaned plaintext.
 
 An unreliable connection cannot guarantee a simultaneous transaction across two independent devices. The protocol must instead use durable acknowledgements, stable operation identities, and safe retries so that a device can resume or repeat a session without data loss or duplication. The UI must report whether each side committed and whether another sync is needed to finish convergence.
 
-## 8. Out of scope for the first implementation
+## 9. Out of scope for the first implementation
 
 - Cloud-hosted sync, user accounts, or a remote relay.
 - Automatic or background synchronization.
@@ -76,17 +102,17 @@ An unreliable connection cannot guarantee a simultaneous transaction across two 
 - Pairings beyond one Android phone and one desktop PC, unless the technical design approves a broader topology.
 - Bluetooth and Wi-Fi Direct. The initial transport target is local Wi-Fi; hotspot support is not yet decided.
 
-## 9. Design questions before implementation
+## 10. Design questions before implementation
 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
 - Decide whether a mobile hotspot is supported in addition to a shared Wi-Fi network.
 - Define account and category matching identifiers and user-visible mapping choices.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
-- Decide statement-file retention, size limits, supported formats, and compatibility behavior when one app version cannot read the other's sync schema.
+- Decide statement-file retention semantics during sync, transfer size limits, supported formats, and compatibility behavior when one app version cannot read the other's sync schema.
 - Specify recoverable session states and the precise order of staging, local commits, acknowledgements, and cleanup.
 - Determine how the feature will be tested across Android, Windows, and Linux, including interrupted transfers and device/network failures.
 
-## 10. Suggested delivery sequence
+## 11. Suggested delivery sequence
 
 1. Inventory schema relationships, audit behavior, and statement-file storage.
 2. Specify stable identities, change journal, deletion markers, and sync protocol.
