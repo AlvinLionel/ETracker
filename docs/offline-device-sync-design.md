@@ -56,7 +56,7 @@ These are observations of the current code and schema, not guarantees about a fu
 
 ### Proposed sync identity and change journal
 
-The approved identity direction is to add an immutable sync identity distinct from each row's local primary key. A local mapping associates `(entity_type, local_id)` with a globally unique `sync_id`; local IDs and existing foreign-key relationships remain unchanged. A user-confirmed first-pair match assigns the same canonical `sync_id` to the corresponding rows on both devices. Unmatched rows keep distinct identities. This lets the sync layer translate references without changing local database keys.
+The approved identity direction is to add a sync identity distinct from each row's local primary key. A local mapping associates `(entity_type, local_id)` with a globally unique `sync_id`; local IDs and existing foreign-key relationships remain unchanged. During first pairing, a user-confirmed match assigns one shared `sync_id` to both local rows, while unmatched rows receive distinct IDs. Once assigned, a sync identity is immutable. New entities created after pairing receive their sync identity when created.
 
 Change tracking must use a durable sync journal/outbox, separate from user-facing audit history:
 
@@ -67,7 +67,7 @@ Change tracking must use a durable sync journal/outbox, separate from user-facin
 - Apply an incoming operation and its durable deduplication/inbox record atomically with the local domain change. Do not echo an unchanged received operation back as a new local edit. If the user resolves a conflict into a new combined value, record that resolution as a new local operation for the peer.
 - Keep each advertised operation ID and snapshot immutable across retries. A newly resolved or subsequently edited aggregate receives a new revision; acknowledged journal data may be compacted only when it is no longer needed as a base. Do not rely on transaction audit rows as the journal: they cover only some transaction events and do not provide equivalent change history for all in-scope entities.
 
-The exact migration schema, aggregate boundaries, canonical serialization, first-pair identity-assignment exchange, and compaction of revisions not yet advertised to the peer remain to be specified and tested. Journal coverage must include every application write path that can change in-scope data.
+The exact migration schema, canonical serialization, first-pair mapping payload and durable bootstrap record, and compaction of revisions not yet advertised to the peer remain to be specified and tested. Journal coverage must include every application write path that can change in-scope data.
 
 ## 5. Data aggregates and dependency order
 
@@ -85,6 +85,10 @@ Sync should operate on validated domain aggregates rather than blindly copying i
 
 The schema's deletion and lifecycle semantics need to be respected. Accounts and categories are commonly archived, transactions may be voided or reversed, subscriptions can be cancelled, and import batches can be discarded. Foreign keys often restrict hard deletion. Sync tombstones must represent the user's intended lifecycle action without bypassing these domain rules. Explicit delete-versus-edit conflict resolution must distinguish a true supported deletion from archive, void, cancellation, discard, or reversal.
 
+The proposed journal/conflict roots are account, category, transaction, budget template, budget period, savings goal, subscription, and completed import batch. Each snapshot contains the root and its owned child/history rows from the table above. Cross-root relationship records, such as a subscription payment linking a subscription and transaction, retain their own sync identity and reference both roots by sync ID. Validate these boundaries against every write path before implementation.
+
+A single domain action that changes multiple roots must group those revisions under one durable change-group ID and present, validate, and apply them together. Examples include creating an account with an opening-balance transaction, finalizing an import that posts transactions, and recording a savings activity or subscription payment linked to a ledger transaction. The group ID does not replace each root's revision or sync identity. Resolve dependencies before applying the group, and reject the entire group if any required reference or invariant fails.
+
 ## 6. First pairing and conflict review
 
 Two devices may already contain independent data and may not share a prior sync baseline. During first pairing:
@@ -93,6 +97,15 @@ Two devices may already contain independent data and may not share a prior sync 
 2. Present likely matching accounts, categories, and other supported records for user confirmation.
 3. Keep unmatched records separate; do not merge on names or amounts alone.
 4. Show the proposed changes and conflicts before any database mutation.
+
+First pairing has no acknowledged common revision, so treat it as a reviewed baseline bootstrap rather than replaying a presumed history. The following is a recommended assignment flow:
+
+1. Build inventories from the current local records and their relationships. Matching suggestions are hints only; the user confirms each shared identity. Financial-activity matches require explicit confirmation and must preserve provenance.
+2. The PC session coordinator proposes one canonical sync ID per confirmed match and distinct IDs for unmatched records. It sends the same assignment plan to both devices; neither side rewrites local primary or foreign keys.
+3. Each device stages its local-ID-to-sync-ID map, baseline aggregate snapshots, and referenced changes as one bootstrap plan. Both devices validate the full plan, and the user reviews proposed mappings and conflicts before either commits.
+4. On confirmation, persist the ID assignments, accepted baseline snapshots, and bootstrap progress atomically with each device's local state. Advance peer acknowledgements only when the peer's durable commit is confirmed. Keep the exact assignment plan and session ID durable so a one-sided commit can be retried with the same IDs instead of generating new ones.
+
+The precise inventory format, which device presents the review UI, and recovery details for one-sided bootstrap commits remain implementation questions.
 
 For later sessions, compare changes since the last acknowledged sync state. Where both devices changed the same record, show relevant values side by side and let the user resolve conflicts field by field where the domain permits it. Delete-versus-edit conflicts require an explicit keep-or-delete decision. Domain invariants take precedence over a generic field merge; for example, a transaction's amount, account, allocations, and ledger entries must remain financially consistent.
 
@@ -193,7 +206,8 @@ These rules provide atomicity per local database and eventual convergence under 
 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
 - Define account and category matching identifiers and user-visible mapping choices.
-- Specify the sync identity mapping schema, canonical identity assignment during first pairing, aggregate boundaries, and snapshot serialization/persistence.
+- Specify the sync identity mapping schema, canonical ID generation/assignment payload for first pairing, and snapshot serialization/persistence.
+- Implement and test aggregate change-group behavior when a user action spans multiple roots.
 - Inventory every write path for in-scope data and ensure each mutation atomically records its journal operation; define safe acknowledgement and compaction rules.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
 - Define the user-facing recovery path for an over-limit or insufficient-storage transfer, and maintain the sync-protocol compatibility matrix as versions evolve.
