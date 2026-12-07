@@ -1449,11 +1449,11 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 **Related documents:** DOC-001, DOC-002, DOC-003, DOC-004, DOC-005, DOC-006, DOC-007
 
-**Decision:** Plan for user-initiated, bidirectional synchronization between one Android phone and one Windows or Linux PC over a nearby local Wi-Fi network. The PC hosts a short-lived session joined by a temporary QR code. This direction does not require cloud infrastructure, and no synchronization is available in current releases.
+**Decision:** Plan for user-initiated, bidirectional synchronization between one Android phone and one Windows or Linux PC over the same existing local Wi-Fi network. The PC hosts a short-lived session joined by a temporary QR code. Hotspot-hosted sessions and multi-device groups are out of scope for the first release. This direction does not require cloud infrastructure, and no synchronization is available in current releases.
 
 The initial data scope is accounts, categories, transactions (including edits and deletions), budgets, savings, subscriptions, and completed statement imports with reconciliation history and their original source files. Analytics are derived locally; explicit budget and savings changes are synchronized. During first pairing, users review possible matches between existing histories, confirm links, and leave unmatched records distinct. Subsequent conflicts are previewed and resolved by the user, with field-level choices where domain rules permit and explicit delete-versus-edit decisions.
 
-Each device must validate and apply its received changes atomically to its own database. The protocol must be retryable and idempotent. It must not copy database files or transfer local encryption keys. A network interruption cannot guarantee simultaneous commits across both independent devices; session recovery must make partial progress visible and safely converge on retry.
+Synced statement files preserve their remaining retention period; sync must not restart or extend the existing 90-day inactivity window. Each device must validate and apply its received changes atomically to its own database. The protocol must be retryable and idempotent. It must not copy database files or transfer local encryption keys. A network interruption cannot guarantee simultaneous commits across both independent devices; session recovery must make partial progress visible and safely converge on retry.
 
 **Rationale and implications:**
 
@@ -1462,7 +1462,7 @@ Each device must validate and apply its received changes atomically to its own d
 - Existing independent histories require a user-reviewed first-pair matching flow.
 - Conflict handling must respect financial relationships and invariants rather than apply generic text merging.
 - Statement source files must be protected in transit and stored using the receiving device's own local encryption.
-- Transport selection, cryptographic protocol, file retention/limits, schema compatibility, and detailed per-entity conflict rules require further design and review.
+- Transport selection, cryptographic protocol, safe retention handling under device clock skew, file size limits, schema compatibility, and detailed per-entity conflict rules require further design and review.
 
 See the [offline device sync design](../offline-device-sync-design.md). ADR-022 supersedes ADR-008's cloud-sync readiness direction for this planned capability; cloud synchronization is not part of this decision.
 

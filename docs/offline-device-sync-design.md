@@ -12,9 +12,10 @@ The goal is to let one user's Android phone and Windows or Linux desktop exchang
 ## 2. Agreed product direction
 
 - Sync is explicit and user-initiated, not continuous or background-based.
-- The first supported pairing is an Android phone and a desktop PC.
+- The first supported sync group is one Android phone paired with one Windows or Linux PC. Multi-phone or multi-PC groups are out of scope for the first release.
 - The PC hosts a short-lived sync session; the phone joins by scanning a temporary QR code.
-- The intended transport is the devices' shared local Wi-Fi network. The exact networking and cryptographic protocols remain to be selected and reviewed.
+- Both devices must be connected to the same existing local Wi-Fi network. Hotspot-hosted and Wi-Fi Direct sessions are out of scope for the first release. Networks that isolate wireless clients may prevent sync and are unsupported.
+- The exact networking and cryptographic protocols remain to be selected and reviewed.
 - Synchronization is bidirectional: each device can send its own additions, edits, and deletions during a session.
 - The first pairing compares existing histories. ETracker previews possible record matches; the user confirms matches, and unmatched records remain distinct.
 - Conflicts are reviewed before applying changes. The interface should take inspiration from Git's review-and-resolve workflow, but use financial-domain fields and validation rather than text merging.
@@ -33,7 +34,7 @@ The goal is to let one user's Android phone and Windows or Linux desktop exchang
 | Subscriptions | Subscription records, terms, status, and links to actual ledger payments |
 | Statement imports | Completed import history, reconciliation and revision details, and the original source statement file for cataloguing |
 
-Preferences, temporary import workspaces, derived analytics, and saved analytics/forecast artifacts are outside this initial scope unless separately approved. Statement-file retention and maximum transfer size require a specific policy before implementation.
+Preferences, temporary import workspaces, derived analytics, and saved analytics/forecast artifacts are outside this initial scope unless separately approved. The receiver must preserve the remaining source-file retention period; a sync must not reset or extend the existing 90-day inactivity window. Maximum transfer size still requires a specific policy before implementation.
 
 ## 4. Change tracking and identity
 
@@ -47,7 +48,7 @@ Existing import duplicate detection can provide review hints, but it is not a su
 
 - The database is SQLCipher-encrypted using a random key protected by the local platform key store. Current schema migration version is 24.
 - Entity primary keys are stored as `TEXT`. The sync design must introduce or validate stable cross-device identity rather than assume that matching names, dates, or independently generated local IDs identify the same entity.
-- Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and is retained for up to 90 days after the latest batch activity. Sync must define how remaining retention is represented, and must not silently extend or shorten a user's expected retention.
+- Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and is retained for up to 90 days after the latest batch activity. Sync must preserve the remaining retention period and must not silently extend or shorten it; how to represent that safely across devices with clock skew remains a technical detail.
 - Transaction attachments are stored separately under the app data directory and encrypted with a key derived from the local database key. They are distinct from original statement files and are not in the first sync scope.
 - The database uses foreign keys and audit/history tables extensively. Its constraints commonly use `ON DELETE RESTRICT`; direct row deletion is not the normal correction model.
 
@@ -145,16 +146,15 @@ These rules provide atomicity per local database and eventual convergence under 
 - Syncing SQLite database files or device encryption keys.
 - Attachments other than original statement files required for import cataloguing.
 - Derived analytics and saved reports/forecast artifacts.
-- Pairings beyond one Android phone and one desktop PC, unless the technical design approves a broader topology.
-- Bluetooth and Wi-Fi Direct. The initial transport target is local Wi-Fi; hotspot support is not yet decided.
+- Pairings beyond one Android phone and one desktop PC; a broader topology requires a later decision.
+- Bluetooth, Wi-Fi Direct, and hotspot-hosted sessions. The first release requires both devices to be reachable on the same existing local Wi-Fi network.
 
 ## 10. Design questions before implementation
 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
-- Decide whether a mobile hotspot is supported in addition to a shared Wi-Fi network.
 - Define account and category matching identifiers and user-visible mapping choices.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
-- Decide statement-file retention semantics during sync, transfer size limits, supported formats, and compatibility behavior when one app version cannot read the other's sync schema.
+- Decide transfer size limits, supported statement-file formats, and compatibility behavior when one app version cannot read the other's sync schema.
 - Specify recoverable session states and the precise order of staging, local commits, acknowledgements, and cleanup.
 - Determine how the feature will be tested across Android, Windows, and Linux, including interrupted transfers and device/network failures.
 
