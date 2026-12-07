@@ -1204,7 +1204,7 @@ dependencies = [
 
 [[package]]
 name = "etracker"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "aes-gcm",
  "android-native-keyring-store",
