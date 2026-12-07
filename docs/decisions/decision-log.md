@@ -1457,6 +1457,8 @@ Synced statement files preserve their remaining retention period; sync must not 
 
 The existing 25 MiB per-statement import limit also applies to sync. Each receiving device enforces a 500 MiB maximum for the complete incoming staged payload per sync session; exceeding it rejects the full change set without applying a partial result.
 
+For cross-device identity, use a dedicated immutable sync ID mapped to each device's local entity key. A user-confirmed first-pair match gives the corresponding local records one shared sync ID without rewriting local primary or foreign keys. Change tracking will use a durable journal written atomically with each domain mutation; its exact schema and aggregate boundaries remain to be designed.
+
 **Rationale and implications:**
 
 - Local, user-started transfer supports the local-first and offline product direction without requiring accounts or hosting.

@@ -47,12 +47,26 @@ Existing import duplicate detection can provide review hints, but it is not a su
 ### Current implementation facts
 
 - The database is SQLCipher-encrypted using a random key protected by the local platform key store. Current schema migration version is 24.
-- Entity primary keys are stored as `TEXT`. The sync design must introduce or validate stable cross-device identity rather than assume that matching names, dates, or independently generated local IDs identify the same entity.
+- Entity primary keys are stored as `TEXT`; production creation paths commonly generate UUIDv4 values. Those keys are local database identities, not an agreed cross-device identity.
 - Source statements are stored as BLOBs in `import_source_files`, inside the encrypted database. Each source has a SHA-256 digest and an expiry deadline. Import-related writes and reading a source file can refresh its retention window; sync must avoid those refresh paths and preserve the remaining retention period.
 - Transaction attachments are stored separately under the app data directory and encrypted with a key derived from the local database key. They are distinct from original statement files and are not in the first sync scope.
 - The database uses foreign keys and audit/history tables extensively. Its constraints commonly use `ON DELETE RESTRICT`; direct row deletion is not the normal correction model.
 
 These are observations of the current code and schema, not guarantees about a future sync protocol. Recheck them against the migrations and storage implementation when implementation begins.
+
+### Proposed sync identity and change journal
+
+The approved identity direction is to add an immutable sync identity distinct from each row's local primary key. A local mapping associates `(entity_type, local_id)` with a globally unique `sync_id`; local IDs and existing foreign-key relationships remain unchanged. A user-confirmed first-pair match assigns the same canonical `sync_id` to the corresponding rows on both devices. Unmatched rows keep distinct identities. This lets the sync layer translate references without changing local database keys.
+
+Change tracking must use a durable sync journal/outbox, separate from user-facing audit history:
+
+- Give every synced operation a stable operation ID, target sync identity, aggregate/domain operation, base revision, resulting revision, and the canonical data needed to review and apply the change. Use explicit deletion tombstones only for supported hard deletions; archive, void, reversal, cancellation, and discard remain ordinary domain lifecycle changes.
+- Write the domain mutation and its outgoing journal entry in the same local SQLite transaction. Existing aggregate operations that already use transactions should keep that boundary; currently some individual updates are autocommit statements and must become transactional when journal writes are added.
+- Track a common acknowledged base and per-operation lineage rather than infer order from wall-clock timestamps. Retain the base data needed for field-level conflict review until the peer has durably acknowledged the corresponding changes; only then may acknowledged journal data be compacted.
+- Apply an incoming operation and its durable deduplication/inbox record atomically with the local domain change. Do not echo an unchanged received operation back as a new local edit. If the user resolves a conflict into a new combined value, record that resolution as a new local operation for the peer.
+- Serialize references using sync identities and apply complete validated aggregates in dependency order. Do not rely on transaction audit rows as the journal: those rows cover only some transaction events and do not provide equivalent change history for all in-scope entities.
+
+The exact migration schema, aggregate boundaries, base-snapshot representation, and first-pair identity-assignment exchange remain to be specified and tested. Journal coverage must include every application write path that can change in-scope data.
 
 ## 5. Data aggregates and dependency order
 
@@ -178,6 +192,8 @@ These rules provide atomicity per local database and eventual convergence under 
 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
 - Define account and category matching identifiers and user-visible mapping choices.
+- Specify the sync identity mapping schema, canonical identity assignment during first pairing, aggregate boundaries, and journal/base-snapshot representation.
+- Inventory every write path for in-scope data and ensure each mutation atomically records its journal operation; define safe acknowledgement and compaction rules.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
 - Define the user-facing recovery path for an over-limit or insufficient-storage transfer, and maintain the sync-protocol compatibility matrix as versions evolve.
 - Confirm supported statement-file formats against the current completed-import scope.
