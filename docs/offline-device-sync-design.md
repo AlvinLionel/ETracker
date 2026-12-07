@@ -101,6 +101,24 @@ If a chosen resolution violates a foreign key, ledger balance, uniqueness rule, 
 
 ## 7. Transfer protection and local storage
 
+### Candidate transport architecture
+
+The current candidate is a short-lived TCP/TLS session hosted by the PC's Rust backend. The QR code would provide the phone with the PC's selected local-network address and port, a session identifier, a one-use pairing secret, and the ephemeral server-certificate fingerprint. This is direct addressing, not a persistent service-discovery system; mDNS and other multicast discovery are not required for the first release.
+
+The PC should listen only while the user has an active sync session, on the selected local-network interface, and stop listening when the session expires or ends. It should not expose a permanent background listener. Devices must still verify that they can reach each other; being connected to the same Wi-Fi name does not guarantee peer-to-peer traffic when the access point isolates clients.
+
+Use a standard, maintained TLS implementation and authenticated encryption; do not design a custom cryptographic handshake. Pin the ephemeral server identity through the QR/session handshake rather than accepting arbitrary self-signed certificates. The QR secret must be high entropy, one-use, short-lived, and invalidated on success, cancellation, timeout, or repeated failed pairing attempts. The exact TLS version/configuration, token protocol, and mutual-authentication details require security review before implementation.
+
+This approach fits the current app boundaries:
+
+- The Android manifest already declares `android.permission.INTERNET`. Android documents it as a normal install-time permission for network operations; no runtime prompt is needed for that permission. The feature still requires device testing on the supported Android baseline and current OS versions. See [Android network operations](https://developer.android.com/develop/connectivity/network-ops/connecting).
+- The current Tauri Content Security Policy restricts frontend `connect-src` to Tauri IPC. Keep the LAN listener/client and protocol implementation in Rust rather than broadening the webview CSP to permit arbitrary local-network connections. See [Tauri CSP guidance](https://v2.tauri.app/security/csp/).
+- The PC host must handle inbound firewall restrictions. Windows firewall rules can scope inbound TCP traffic by program, port, address, and network profile; the app must explain when firewall policy blocks a session and must not silently weaken or modify the user's firewall. See [Microsoft Windows Firewall configuration](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure).
+
+This is a candidate, not an approved wire protocol. Evaluate platform support, certificate pinning, IP/interface selection, IPv4/IPv6 behavior, cancellation, timeouts, size limits, and firewall UX before committing to an implementation.
+
+### Transfer protection and local storage
+
 The QR code is a temporary pairing/bootstrap mechanism, not a long-lived credential. The transfer must authenticate the paired session and protect financial data and statement files in transit. Exact cryptographic protocol selection requires security review before implementation.
 
 Each device's local database key remains protected by that device's existing platform key store and is never transferred. Received statement files must be validated and staged, then protected with the receiving device's local attachment/file-encryption mechanism. The sync process must not copy a SQLite database file or reuse the other device's local encryption key.
