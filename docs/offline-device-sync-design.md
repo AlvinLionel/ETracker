@@ -60,13 +60,14 @@ The approved identity direction is to add an immutable sync identity distinct fr
 
 Change tracking must use a durable sync journal/outbox, separate from user-facing audit history:
 
-- Give every synced operation a stable operation ID, target sync identity, aggregate/domain operation, base revision, resulting revision, and the canonical data needed to review and apply the change. Use explicit deletion tombstones only for supported hard deletions; archive, void, reversal, cancellation, and discard remain ordinary domain lifecycle changes.
+- Store an immutable, canonical snapshot for each sync aggregate revision, identified by a stable operation ID and sync identity. Each revision records its base revision and resulting revision so both devices can compare their current snapshots with the last common state. Keep any supported hard deletion as an explicit tombstone; archive, void, reversal, cancellation, and discard remain ordinary lifecycle state in a snapshot.
+- Serialize references using sync identities, not device-local row keys. A snapshot contains a complete validated aggregate, including its in-scope audit/provenance records; large statement-source bytes travel as separately bounded, hashed file payloads.
 - Write the domain mutation and its outgoing journal entry in the same local SQLite transaction. Existing aggregate operations that already use transactions should keep that boundary; currently some individual updates are autocommit statements and must become transactional when journal writes are added.
-- Track a common acknowledged base and per-operation lineage rather than infer order from wall-clock timestamps. Retain the base data needed for field-level conflict review until the peer has durably acknowledged the corresponding changes; only then may acknowledged journal data be compacted.
+- Compare both devices' revisions against a common acknowledged base to identify independent field changes and conflicts. Keep the base snapshot and any revision exposed to the peer until the peer has durably acknowledged it; do not infer ordering from wall-clock timestamps.
 - Apply an incoming operation and its durable deduplication/inbox record atomically with the local domain change. Do not echo an unchanged received operation back as a new local edit. If the user resolves a conflict into a new combined value, record that resolution as a new local operation for the peer.
-- Serialize references using sync identities and apply complete validated aggregates in dependency order. Do not rely on transaction audit rows as the journal: those rows cover only some transaction events and do not provide equivalent change history for all in-scope entities.
+- Keep each advertised operation ID and snapshot immutable across retries. A newly resolved or subsequently edited aggregate receives a new revision; acknowledged journal data may be compacted only when it is no longer needed as a base. Do not rely on transaction audit rows as the journal: they cover only some transaction events and do not provide equivalent change history for all in-scope entities.
 
-The exact migration schema, aggregate boundaries, base-snapshot representation, and first-pair identity-assignment exchange remain to be specified and tested. Journal coverage must include every application write path that can change in-scope data.
+The exact migration schema, aggregate boundaries, canonical serialization, first-pair identity-assignment exchange, and compaction of revisions not yet advertised to the peer remain to be specified and tested. Journal coverage must include every application write path that can change in-scope data.
 
 ## 5. Data aggregates and dependency order
 
@@ -192,7 +193,7 @@ These rules provide atomicity per local database and eventual convergence under 
 
 - Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
 - Define account and category matching identifiers and user-visible mapping choices.
-- Specify the sync identity mapping schema, canonical identity assignment during first pairing, aggregate boundaries, and journal/base-snapshot representation.
+- Specify the sync identity mapping schema, canonical identity assignment during first pairing, aggregate boundaries, and snapshot serialization/persistence.
 - Inventory every write path for in-scope data and ensure each mutation atomically records its journal operation; define safe acknowledgement and compaction rules.
 - Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
 - Define the user-facing recovery path for an over-limit or insufficient-storage transfer, and maintain the sync-protocol compatibility matrix as versions evolve.
