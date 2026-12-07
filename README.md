@@ -28,7 +28,7 @@ The [ETracker website](https://alvinlionel.github.io/ETracker/) links to current
 - **Linux x64:** `.deb` or AppImage. See the [Linux installation guide](docs/linux-installation.md).
 - **Android ARM64:** signed APK for Android 7.0 (API 24) or newer. This is direct APK distribution, not Google Play. Download it on the device, open it from Downloads, and allow the browser or file manager to install apps from that source if Android prompts. Updates are manual APK installs, not through the desktop updater.
 
-The website resolves downloads from the latest **published** release, not drafts. As of 7 December 2026, v0.2.2 is a draft with the Android APK attached; the APK will appear on the website after that release is published.
+The website resolves downloads from the latest **published** release, not drafts. As of 7 December 2026, v0.2.2 is published and its Android APK is available through the website.
 
 ## Technology Stack
 

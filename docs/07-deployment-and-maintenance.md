@@ -810,7 +810,7 @@ As of 8 November 2026:
 | First preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
 | Installer workflow | Windows installers are built without Authenticode signing; the workflow still requires Android signing secrets for a release APK |
 | Installation on this development profile | Not attempted because this machine already has data under the production app identifier; avoid replacing the existing local profile |
-| Latest release candidate | The v0.2.2 Windows/Linux/Android release workflow and asset verification passed; the draft awaits owner publication. Physical Android ARM64 installation/upgrade and other clean-profile checks remain |
+| Latest release | The v0.2.2 Windows/Linux/Android release workflow and asset verification passed, and the release is published. Physical Android ARM64 installation/upgrade and other clean-profile checks remain |
 
 ---
 

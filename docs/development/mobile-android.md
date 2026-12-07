@@ -1,6 +1,6 @@
 # Android development checkpoint
 
-**Status:** Signed ARM64 release APK built in hosted CI and attached to the v0.2.2 draft; physical ARM64 device checks remain
+**Status:** Signed ARM64 release APK published with v0.2.2 and available through the website; physical ARM64 device checks remain
 **Updated:** 7 December 2026
 
 ## Scope and architecture

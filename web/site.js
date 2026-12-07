@@ -62,11 +62,21 @@ const year = $("#year"); if (year) year.textContent = new Date().getFullYear();
 const releaseApi = "https://api.github.com/repos/AlvinLionel/ETracker/releases/latest";
 const downloadStatus = $("#download-status");
 const osPrompt = $("#os-prompt");
-const setDownloadStatus = (message, state) => {
+let downloadStatusTimeout;
+const clearDownloadStatus = () => {
   if (!downloadStatus) return;
+  downloadStatus.textContent = "";
+  delete downloadStatus.dataset.state;
+};
+const setDownloadStatus = (message, state, dismissAfterMs = 0) => {
+  if (!downloadStatus) return;
+  clearTimeout(downloadStatusTimeout);
   downloadStatus.textContent = message;
   if (state) downloadStatus.dataset.state = state;
   else delete downloadStatus.dataset.state;
+  if (dismissAfterMs > 0) {
+    downloadStatusTimeout = setTimeout(clearDownloadStatus, dismissAfterMs);
+  }
 };
 const downloadPanels = {
   windows: $("#windows-downloads"),
@@ -118,7 +128,7 @@ $(".install-dl")?.addEventListener("click", async event => {
     const release = await response.json();
     const asset = release.assets?.find(item => installer.suffix.test(item.name));
     if (!asset) {
-      setDownloadStatus(`Download unavailable: ${installer.label} is missing from the latest published release. The release may still be in progress; check back after it is published.`, "unavailable");
+      setDownloadStatus(`Download unavailable: ${installer.label} is missing from the latest published release. The release may still be in progress; check back after it is published.`, "unavailable", 5000);
       return;
     }
     const expectedHost = "https://github.com/AlvinLionel/ETracker/releases/download/";
@@ -126,9 +136,10 @@ $(".install-dl")?.addEventListener("click", async event => {
 
     setDownloadStatus(`Starting download: ${asset.name}`, "loading");
     window.location.assign(asset.browser_download_url);
+    downloadStatusTimeout = setTimeout(clearDownloadStatus, 1000);
   } catch (error) {
     console.warn("Could not resolve the latest package.", error);
-    setDownloadStatus(`Download lookup failed for ${installer.label}. Check your connection and try again; no download was started.`, "error");
+    setDownloadStatus(`Download lookup failed for ${installer.label}. Check your connection and try again; no download was started.`, "error", 5000);
   } finally {
     button.disabled = false;
     button.removeAttribute("aria-busy");
