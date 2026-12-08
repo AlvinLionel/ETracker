@@ -91,7 +91,7 @@ export default function UpdateNotice() {
       {installError && (
         <details className="basis-full min-w-0 text-xs">
           <summary className="cursor-pointer font-medium">Technical details</summary>
-          <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words">{installError}</pre>
+          <pre className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap wrap-break-word">{installError}</pre>
         </details>
       )}
       {installError && <button type="button" onClick={() => void reportIssue()} className="rounded-sm border border-emerald-800 px-3 py-2 text-xs font-semibold hover:bg-emerald-100">Report this issue</button>}
