@@ -109,6 +109,8 @@ The emulator cold boot, ADB authorization and x86_64 APK installation are verifi
 - [x] Direct GitHub Releases APK distribution selected and configured. The hosted release workflow built the signed ARM64 APK and verified its release assets; it uploads to a draft which must be published before public downloads work.
 - [ ] Verify signed release APK installation and upgrade on a physical ARM64 Android device; emulator/debug verification does not replace this check.
 - Android is not currently distributed through Google Play or Android App Bundles. Updates are manual APK installs; the desktop Tauri updater does not manage Android updates.
-- [ ] Design synchronization separately. Never synchronize by copying the encrypted SQLite database between devices.
+- [ ] Implement synchronization separately after the technical design and security review. Never synchronize by copying the encrypted SQLite database between devices.
+
+For sync implementation, Android should keep QR scanning, temporary TCP/TLS client behavior, inventory exchange, preview/resolve UI, and network interruption handling in native/Rust application code or an appropriately reviewed Tauri bridge. The webview CSP must remain restrictive. Android-specific verification must include foreground/background interruption, QR and camera permissions, network connectivity, SQLCipher/keyring availability, and physical-device retry after a one-sided commit.
 
 No generated or temporary test data should be added to production data directories. The Android `.gitignore` excludes Gradle builds, generated web assets/native libraries, local SDK configuration, and signing files while retaining source project files and Gradle wrapper files.

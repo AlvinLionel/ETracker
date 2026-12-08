@@ -876,7 +876,7 @@ This list originated in the initial requirements baseline; check the current dec
 | OD-013 | Final local data encryption and key-management approach — resolved by DB-039 |
 | OD-014 | Exact backup retention and scheduling defaults |
 | OD-015 | Supported Windows versions and future Linux distribution targets |
-| OD-016 | Future local device synchronization transport, conflict policy and authentication protocol; see the [sync design](offline-device-sync-design.md) |
+| OD-016 | Exact implementation library names, migration indexes, staging filenames and compatibility matrix follow-ups; product scope, conflict policy and authentication baseline are recorded in the [sync design](offline-device-sync-design.md) |
 | OD-017 | Final performance thresholds and representative workload sizes |
 
 These open decisions do not all block the current design phase. Their priority depends on the implementation area they affect.

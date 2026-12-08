@@ -801,7 +801,7 @@ As of 8 November 2026:
 | CI strategy | Defined conceptually |
 | Maintenance categories | Defined |
 | Linux x64 build and package workflow | Configured for hosted CI; Linux desktop installation and runtime verification pending |
-| Manual local device synchronization | Approved future direction; technical design and implementation pending |
+| Manual local device synchronization | Approved future direction and technical baseline; implementation and security review pending |
 | x64 MSI and NSIS installer packages | Built; manual install/upgrade verification pending |
 | Database migrations | Implemented and tested |
 | Encrypted backup and restoration | Implemented and automated tests pass; manual desktop verification pending |

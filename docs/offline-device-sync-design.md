@@ -1,11 +1,11 @@
 # ETracker — Offline Device Sync Design
 
-**Status:** Approved product direction; technical design and implementation pending
+**Status:** Technical design complete; implementation pending; transport and cryptography require implementation security review
 **Date:** 8 December 2026
 
 ## 1. Purpose and status
 
-This document records the agreed direction for future device-to-device synchronization. It is a design proposal, not a description of a feature available in current ETracker releases. No synchronization transport, change log, pairing flow, or merge workflow has been implemented.
+This document is the implementation baseline for future device-to-device synchronization. It is not a description of a feature available in current ETracker releases. No synchronization transport, change journal, pairing flow, or merge workflow has been implemented. Until implementation begins, the candidate transport and migration details below remain approved design inputs rather than completed code.
 
 The goal is to let one user's Android phone and Windows or Linux desktop exchange changes directly when the devices are nearby, without a cloud account or hosted sync service. ETracker must remain useful offline whether or not the user ever synchronizes.
 
@@ -143,7 +143,7 @@ This approach fits the current app boundaries:
 - The current Tauri Content Security Policy restricts frontend `connect-src` to Tauri IPC. Keep the LAN listener/client and protocol implementation in Rust rather than broadening the webview CSP to permit arbitrary local-network connections. See [Tauri CSP guidance](https://v2.tauri.app/security/csp/).
 - The PC host must handle inbound firewall restrictions. Windows firewall rules can scope inbound TCP traffic by program, port, address, and network profile; the app must explain when firewall policy blocks a session and must not silently weaken or modify the user's firewall. See [Microsoft Windows Firewall configuration](https://learn.microsoft.com/en-us/windows/security/operating-system-security/network-security/windows-firewall/configure).
 
-This is a candidate, not an approved wire protocol. Evaluate platform support, certificate pinning, IP/interface selection, IPv4/IPv6 behavior, cancellation, timeouts, size limits, and firewall UX before committing to an implementation.
+Before implementation, security-review the standard TLS implementation, certificate pinning, IP/interface selection, IPv4/IPv6 behavior, cancellation, timeouts, size limits, and firewall UX. The PC Rust backend owns network listening and peer authentication; the webview must not be given arbitrary LAN networking privileges.
 
 ### Transfer limits, compatibility, and source retention
 
@@ -192,7 +192,85 @@ The exact ordering and durability boundary between database commits, file instal
 
 These rules provide atomicity per local database and eventual convergence under retry; they do not promise a distributed transaction across two devices.
 
-## 9. Out of scope for the first implementation
+## 9. Implementation storage design
+
+The implementation should add sync-specific tables and preserve existing domain tables unchanged. A future migration is not a second copy of the database; it records cross-device identity and synchronization state.
+
+| State | Recommended purpose |
+|---|---|
+| `sync_identity_map` | Maps `(entity_type, local_id)` to an immutable `sync_id`; stores creation time and optional tombstone state. |
+| `sync_pairings` | Stores the approved peer pairing state, stable peer ID, protocol version, and initial/current peer acknowledgement state. |
+| `sync_change_groups` | Groups revisions caused by one domain action and stores validation, preview, readiness, and application outcome. |
+| `sync_revisions` | Stores immutable canonical aggregate snapshots, operation ID, sync ID, base revision, resulting revision, and acknowledgement state. |
+| `sync_operation_inbox` | Deduplicates received operation IDs and records whether a full change group was staged, applied, or rejected. |
+| `sync_peer_state` | Stores the last acknowledged operation/revision for this peer and recovery progress for bootstrap and later sessions. |
+| `sync_sessions` | Stores short-lived session ID, QR-pairing scope, lifecycle state, operation plan, local commit state, and peer commit state. |
+| `sync_source_payloads` | Stores staged or applied statement-file metadata, bounded size, SHA-256 digest, remaining retention duration, and source availability. |
+
+Identity, revision, operation, change-group, and session values should use UUID-compatible generated values or a stronger application-generated format. IDs must be stable across retries and never be inferred from timestamps or names.
+
+Canonical snapshots must use deterministic field names, integers for minor-unit values, and explicit null/empty semantics. JSON is acceptable for snapshot serialization if canonical ordering and numeric representation are enforced and snapshots are validated before use. The migration must also protect the existing SQLCipher, foreign-key, and secure-cleanup behavior.
+
+Every in-scope write path must create an outgoing revision or lifecycle tombstone in the same local database transaction:
+
+| Write area | Required journal coverage |
+|---|---|
+| Accounts | Create, edit, archive, and reactivate; opening-balance transaction and account entry belong to the change group. |
+| Categories | Create, edit, parent change, archive/reactivate, and user/system category lifecycle allowed by current rules. |
+| Transactions | Create, edit, void, reverse, refund, transfer, fee, import posting, and all account/category allocations/audit/linked-domain rows. |
+| Budgets | Template create/edit/change; template-item replacement; period create/edit; period-item replacement; detached-template state. |
+| Savings | Goal create/edit/status change; contribution create/edit/remove when supported; linked transaction; withdrawal with goal/transaction links. |
+| Subscriptions | Record create/edit/status change; history row; actual payment/transaction link. |
+| Imports | Finalized/reconciled batch only; imported records and allocations; revision relationship; reconciliation/provenance/logs that are in scope; source-file payload and remaining retention metadata. Mutable review workspaces remain out of scope. |
+
+An aggregate snapshot is never journaled by a background database trigger unless trigger behavior can be proven atomic and complete. Mutations performed in Rust domain transactions are the source of truth. Before implementation, add a repository-level write inventory test or lint so new domain writes cannot silently bypass journal creation.
+
+## 10. Wire and session baseline
+
+The following message taxonomy is a design baseline, not a selected JSON or binary frame format:
+
+1. `HELLO` — protocol versions, app version, local peer ID, session ID, nonce/challenge context, and required capabilities.
+2. `AUTH` — completion of standard TLS and QR-scoped peer authentication; no financial payload before successful authentication.
+3. `INVENTORY_REQUEST` / `INVENTORY_RESPONSE` — aggregate metadata and optional snapshot digests for first-pair matching or later review.
+4. `CHANGE_SET_REQUEST` / `CHANGE_SET_RESPONSE` — operation IDs, revision digests, declared source payload metadata, and per-peer base/acknowledgement state.
+5. `SOURCE_CHUNK` — bounded statement-file transfer to protected staging, referenced by operation ID and SHA-256 digest.
+6. `PREVIEW` / `RESOLVE` — proposed mappings, field conflicts, lifecycle choices, and the immutable reviewed plan.
+7. `READY` / `REJECT` — local validation and storage readiness for the complete plan.
+8. `COMMIT_REQUEST` — reviewed plan, change-group IDs, and operation IDs authorized for local application.
+9. `COMMIT_RESULT` — durable local commit success/failure, staged-file result, and operation IDs committed.
+10. `ACK` / `ACK_REQUEST` — durable acknowledgement only after a device can prove its local commit or after both devices agree an operation was intentionally rejected.
+
+Every frame should carry a bounded size, monotonic sequence or message ID, and session/peer operation checks. Chunk ordering must be validated, duplicate chunks must be idempotent, and final payload size/hash must match its declaration. Unknown capabilities are rejected before the commit stage; unknown optional fields must not trigger data loss.
+
+## 11. Verification and release gates
+
+Implement unit and integration tests for at least these cases:
+
+- First-pair matching, confirmed mappings, unmatched identities, and retry after only one device commits.
+- No silent merge or timestamp priority when both sides edit the same field.
+- Independent field merges that remain domain-valid and rejection of invalid ledger/foreign-key combinations.
+- Create/edit/archive/void/reversal/cancel/discard snapshots for every aggregate.
+- Account/category parent and archive relationships, duplicate names, and user-confirmed mappings.
+- Transactions with account entries, allocations, reversals/refunds/transfers/fees and linked savings/subscription/import records.
+- Import source SHA-256, 25 MiB per-file limit, 500 MiB session limit, missing/expired source, retention preservation, and retry without expiry refresh.
+- Operation replay, duplicate chunks/messages, duplicate commits, stale revision application, and acknowledgement replay.
+- Local SQLite rollback, staged-file cleanup, incomplete transfer, post-commit disconnect, and mismatched commit outcomes.
+- Protocol/schema mismatch before mutation, unsupported capabilities, malformed frames, oversized declarations, and invalid digests.
+- IPv4/IPv6 address selection, same-Wi-Fi reachability, client isolation, timeout/cancellation, and inbound firewall denial where supported.
+- Android foreground/background interruption, PC Windows/Linux listener lifecycle, app restart with pending session state, and keyring/SQLCipher availability.
+
+Desktop verification should cover Windows and Linux builds plus actual firewall prompts/denials. Android verification should cover ARM64 physical-device startup, QR scan and camera permission, network permission, TLS pairing, cancellation, app backgrounding, reconnect, and restart recovery.
+
+The feature may enter a preview/release build only after:
+
+- The transport and QR bootstrap pass security review.
+- Migration tests cover upgrades, rollback-safe staging, foreign keys, encrypted backup/restore, and retained source cleanup.
+- Local atomicity, retry, and idempotency tests pass on every supported platform.
+- First-pair and conflict UI can show all blocking and resolved values without losing data.
+- No in-scope write path bypasses snapshot/journal creation.
+- Transfer limits, firewall diagnostics, incompatible-version messaging, and partial-commit reporting are implemented and user-tested.
+
+## 12. Out of scope for the first implementation
 
 - Cloud-hosted sync, user accounts, or a remote relay.
 - Automatic or background synchronization.
@@ -202,21 +280,15 @@ These rules provide atomicity per local database and eventual convergence under 
 - Pairings beyond one Android phone and one desktop PC; a broader topology requires a later decision.
 - Bluetooth, Wi-Fi Direct, and hotspot-hosted sessions. The first release requires both devices to be reachable on the same existing local Wi-Fi network.
 
-## 10. Design questions before implementation
+## 13. Implementation questions remaining
 
-- Select and security-review the local transport, peer authentication, key agreement, and QR payload lifetime.
-- Define account and category matching identifiers and user-visible mapping choices.
-- Specify the sync identity mapping schema, canonical ID generation/assignment payload for first pairing, and snapshot serialization/persistence.
-- Implement and test aggregate change-group behavior when a user action spans multiple roots.
-- Inventory every write path for in-scope data and ensure each mutation atomically records its journal operation; define safe acknowledgement and compaction rules.
-- Specify conflict behavior for each entity type, including deletions, reversals, archived records, and concurrent edits to linked records.
-- Define the user-facing recovery path for an over-limit or insufficient-storage transfer, and maintain the sync-protocol compatibility matrix as versions evolve.
-- Confirm supported statement-file formats against the current completed-import scope.
-- Specify exact retention-duration rounding and transfer-time accounting, with tests ensuring sync reads, database triggers, and retries do not renew source-file retention.
-- Specify recoverable session states and the precise order of staging, local commits, acknowledgements, and cleanup.
-- Determine how the feature will be tested across Android, Windows, and Linux, including interrupted transfers and device/network failures.
+- Select the exact maintained Rust TLS/network library and security review the certificate pinning and QR secret lifecycle.
+- Define the on-disk migration names and indexes, snapshot canonicalization, compaction rules, and retention of tombstones.
+- Define exact file-staging names, permissions, cleanup timing, and backup/restore interaction for staged files.
+- Confirm the Android foreground/network and QR scanner UX, including denial and app-background behavior.
+- Finalize the compatibility matrix and migration policy for protocol and app versions.
 
-## 11. Suggested delivery sequence
+## 14. Delivery sequence
 
 1. Inventory schema relationships, audit behavior, and statement-file storage.
 2. Specify stable identities, change journal, deletion markers, and sync protocol.
@@ -224,3 +296,4 @@ These rules provide atomicity per local database and eventual convergence under 
 4. Implement first-pair matching and a review/resolve experience.
 5. Add atomic, idempotent synchronization for a narrow set of entities.
 6. Expand to the full approved scope, including statement files, budgets, savings, and subscriptions.
+7. Complete cross-platform interruption tests, security review, release-gate documentation, and preview validation.

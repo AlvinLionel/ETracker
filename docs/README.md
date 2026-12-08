@@ -10,7 +10,7 @@ Use the current-status documents for implementation and release readiness. The n
 - [Android development checkpoint](development/mobile-android.md) — Android setup, signed APK release distribution, build results, and remaining device checks.
 - [Design and implementation gaps](design-implementation-gaps.md) — feature inventory and known differences between approved scope and the current UI.
 - [Decision log](decisions/decision-log.md) — approved, provisional, and pending product and technical decisions.
-- [Offline device sync design](offline-device-sync-design.md) — approved product direction for a future local, user-initiated sync feature; not implemented.
+- [Offline device sync design](offline-device-sync-design.md) — approved technical baseline for a future local, user-initiated sync feature; implementation and security review are pending.
 - [Future enhancements](09-future-enhancements.md) — proposed ideas that are not automatically approved or committed.
 
 ## Specifications and engineering references

@@ -1094,7 +1094,7 @@ Linux compatibility should be evaluated during dependency selection and developm
 
 No device synchronization is implemented in current releases. The approved direction is explicit, bidirectional synchronization between an Android phone and a Windows or Linux PC over local Wi-Fi, with the PC hosting a temporary QR-paired session. It does not require a cloud service.
 
-The sync design must avoid unnecessary obstacles to implementation while preserving local-first operation.
+The sync design provides the implementation baseline for identity mapping, revisioned snapshots, aggregate change groups, bootstrap state, source staging, acknowledgements, and retry recovery while preserving local-first operation.
 
 Future synchronization is expected to require:
 
@@ -1262,7 +1262,7 @@ As of 4 November 2026:
 | Local attachment storage | Approved |
 | Backup and recovery direction | Approved |
 | Future Linux readiness | Approved direction |
-| Manual local device synchronization | Approved product direction; design and implementation pending (`ADR-022`) |
+| Manual local device synchronization | Approved product direction and technical baseline; implementation and security review pending (`ADR-022`) |
 | Tauri, React, TypeScript, Rust and SQLite | Provisional technology stack |
 | Exact database schema | Pending detailed design |
 | Specialist extraction libraries | Pending evaluation |

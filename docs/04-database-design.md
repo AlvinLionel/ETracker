@@ -1116,7 +1116,7 @@ The backup strategy must account for SQLite's transaction and journaling behavio
 
 ## 19. Future Local Device Synchronization
 
-No synchronization is implemented in current releases. The approved direction is manual, bidirectional sync over a local network, without a cloud service. The [offline device sync design](offline-device-sync-design.md) maps current data aggregates, relationships, and storage considerations to that direction and lists unresolved technical choices.
+No synchronization is implemented in current releases. The approved direction is manual, bidirectional sync over a local network, without a cloud service. The [offline device sync design](offline-device-sync-design.md) provides the implementation baseline for identity mapping, revisioned aggregate snapshots, change groups, first-pair bootstrap state, source-file staging, acknowledgements, and retry recovery.
 
 The database should use:
 - Stable record identifiers.
@@ -1124,6 +1124,19 @@ The database should use:
 - Clear record relationships.
 - Preserved audit history.
 - Controlled correction and deletion semantics.
+
+The proposed sync migration adds identity mapping and synchronization state rather than copying domain tables:
+
+- `sync_identity_map`
+- `sync_pairings`
+- `sync_change_groups`
+- `sync_revisions`
+- `sync_operation_inbox`
+- `sync_peer_state`
+- `sync_sessions`
+- `sync_source_payloads`
+
+Each domain mutation that is in sync scope must update these records and the domain tables in one local transaction. Source payload staging is bounded to 25 MiB per statement file and 500 MiB per sync session. Canonical snapshots must use sync IDs instead of device-local row references.
 
 Future synchronization is expected to require:
 
@@ -1193,7 +1206,7 @@ As of 4 November 2026:
 | Subscription separation from actual payments | Approved direction |
 | Forecast snapshots and evaluations | Approved direction |
 | Local attachment storage | Approved direction |
-| Manual local device synchronization | Approved product direction; implementation pending (`ADR-022`) |
+| Manual local device synchronization | Approved product direction and technical baseline; implementation and security review pending (`ADR-022`) |
 | Physical database schema | Not finalized |
 | Migrations | Implemented through 0012 for foundation, imports, revisions, financial planning, refunds, forecasts and monthly schedule |
 | Database tests | Implemented for account, transaction, import, budget, savings, subscription, analytics and forecast workflows |

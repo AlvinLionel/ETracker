@@ -1443,7 +1443,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 #### ADR-022 — Manual local device synchronization
 
-**Status:** Approved product direction; technical design and implementation pending
+**Status:** Approved product direction and technical design baseline; implementation pending
 
 **Date:** 8 December 2026
 
@@ -1457,7 +1457,7 @@ Synced statement files preserve their remaining retention period; sync must not 
 
 The existing 25 MiB per-statement import limit also applies to sync. Each receiving device enforces a 500 MiB maximum for the complete incoming staged payload per sync session; exceeding it rejects the full change set without applying a partial result.
 
-For cross-device identity, use a dedicated immutable sync ID mapped to each device's local entity key. A user-confirmed first-pair match gives the corresponding local records one shared sync ID without rewriting local primary or foreign keys. Change tracking will use a durable journal of immutable, revisioned aggregate snapshots written atomically with each domain mutation; its exact schema and aggregate boundaries remain to be designed.
+For cross-device identity, use a dedicated immutable sync ID mapped to each device's local entity key. A user-confirmed first-pair match gives corresponding local records one shared sync ID without rewriting local primary or foreign keys. Change tracking uses immutable, revisioned aggregate snapshots written atomically with each domain mutation. Approved aggregate roots, change groups, storage tables, session framing, verification gates, and recovery behavior are recorded in the sync design.
 
 **Rationale and implications:**
 
@@ -1466,7 +1466,7 @@ For cross-device identity, use a dedicated immutable sync ID mapped to each devi
 - Existing independent histories require a user-reviewed first-pair matching flow.
 - Conflict handling must respect financial relationships and invariants rather than apply generic text merging.
 - Statement source files must be protected in transit and stored using the receiving device's own local encryption.
-- Transport selection, cryptographic protocol, exact protocol compatibility matrix, over-limit recovery UX, and detailed per-entity conflict rules require further design and review. Sync must negotiate its protocol independently of local database migration versions and preserve source-file expiry using relative remaining duration, without invoking retention-refresh behavior.
+- Transport selection and cryptographic protocol require implementation security review. Protocol compatibility, transfer limits, recovery UX, snapshot persistence, and per-entity conflict behavior are specified as implementation baselines in the sync design. Sync must negotiate independently of local database migration versions and preserve source-file expiry using relative remaining duration, without invoking retention-refresh behavior.
 
 See the [offline device sync design](../offline-device-sync-design.md). ADR-022 supersedes ADR-008's cloud-sync readiness direction for this planned capability; cloud synchronization is not part of this decision.
 
@@ -1481,7 +1481,7 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 | No live M-Pesa/bank APIs in v1 | Approved |
 | Manual and imported transactions | Approved |
 | Future Linux compatibility direction | Approved |
-| Manual local device synchronization | Approved product direction; design and implementation pending (`ADR-022`) |
+| Manual local device synchronization | Approved product direction and technical baseline; implementation and security review pending (`ADR-022`) |
 | Optional AI with explicit consent | Approved |
 | Modular monolith architecture | Approved |
 | WCAG 2.2 Level AA accessibility target | Approved; audit pending |

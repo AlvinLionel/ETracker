@@ -58,7 +58,7 @@ Proceed only after provider access, user consent, privacy and security requireme
 
 ### FE-005 — Manual offline device synchronization
 
-**Status:** Product direction approved; technical design and implementation pending
+**Status:** Product direction and technical baseline approved; implementation and security review pending
 
 **Priority:** Planned future capability
 
@@ -75,7 +75,7 @@ The initial scope includes accounts, categories, transactions and their edits/de
 - Validate the complete change set before applying it atomically to each local database.
 - Treat interrupted cross-device commits as recoverable rather than promising simultaneous distributed atomicity.
 - Review the transport and cryptographic protocol before implementation.
-- Current releases do not include device synchronization. See the [offline device sync design](offline-device-sync-design.md) for scope and open technical questions.
+- Current releases do not include device synchronization. See the [offline device sync design](offline-device-sync-design.md) for the approved scope, storage model, session protocol baseline, verification gates, and remaining implementation questions.
 
 ### f005 - Require password/pin to access the application
 
