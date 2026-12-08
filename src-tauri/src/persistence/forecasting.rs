@@ -42,16 +42,37 @@ pub struct ForecastEvaluation {
     pub limitations: Vec<String>,
 }
 
+/// Actual month-end balance and net cash flow for one of the months a forecast was built from.
+#[derive(Deserialize, Serialize)]
+pub struct ForecastHistoryMonth {
+    pub month_start: String,
+    pub ending_balance_minor: i64,
+    pub net_flow_minor: i64,
+    #[serde(default)]
+    pub income_minor: Option<i64>,
+    #[serde(default)]
+    pub expense_minor: Option<i64>,
+}
+
+fn default_history_months() -> u32 {
+    6
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct ForecastAssumptions {
     pub history_start: String,
     pub history_end: String,
+    #[serde(default = "default_history_months")]
+    pub history_months: u32,
     pub active_months_with_activity: i64,
     pub average_income_minor: i64,
     pub average_non_subscription_expense_minor: i64,
     pub normalized_active_subscription_minor: i64,
     pub average_savings_contribution_minor: i64,
     pub starting_balance_minor: i64,
+    /// Missing on snapshots saved before history was stored; those load with an empty list.
+    #[serde(default)]
+    pub history: Vec<ForecastHistoryMonth>,
 }
 
 #[derive(Serialize)]
@@ -222,6 +243,46 @@ impl<'a> SqliteForecastRepository<'a> {
         let average_non_subscription_expense = expense_sum / 6;
         let average_savings = savings_sum / 6;
         let starting_balance: i64 = connection.query_row("SELECT COALESCE(SUM(e.amount_minor),0) FROM account_entries e JOIN accounts a ON a.id=e.account_id JOIN financial_transactions t ON t.id=e.transaction_id WHERE a.currency_code=?1 AND t.status='posted'", [&request.currency_code], |r|r.get(0)).map_err(|e|e.to_string())?;
+        let balance_through = |cutoff: NaiveDate| -> Result<i64, String> {
+            connection
+                .query_row(
+                    "SELECT COALESCE(SUM(e.amount_minor),0) FROM account_entries e JOIN accounts a ON a.id=e.account_id JOIN financial_transactions t ON t.id=e.transaction_id WHERE a.currency_code=?1 AND t.status='posted' AND date(t.occurred_at)<=?2",
+                    params![request.currency_code, cutoff.to_string()],
+                    |r| r.get(0),
+                )
+                .map_err(|e| e.to_string())
+        };
+        let mut previous_balance = balance_through(
+            history_start
+                .pred_opt()
+                .ok_or("The forecast history date is out of range.")?,
+        )?;
+        let mut history = Vec::with_capacity(6);
+        for index in 0..6 {
+            let month = history_start
+                .checked_add_months(Months::new(index))
+                .ok_or("The forecast history date is out of range.")?;
+            let month_end = month
+                .checked_add_months(Months::new(1))
+                .and_then(|next| next.pred_opt())
+                .ok_or("The forecast history date is out of range.")?;
+            let ending_balance = balance_through(month_end)?;
+            let (income, expense): (i64, i64) = connection
+                .query_row(
+                    "SELECT COALESCE(SUM(CASE WHEN t.transaction_type='income' AND NOT EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0),COALESCE(SUM(CASE WHEN t.transaction_type='expense' AND NOT EXISTS(SELECT 1 FROM subscription_payments p WHERE p.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0) FROM financial_transactions t WHERE t.status='posted' AND t.currency_code=?3 AND date(t.occurred_at) BETWEEN ?1 AND ?2 AND t.transaction_type IN ('income','expense') AND NOT EXISTS(SELECT 1 FROM financial_transactions reversal WHERE reversal.reversal_of_transaction_id=t.id AND reversal.status='posted')",
+                    params![month.to_string(), month_end.to_string(), request.currency_code],
+                    |row| Ok((row.get(0)?, row.get(1)?)),
+                )
+                .map_err(|e| e.to_string())?;
+            history.push(ForecastHistoryMonth {
+                month_start: month.to_string(),
+                ending_balance_minor: ending_balance,
+                net_flow_minor: ending_balance.saturating_sub(previous_balance),
+                income_minor: Some(income),
+                expense_minor: Some(expense),
+            });
+            previous_balance = ending_balance;
+        }
         let mut subscription_statement=connection.prepare("SELECT amount_minor,frequency FROM subscriptions WHERE status='active' AND currency_code=?1").map_err(|e|e.to_string())?;
         let subscriptions = subscription_statement
             .query_map([&request.currency_code], |r| {
@@ -275,8 +336,10 @@ impl<'a> SqliteForecastRepository<'a> {
             "Refunds are recorded separately and are not projected as ordinary income or future cash inflows.".to_string(),
             "Matching budget plans are shown as context and are not added to the projection, to avoid double-counting planned spending.".to_string(),
             "Coverage describes the number of months with posted activity; it is not a probability of forecast accuracy.".to_string(),
+            "Savings contributions are tracked toward goals and do not change the projected balance. Only transfers that already moved money in the ledger do, and those net out across your accounts.".to_string(),
+            "The rest of the current month is not modeled on its own: the first projected month is next month, applied to today's balance.".to_string(),
         ];
-        let inputs = serde_json::json!({"currency_code":request.currency_code,"period_months":request.period_months,"history_months":6,"history_start":history_start.to_string(),"history_end":history_end.to_string(),"active_months_with_activity":active_months,"average_income_minor":average_income,"average_non_subscription_expense_minor":average_non_subscription_expense,"normalized_active_subscription_minor":monthly_subscription_cost,"average_savings_contribution_minor":average_savings,"starting_balance_minor":starting_balance,"method":"Six completed-month arithmetic average with separately normalized active subscriptions."});
+        let inputs = serde_json::json!({"currency_code":request.currency_code,"period_months":request.period_months,"history_months":6,"history_start":history_start.to_string(),"history_end":history_end.to_string(),"active_months_with_activity":active_months,"average_income_minor":average_income,"average_non_subscription_expense_minor":average_non_subscription_expense,"normalized_active_subscription_minor":monthly_subscription_cost,"average_savings_contribution_minor":average_savings,"starting_balance_minor":starting_balance,"history":history,"method":"Six completed-month arithmetic average with separately normalized active subscriptions."});
         let id = Uuid::new_v4().to_string();
         let tx = connection
             .unchecked_transaction()
@@ -510,6 +573,16 @@ mod tests {
         let snapshot = snapshots.iter().find(|s| s.id == id).unwrap();
         assert_eq!(snapshot.confidence, "limited");
         assert_eq!(snapshot.periods.len(), 2);
+        assert_eq!(snapshot.assumptions.history_months, 6);
+        assert_eq!(snapshot.assumptions.history.len(), 6);
+        assert_eq!(snapshot.assumptions.history[0].month_start, "2026-05-01");
+        assert_eq!(snapshot.assumptions.history[0].income_minor, Some(0));
+        assert_eq!(snapshot.assumptions.history[1].income_minor, Some(30000));
+        assert_eq!(snapshot.assumptions.history[1].expense_minor, Some(17000));
+        assert_eq!(snapshot.assumptions.history[2].expense_minor, Some(12000));
+        assert_eq!(snapshot.assumptions.history[1].net_flow_minor, 13000);
+        assert_eq!(snapshot.assumptions.history[2].net_flow_minor, 18000);
+        assert_eq!(snapshot.assumptions.history[5].ending_balance_minor, 31000);
         assert_eq!(snapshot.periods[0].predicted_income_minor, 10000);
         assert_eq!(snapshot.periods[0].predicted_subscription_minor, 12000);
         assert_eq!(snapshot.periods[0].planned_income_minor, Some(40000));
@@ -519,6 +592,145 @@ mod tests {
                 .iter()
                 .any(|x| x.contains("arithmetic averages"))
         );
+    }
+
+    #[test]
+    fn snapshots_saved_before_history_existed_still_load() {
+        let db = fixture();
+        let repo = SqliteForecastRepository::new(&db);
+        let id = repo
+            .generate_as_of(
+                &ForecastRequest {
+                    currency_code: "KES".into(),
+                    period_months: 1,
+                },
+                NaiveDate::from_ymd_opt(2026, 11, 7).unwrap(),
+                None,
+            )
+            .unwrap();
+        {
+            let connection = db.connection().lock().unwrap();
+            let json: String = connection
+                .query_row(
+                    "SELECT inputs_json FROM forecast_snapshots WHERE id=?1",
+                    [&id],
+                    |r| r.get(0),
+                )
+                .unwrap();
+            let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            value.as_object_mut().unwrap().remove("history");
+            value.as_object_mut().unwrap().remove("history_months");
+            connection
+                .execute(
+                    "UPDATE forecast_snapshots SET inputs_json=?1 WHERE id=?2",
+                    params![value.to_string(), id],
+                )
+                .unwrap();
+        }
+        let snapshot = repo.list().unwrap().remove(0);
+        assert!(snapshot.assumptions.history.is_empty());
+        assert_eq!(snapshot.assumptions.history_months, 6);
+        assert_eq!(snapshot.periods.len(), 1);
+    }
+
+    #[test]
+    fn observed_month_flows_use_the_same_refund_and_subscription_filters_as_the_baseline() {
+        let db = fixture();
+        {
+            let connection = db.connection().lock().unwrap();
+            connection
+                .execute(
+                    "INSERT INTO subscription_payments(id,subscription_id,transaction_id) VALUES ('linked-payment','monthly','subscription')",
+                    [],
+                )
+                .unwrap();
+            connection
+                .execute(
+                    "INSERT INTO refund_transactions(transaction_id) VALUES ('income')",
+                    [],
+                )
+                .unwrap();
+        }
+        let repo = SqliteForecastRepository::new(&db);
+        repo.generate_as_of(
+            &ForecastRequest {
+                currency_code: "KES".into(),
+                period_months: 1,
+            },
+            NaiveDate::from_ymd_opt(2026, 11, 7).unwrap(),
+            None,
+        )
+        .unwrap();
+        let snapshot = repo.list().unwrap().remove(0);
+        assert_eq!(snapshot.assumptions.history[1].income_minor, Some(0));
+        assert_eq!(snapshot.assumptions.history[1].expense_minor, Some(12000));
+    }
+
+    #[test]
+    fn history_months_without_observed_flows_remain_readable() {
+        let db = fixture();
+        let repo = SqliteForecastRepository::new(&db);
+        let id = repo
+            .generate_as_of(
+                &ForecastRequest {
+                    currency_code: "KES".into(),
+                    period_months: 1,
+                },
+                NaiveDate::from_ymd_opt(2026, 11, 7).unwrap(),
+                None,
+            )
+            .unwrap();
+        {
+            let connection = db.connection().lock().unwrap();
+            let json: String = connection
+                .query_row(
+                    "SELECT inputs_json FROM forecast_snapshots WHERE id=?1",
+                    [&id],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            for month in value["history"].as_array_mut().unwrap() {
+                month.as_object_mut().unwrap().remove("income_minor");
+                month.as_object_mut().unwrap().remove("expense_minor");
+            }
+            connection
+                .execute(
+                    "UPDATE forecast_snapshots SET inputs_json=?1 WHERE id=?2",
+                    params![value.to_string(), id],
+                )
+                .unwrap();
+        }
+        let snapshot = repo.list().unwrap().remove(0);
+        assert_eq!(snapshot.assumptions.history.len(), 6);
+        assert_eq!(snapshot.assumptions.history[0].income_minor, None);
+        assert_eq!(snapshot.assumptions.history[0].expense_minor, None);
+    }
+
+    #[test]
+    fn history_balances_ignore_other_currencies_and_unposted_transactions() {
+        let db = fixture();
+        {
+            let c = db.connection().lock().unwrap();
+            c.execute("INSERT INTO accounts(id,name,account_type,currency_code) VALUES ('usd','Dollars','cash','USD')", []).unwrap();
+            c.execute("INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type) VALUES ('usd-income','income',99999,'USD','2026-08-10T10:00:00Z','manual')", []).unwrap();
+            c.execute("INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES ('entry-usd','usd-income','usd',99999)", []).unwrap();
+            c.execute("INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type,status) VALUES ('draft','income',77777,'KES','2026-08-11T10:00:00Z','manual','draft')", []).unwrap();
+            c.execute("INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES ('entry-draft','draft','cash',77777)", []).unwrap();
+        }
+        let repo = SqliteForecastRepository::new(&db);
+        repo.generate_as_of(
+            &ForecastRequest {
+                currency_code: "KES".into(),
+                period_months: 1,
+            },
+            NaiveDate::from_ymd_opt(2026, 11, 7).unwrap(),
+            None,
+        )
+        .unwrap();
+        let history = repo.list().unwrap().remove(0).assumptions.history;
+        assert_eq!(history[2].ending_balance_minor, 31000);
+        assert_eq!(history[3].net_flow_minor, 0);
     }
 
     #[test]

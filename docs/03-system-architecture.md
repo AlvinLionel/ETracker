@@ -874,9 +874,11 @@ It may use:
 
 ### 9.2 Forecast Snapshots
 
-Every forecast is stored as an independent snapshot of the information and assumptions used to generate it.
+Every forecast is stored as an independent snapshot of the information and assumptions used to generate it. Its serialized inputs may include per-month historical income and non-subscription expenses so the client can derive a descriptive observed min/max range without a schema migration. Older snapshots that lack these optional observations must remain readable and must not display a fabricated range.
 
 A new forecast must not overwrite an earlier forecast.
+
+The observed range carries the lowest and highest historical monthly net-flow deviations from the deterministic baseline forward cumulatively. It is descriptive, not a probability or confidence interval. Savings contributions remain goal-tracking data and are not subtracted from the projected account balance.
 
 ### 9.3 Forecast Evaluation
 

@@ -727,20 +727,20 @@ The forecasting screen presents projected financial outcomes and allows comparis
 ### 12.2 Forecast Presentation
 
 Display:
-- Forecast period.
-- Predicted amounts.
-- Assumptions.
-- Confidence or uncertainty indicators where supported.
-- Data limitations.
-- Generation method.
+- Forecast period, assumptions, generation method and model limitations.
+- Predicted amounts and the subscription-inclusive expense total without presenting subscriptions as an additional expense.
+- Historical month-end balances followed by the projected balance trajectory.
+- An observed min/max range when complete monthly income and expense observations exist. Explain that this carries the historical extremes forward and is not a probability or confidence interval; omit it for older snapshots without those observations.
+- Matching planned net flow and evaluated actual net flow as separate chart overlays, clearly distinct from projected flow.
+- A what-if control for percentage adjustments and for estimating the constant monthly net-flow change needed to reach a selected balance by a selected forecast month. Scenarios must not modify ledger records.
 
 ### 12.3 Forecast History
 
-Previously generated forecasts must remain available for comparison and evaluation.
+Previously generated forecasts must remain available for selection, comparison and evaluation. Allow the user to select an earlier snapshot and compare ending balances for forecast months shared with the latest snapshot; identify both generation dates and explain that differences reflect updated assumptions, not realized gains or losses.
 
 ### 12.4 Forecast Evaluation
 
-The interface should compare predicted and actual outcomes.
+The interface should compare predicted and actual outcomes, including actual versus predicted net flow after evaluation and planned net flow where a matching budget exists.
 
 It should communicate:
 - Predicted result.
