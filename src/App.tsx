@@ -13,8 +13,9 @@ import SettingsPage from "./features/settings/SettingsPage";
 import UpdateNotice from "./features/settings/UpdateNotice";
 import CategoriesPage from "./features/transactions/CategoriesPage";
 import StatementArchivePage from "./features/imports/StatementArchivePage";
+import SyncPage from "./features/sync/SyncPage";
 import { applyAppearancePreferences, type ThemePreference } from "./features/settings/theme";
-import { Activity, CalendarDays, ChartNoAxesCombined, Download, FileClock, Landmark, LayoutDashboard, Moon, Monitor, PanelLeftClose, PiggyBank, Repeat2, Search, Settings2, Sun, Tags, TrendingUp, WalletCards } from "lucide-react";
+import { Activity, CalendarDays, ChartNoAxesCombined, Download, FileClock, Landmark, LayoutDashboard, Moon, Monitor, PanelLeftClose, PiggyBank, Radio, Repeat2, Search, Settings2, Sun, Tags, TrendingUp, WalletCards } from "lucide-react";
 
 const navigationItems = [
   { label: "Dashboard", section: "Overview", icon: LayoutDashboard },
@@ -29,6 +30,7 @@ const navigationItems = [
   { label: "Analytics", section: "Insights", icon: ChartNoAxesCombined },
   { label: "Forecasting", section: "Insights", icon: TrendingUp },
   { label: "Settings", section: "System", icon: Settings2 },
+  { label: "Sync", section: "System", icon: Radio },
 ];
 
 function App() {
@@ -49,7 +51,7 @@ function App() {
   const [ledgerResults, setLedgerResults] = useState<{kind:string;id:string;title:string;detail:string;page:string}[]>([]);
   const [ledgerSearchBusy, setLedgerSearchBusy] = useState(false);
   const [ledgerSearchError, setLedgerSearchError] = useState("");
-  const availablePages = ["Dashboard", "Accounts", "Transactions", "Imports", "Statement archive", "Categories", "Budgeting", "Savings", "Subscriptions", "Analytics", "Forecasting", "Settings"];
+  const availablePages = ["Dashboard", "Accounts", "Transactions", "Imports", "Statement archive", "Categories", "Budgeting", "Savings", "Subscriptions", "Analytics", "Forecasting", "Settings", "Sync"];
   const searchResults = navigationItems.filter((item) => `${item.label} ${item.section}`.toLowerCase().includes(searchQuery.trim().toLowerCase()));
   const now = new Date();
   const calendarQuarter = `Calendar Q${Math.floor(now.getMonth() / 3) + 1} · ${now.getFullYear()}`;
@@ -214,7 +216,7 @@ function App() {
 
         <main className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-5 lg:px-6 ${activePage === "Dashboard" ? "app-dashboard-main" : ""} ${activePage === "Settings" ? "app-settings-main" : ""}`}>
           {(hasVisitedImports || activePage === "Imports") && <div hidden={activePage !== "Imports"}><ImportsPage navigate={setActivePage} initialBatchId={selectedImportBatchId} onInitialBatchOpened={() => setSelectedImportBatchId("")} /></div>}
-          {activePage === "Imports" ? null : activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage openEntryRequest={openTransactionEntry} onEntryRequestHandled={() => setOpenTransactionEntry(false)} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
+          {activePage === "Sync" ? <SyncPage /> : activePage === "Imports" ? null : activePage === "Dashboard" ? <DashboardPage navigate={setActivePage} /> : activePage === "Accounts" ? <AccountsPage /> : activePage === "Transactions" ? <TransactionsPage openEntryRequest={openTransactionEntry} onEntryRequestHandled={() => setOpenTransactionEntry(false)} /> : activePage === "Statement archive" ? <StatementArchivePage navigate={setActivePage} onReviewBatch={(batchId) => { setSelectedImportBatchId(batchId); setActivePage("Imports"); }} /> : activePage === "Categories" ? <CategoriesPage /> : activePage === "Budgeting" ? <BudgetingPage initialMonth={planningMonth} navigate={setActivePage} /> : activePage === "Savings" ? <SavingsPage /> : activePage === "Subscriptions" ? <SubscriptionsPage /> : activePage === "Analytics" ? <AnalyticsPage /> : activePage === "Forecasting" ? <ForecastingPage navigate={setActivePage} /> : activePage === "Settings" ? <SettingsPage /> : <DashboardPage navigate={setActivePage} />}
         </main>
       </div>
       </div>

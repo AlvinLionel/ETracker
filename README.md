@@ -20,6 +20,8 @@ The app also keeps a local, allowlisted diagnostics event history for up to 30 d
 
 ETracker is currently a preview. Release builds target Windows x64, Linux x64 and Android ARM64, but physical-device Android verification and some clean-install, upgrade and native file-flow checks remain open; see [Known Issues](docs/development/known-issues.md).
 
+Device sync is in early implementation. The current Sync screen shows local record counts only; pairing, network transfer, and cross-device changes are not available yet.
+
 ## Download released builds
 
 The [ETracker website](https://alvinlionel.github.io/ETracker/) links to currently published packages; [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) has the full release history.

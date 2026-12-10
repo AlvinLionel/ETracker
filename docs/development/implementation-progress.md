@@ -1,6 +1,10 @@
 # ETracker — Implementation Progress
 
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-10
+
+## Current milestone update — 10 December 2026
+
+The first sync implementation slice adds a Sync screen and a Rust/Tauri command that reads metadata-only counts for the local sync scope. Names, identifiers, balances, dates, transaction descriptions, and source-file contents are excluded. Protocol versioning is independent of the local database schema version. No network listener, pairing, remote inventory exchange, financial-data transfer, or database mutation exists yet. The next implementation step is the reviewed short-lived TLS pairing and read-only PC/Android inventory exchange described in the [sync design](../offline-device-sync-design.md).
 
 ## 1. Project Status
 

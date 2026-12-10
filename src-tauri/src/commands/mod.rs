@@ -11,4 +11,5 @@ pub mod preferences;
 pub mod reset;
 pub mod saved_reports;
 pub mod search;
+pub mod sync;
 pub mod transactions;

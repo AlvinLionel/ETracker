@@ -1,11 +1,11 @@
 # ETracker — Offline Device Sync Design
 
-**Status:** Technical design complete; implementation pending; transport and cryptography require implementation security review
+**Status:** Technical design complete; read-only local inventory preview implemented; pairing transport, change journal, conflict review, and financial-record sync remain unimplemented
 **Date:** 8 December 2026
 
 ## 1. Purpose and status
 
-This document is the implementation baseline for future device-to-device synchronization. It is not a description of a feature available in current ETracker releases. No synchronization transport, change journal, pairing flow, or merge workflow has been implemented. Until implementation begins, the candidate transport and migration details below remain approved design inputs rather than completed code.
+This document is the implementation baseline for device-to-device synchronization. The app currently exposes a local, metadata-only inventory preview and a protocol-version constant. It does not connect to another device or transmit data. Pairing, transport, change journaling, merge review, and financial-record synchronization remain unimplemented; transport and cryptography still require implementation security review.
 
 The goal is to let one user's Android phone and Windows or Linux desktop exchange changes directly when the devices are nearby, without a cloud account or hosted sync service. ETracker must remain useful offline whether or not the user ever synchronizes.
 

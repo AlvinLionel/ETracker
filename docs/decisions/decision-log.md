@@ -1443,7 +1443,7 @@ Receipt-to-statement comparisons may only surface reviewable candidates. They mu
 
 #### ADR-022 — Manual local device synchronization
 
-**Status:** Approved product direction and technical design baseline; implementation pending
+**Status:** Approved product direction and technical design baseline; metadata-only local inventory preview implemented; sync transport and financial-data synchronization pending
 
 **Date:** 8 December 2026
 

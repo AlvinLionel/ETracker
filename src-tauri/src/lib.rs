@@ -6,6 +6,7 @@ mod commands;
 mod domain;
 mod infrastructure;
 mod persistence;
+mod sync;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -28,6 +29,7 @@ pub fn run() {
             commands::preferences::set_user_preferences,
             commands::reset::reset_all_data,
             commands::diagnostics::get_diagnostic_report,
+            commands::sync::get_sync_inventory,
             commands::forecasting::generate_forecast,
             commands::forecasting::list_forecasts,
             commands::forecasting::evaluate_forecast,
