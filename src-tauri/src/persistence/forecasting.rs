@@ -48,14 +48,12 @@ pub struct ForecastHistoryMonth {
     pub month_start: String,
     pub ending_balance_minor: i64,
     pub net_flow_minor: i64,
+    /// Income counted by the forecast averages for this month (refunds excluded). Missing on snapshots saved before this was stored.
     #[serde(default)]
     pub income_minor: Option<i64>,
+    /// Non-subscription expenses counted by the forecast averages for this month. Missing on older snapshots.
     #[serde(default)]
     pub expense_minor: Option<i64>,
-}
-
-fn default_history_months() -> u32 {
-    6
 }
 
 #[derive(Deserialize, Serialize)]
@@ -73,6 +71,10 @@ pub struct ForecastAssumptions {
     /// Missing on snapshots saved before history was stored; those load with an empty list.
     #[serde(default)]
     pub history: Vec<ForecastHistoryMonth>,
+}
+
+fn default_history_months() -> u32 {
+    6
 }
 
 #[derive(Serialize)]
@@ -252,6 +254,16 @@ impl<'a> SqliteForecastRepository<'a> {
                 )
                 .map_err(|e| e.to_string())
         };
+        // Same income/expense definitions as the six-month averages above, so each month can be compared with them.
+        let month_flows = |from: NaiveDate, to: NaiveDate| -> Result<(i64, i64), String> {
+            connection
+                .query_row(
+                    "SELECT COALESCE(SUM(CASE WHEN t.transaction_type='income' AND NOT EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0),COALESCE(SUM(CASE WHEN t.transaction_type='expense' AND NOT EXISTS(SELECT 1 FROM subscription_payments p WHERE p.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0) FROM financial_transactions t WHERE t.status='posted' AND t.currency_code=?3 AND date(t.occurred_at) BETWEEN ?1 AND ?2 AND t.transaction_type IN ('income','expense') AND NOT EXISTS(SELECT 1 FROM financial_transactions reversal WHERE reversal.reversal_of_transaction_id=t.id AND reversal.status='posted')",
+                    params![from.to_string(), to.to_string(), request.currency_code],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .map_err(|e| e.to_string())
+        };
         let mut previous_balance = balance_through(
             history_start
                 .pred_opt()
@@ -267,19 +279,13 @@ impl<'a> SqliteForecastRepository<'a> {
                 .and_then(|next| next.pred_opt())
                 .ok_or("The forecast history date is out of range.")?;
             let ending_balance = balance_through(month_end)?;
-            let (income, expense): (i64, i64) = connection
-                .query_row(
-                    "SELECT COALESCE(SUM(CASE WHEN t.transaction_type='income' AND NOT EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0),COALESCE(SUM(CASE WHEN t.transaction_type='expense' AND NOT EXISTS(SELECT 1 FROM subscription_payments p WHERE p.transaction_id=t.id) THEN t.amount_minor ELSE 0 END),0) FROM financial_transactions t WHERE t.status='posted' AND t.currency_code=?3 AND date(t.occurred_at) BETWEEN ?1 AND ?2 AND t.transaction_type IN ('income','expense') AND NOT EXISTS(SELECT 1 FROM financial_transactions reversal WHERE reversal.reversal_of_transaction_id=t.id AND reversal.status='posted')",
-                    params![month.to_string(), month_end.to_string(), request.currency_code],
-                    |row| Ok((row.get(0)?, row.get(1)?)),
-                )
-                .map_err(|e| e.to_string())?;
+            let (month_income, month_expense) = month_flows(month, month_end)?;
             history.push(ForecastHistoryMonth {
                 month_start: month.to_string(),
                 ending_balance_minor: ending_balance,
                 net_flow_minor: ending_balance.saturating_sub(previous_balance),
-                income_minor: Some(income),
-                expense_minor: Some(expense),
+                income_minor: Some(month_income),
+                expense_minor: Some(month_expense),
             });
             previous_balance = ending_balance;
         }
@@ -576,12 +582,32 @@ mod tests {
         assert_eq!(snapshot.assumptions.history_months, 6);
         assert_eq!(snapshot.assumptions.history.len(), 6);
         assert_eq!(snapshot.assumptions.history[0].month_start, "2026-05-01");
+        assert_eq!(snapshot.assumptions.history[1].net_flow_minor, 13000);
+        assert_eq!(snapshot.assumptions.history[2].net_flow_minor, 18000);
         assert_eq!(snapshot.assumptions.history[0].income_minor, Some(0));
         assert_eq!(snapshot.assumptions.history[1].income_minor, Some(30000));
         assert_eq!(snapshot.assumptions.history[1].expense_minor, Some(17000));
+        assert_eq!(snapshot.assumptions.history[2].income_minor, Some(30000));
         assert_eq!(snapshot.assumptions.history[2].expense_minor, Some(12000));
-        assert_eq!(snapshot.assumptions.history[1].net_flow_minor, 13000);
-        assert_eq!(snapshot.assumptions.history[2].net_flow_minor, 18000);
+        assert_eq!(snapshot.assumptions.history[4].income_minor, Some(0));
+        // Per-month flows must add back up to the six-month totals the averages were taken from.
+        let income_total: i64 = snapshot
+            .assumptions
+            .history
+            .iter()
+            .map(|m| m.income_minor.unwrap())
+            .sum();
+        assert_eq!(income_total / 6, snapshot.assumptions.average_income_minor);
+        let expense_total: i64 = snapshot
+            .assumptions
+            .history
+            .iter()
+            .map(|m| m.expense_minor.unwrap())
+            .sum();
+        assert_eq!(
+            expense_total / 6,
+            snapshot.assumptions.average_non_subscription_expense_minor
+        );
         assert_eq!(snapshot.assumptions.history[5].ending_balance_minor, 31000);
         assert_eq!(snapshot.periods[0].predicted_income_minor, 10000);
         assert_eq!(snapshot.periods[0].predicted_subscription_minor, 12000);
@@ -631,6 +657,15 @@ mod tests {
         assert!(snapshot.assumptions.history.is_empty());
         assert_eq!(snapshot.assumptions.history_months, 6);
         assert_eq!(snapshot.periods.len(), 1);
+    }
+
+    #[test]
+    fn history_saved_without_monthly_flows_still_loads() {
+        let month: ForecastHistoryMonth = serde_json::from_str(
+            r#"{"month_start":"2026-05-01","ending_balance_minor":100,"net_flow_minor":5}"#,
+        )
+        .unwrap();
+        assert_eq!((month.income_minor, month.expense_minor), (None, None));
     }
 
     #[test]

@@ -1,7 +1,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { ForecastHistoryMonth, ForecastPeriod } from "./api/forecasting";
 import { formatMoney } from "../../shared/formatMoney";
-import { computeObservedFlowRange, monthLabel, periodNetFlow } from "./forecastInsights";
+import { monthLabel, periodNetFlow, type ObservedRange } from "./forecastInsights";
 
 type ForecastTrajectoryChartProps = {
   periods: ForecastPeriod[];
@@ -11,6 +11,8 @@ type ForecastTrajectoryChartProps = {
   /** Actual month-end balances for the months the forecast was built from. Missing on snapshots saved before history was stored. */
   history?: ForecastHistoryMonth[];
   scenarioMonthlyAdjustmentMinor?: number;
+  /** When set, a band shows where the balance would land if every month matched your weakest or strongest recent month. */
+  observedRange?: ObservedRange | null;
 };
 
 type PointKind = "history" | "today" | "forecast";
@@ -24,8 +26,9 @@ type ChartPoint = {
   actualNetFlow: number | null;
   /** Balance with the what-if change applied. Null for past months, which the what-if cannot change. */
   scenarioBalance: number | null;
-  observedLow: number | null;
-  observedHigh: number | null;
+  /** Edges of the observed-range band; null for past months or when there is no range. */
+  lowBalance: number | null;
+  highBalance: number | null;
 };
 
 const kindLabel: Record<PointKind, string> = { history: "Actual", today: "Today", forecast: "Forecast" };
@@ -40,14 +43,13 @@ function niceScale(min: number, max: number, tickCount: number) {
 }
 const signed = (value: number, currency: string) => `${value > 0 ? "+" : ""}${formatMoney(value, currency)}`;
 
-export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, currency, history = [], scenarioMonthlyAdjustmentMinor = 0 }: ForecastTrajectoryChartProps) {
+export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, currency, history = [], scenarioMonthlyAdjustmentMinor = 0, observedRange = null }: ForecastTrajectoryChartProps) {
   const [active, setActive] = useState<number | null>(null);
   const scenarioActive = scenarioMonthlyAdjustmentMinor !== 0;
-  const observedRange = computeObservedFlowRange(history, periods);
 
   const points: ChartPoint[] = [
-    ...history.map((month): ChartPoint => ({ month: month.month_start, label: monthLabel(month.month_start), kind: "history", balance: month.ending_balance_minor, netFlow: month.net_flow_minor, plannedNetFlow: null, actualNetFlow: null, scenarioBalance: null, observedLow: null, observedHigh: null })),
-    { month: historyEnd, label: "Today", kind: "today", balance: startingBalance, netFlow: null, plannedNetFlow: null, actualNetFlow: null, scenarioBalance: startingBalance, observedLow: null, observedHigh: null },
+    ...history.map((month): ChartPoint => ({ month: month.month_start, label: monthLabel(month.month_start), kind: "history", balance: month.ending_balance_minor, netFlow: month.net_flow_minor, plannedNetFlow: null, actualNetFlow: null, scenarioBalance: null, lowBalance: null, highBalance: null })),
+    { month: historyEnd, label: "Today", kind: "today", balance: startingBalance, netFlow: null, plannedNetFlow: null, actualNetFlow: null, scenarioBalance: startingBalance, lowBalance: null, highBalance: null },
     ...periods.map((period, index): ChartPoint => ({
       month: period.month_start,
       label: monthLabel(period.month_start),
@@ -57,12 +59,22 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
       plannedNetFlow: period.planned_income_minor === null && period.planned_expense_minor === null ? null : (period.planned_income_minor ?? 0) - (period.planned_expense_minor ?? 0),
       actualNetFlow: period.evaluation ? period.evaluation.actual_income_minor - period.evaluation.actual_expense_minor : null,
       scenarioBalance: period.predicted_ending_balance_minor + scenarioMonthlyAdjustmentMinor * (index + 1),
-      observedLow: observedRange ? period.predicted_ending_balance_minor + (observedRange.minimumDeviationMinor + scenarioMonthlyAdjustmentMinor) * (index + 1) : null,
-      observedHigh: observedRange ? period.predicted_ending_balance_minor + (observedRange.maximumDeviationMinor + scenarioMonthlyAdjustmentMinor) * (index + 1) : null,
+      lowBalance: null,
+      highBalance: null,
     })),
   ];
   const todayIndex = history.length;
   const lastIndex = points.length - 1;
+  // The band is centred on the line the person is looking at (the what-if line when one is set) and widens by one month's spread per month.
+  if (observedRange) {
+    for (let index = todayIndex + 1; index <= lastIndex; index += 1) {
+      const centre = scenarioActive ? points[index].scenarioBalance ?? points[index].balance : points[index].balance;
+      const months = index - todayIndex;
+      points[index].lowBalance = centre + months * observedRange.lowMonthlyMinor;
+      points[index].highBalance = centre + months * observedRange.highMonthlyMinor;
+    }
+  }
+  const hasBand = observedRange !== null && lastIndex > todayIndex;
 
   const width = Math.max(820, points.length * 64 + 162);
   const height = 416;
@@ -72,11 +84,7 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
   const step = plotWidth / Math.max(1, lastIndex);
   const xPoint = (index: number) => left + index * step;
 
-  const allValues = points.flatMap((point) => [
-    point.balance,
-    ...(point.scenarioBalance === null ? [] : [point.scenarioBalance]),
-    ...(point.observedLow === null || point.observedHigh === null ? [] : [point.observedLow, point.observedHigh]),
-  ]);
+  const allValues = points.flatMap((point) => [point.balance, ...(point.scenarioBalance === null ? [] : [point.scenarioBalance]), ...(point.lowBalance === null ? [] : [point.lowBalance]), ...(point.highBalance === null ? [] : [point.highBalance])]);
   const scale = niceScale(Math.min(0, ...allValues), Math.max(1, ...allValues), 4);
   const balanceMin = scale.low;
   const balanceMax = scale.high;
@@ -98,14 +106,13 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
   const hasForecast = lastIndex > todayIndex;
 
   const areaPoints = `${xPoint(0)},${balanceBottom} ${linePoints(0, lastIndex, baseValue)} ${xPoint(lastIndex)},${balanceBottom}`;
-  const forecastPoints = points.slice(todayIndex + 1);
-  const observedBandPoints = observedRange && forecastPoints.length
-    ? `${forecastPoints.map((point, index) => `${xPoint(todayIndex + 1 + index)},${yBalance(point.observedHigh ?? point.balance)}`).join(" ")} ${forecastPoints.map((point, index) => `${xPoint(todayIndex + 1 + index)},${yBalance(point.observedLow ?? point.balance)}`).reverse().join(" ")}`
-    : null;
   const gapPoints = [
     ...points.slice(todayIndex).map((point, offset) => `${xPoint(todayIndex + offset)},${yBalance(point.balance)}`),
     ...points.slice(todayIndex).map((point, offset) => `${xPoint(todayIndex + offset)},${yBalance(scenarioValue(point))}`).reverse(),
   ].join(" ");
+
+  const bandEdge = (pick: (point: ChartPoint) => number | null) => points.slice(todayIndex).map((point, offset) => `${xPoint(todayIndex + offset)},${yBalance(pick(point) ?? displayedValue(point))}`);
+  const bandPoints = hasBand ? [...bandEdge((point) => point.highBalance), ...bandEdge((point) => point.lowBalance).reverse()].join(" ") : "";
 
   let lowestIndex = todayIndex;
   for (let index = todayIndex; index <= lastIndex; index += 1) if (displayedValue(points[index]) < displayedValue(points[lowestIndex])) lowestIndex = index;
@@ -147,16 +154,17 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
       {activePoint ? <>
         <span className="flex items-center gap-2"><strong>{activePoint.label}</strong><span className="rounded-sm border border-[var(--workspace-line)] px-1.5 py-0.5 text-[11px]">{kindLabel[activePoint.kind]}</span></span>
         <span>Balance <strong className="font-mono tabular-nums">{formatMoney(activePoint.balance, currency)}</strong></span>
-        {activePoint.netFlow !== null && <span>{activePoint.kind === "history" ? "Ledger balance change" : "Projected net flow"} <strong className="font-mono tabular-nums" style={{ color: activePoint.netFlow >= 0 ? "var(--workspace-positive)" : "var(--workspace-negative)" }}>{signed(activePoint.netFlow, currency)}</strong></span>}
+        {activePoint.netFlow !== null && <span>Net flow <strong className="font-mono tabular-nums" style={{ color: activePoint.netFlow >= 0 ? "var(--workspace-positive)" : "var(--workspace-negative)" }}>{signed(activePoint.netFlow, currency)}</strong></span>}
+        {scenarioActive && activePoint.kind === "forecast" && activePoint.scenarioBalance !== null && <span>What-if <strong className="font-mono tabular-nums" style={{ color: "var(--workspace-info)" }}>{formatMoney(activePoint.scenarioBalance, currency)}</strong> <span className="workspace-muted">({signed(activePoint.scenarioBalance - activePoint.balance, currency)})</span></span>}
         {activePoint.plannedNetFlow !== null && <span>Planned net flow <strong className="font-mono tabular-nums">{signed(activePoint.plannedNetFlow, currency)}</strong></span>}
         {activePoint.actualNetFlow !== null && <span>Actual net flow <strong className="font-mono tabular-nums">{signed(activePoint.actualNetFlow, currency)}</strong></span>}
-        {scenarioActive && activePoint.kind === "forecast" && activePoint.scenarioBalance !== null && <span>What-if <strong className="font-mono tabular-nums" style={{ color: "var(--workspace-info)" }}>{formatMoney(activePoint.scenarioBalance, currency)}</strong> <span className="workspace-muted">({signed(activePoint.scenarioBalance - activePoint.balance, currency)})</span></span>}
+        {activePoint.lowBalance !== null && activePoint.highBalance !== null && <span>Range <strong className="font-mono tabular-nums">{formatMoney(activePoint.lowBalance, currency)}</strong> to <strong className="font-mono tabular-nums">{formatMoney(activePoint.highBalance, currency)}</strong></span>}
       </> : <span className="workspace-muted text-xs">Hover or tap the chart, or use the left and right arrow keys, to read any month.</span>}
     </div>
     <div className="overflow-x-auto rounded-md border border-[var(--workspace-line)] bg-[var(--workspace-surface)] p-2 sm:p-4" role="region" aria-label="Forecast balance and cash flow chart" tabIndex={0} onKeyDown={onKeyDown} onBlur={() => setActive(null)}>
-      <svg className="block min-w-[820px] w-full touch-pan-y" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Actual and projected balances with monthly net flow from ${rangeStart} through ${rangeEnd}`} aria-describedby="forecast-trajectory-description" onPointerMove={(event) => { const index = indexFromPointer(event); if (index !== null) setActive(index); }} onPointerDown={(event) => { const index = indexFromPointer(event); if (index !== null) setActive(index); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setActive(null); }}>
-        <title>Actual and projected balance with monthly flows</title>
-        <desc id="forecast-trajectory-description">The upper chart shows actual and projected balances. A shaded band, when present, carries the minimum and maximum observed monthly cash-flow deviations through the forecast; it is not a probability range. Lower historical bars show ledger balance changes; forecast bars show projected net flow. Outlined diamonds show planned net flow and circles show evaluated actual net flow. Values use {currency}.</desc>
+      <svg className="block min-w-[820px] w-full touch-pan-y" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`Actual and projected balance with monthly flows from ${rangeStart} through ${rangeEnd}`} aria-describedby="forecast-trajectory-description" onPointerMove={(event) => { const index = indexFromPointer(event); if (index !== null) setActive(index); }} onPointerDown={(event) => { const index = indexFromPointer(event); if (index !== null) setActive(index); }} onPointerLeave={(event) => { if (event.pointerType === "mouse") setActive(null); }}>
+        <title>Projected balance and monthly net cash flow</title>
+        <desc id="forecast-trajectory-description">The upper chart shows actual and projected balances. The shaded band, when present, carries weakest and strongest observed monthly net-flow differences forward and is not a probability range. The lower bars show historical balance changes or forecast net flow; diamonds show planned net flow and circles show evaluated actual net flow. Values use {currency}.</desc>
         <defs><linearGradient id="forecast-balance-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--workspace-accent)" stopOpacity="0.18"/><stop offset="100%" stopColor="var(--workspace-accent)" stopOpacity="0.01"/></linearGradient></defs>
 
         {hasForecast && <rect x={xPoint(todayIndex)} y={top} width={width - right - xPoint(todayIndex)} height={balanceBottom - top} fill="var(--workspace-subtle-surface)" opacity="0.5" />}
@@ -173,7 +181,11 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
         <text x="4" y={top - 18} fill="var(--workspace-muted)" fontSize="10">{currency} balance</text>
 
         {lastIndex > 0 && <polygon points={areaPoints} fill="url(#forecast-balance-fill)" />}
-        {observedBandPoints && <polygon points={observedBandPoints} fill="var(--workspace-info)" opacity="0.14" aria-label="Observed minimum-to-maximum range" />}
+        {hasBand && <g pointerEvents="none">
+          <polygon points={bandPoints} fill="var(--workspace-accent)" opacity="0.13" />
+          <polyline points={bandEdge((point) => point.highBalance).join(" ")} fill="none" stroke="var(--workspace-accent)" strokeWidth="1" strokeDasharray="2 4" opacity="0.7" />
+          <polyline points={bandEdge((point) => point.lowBalance).join(" ")} fill="none" stroke="var(--workspace-accent)" strokeWidth="1" strokeDasharray="2 4" opacity="0.7" />
+        </g>}
         {scenarioActive && hasForecast && <polygon points={gapPoints} fill="var(--workspace-info)" opacity="0.14" />}
         {hasHistory && <polyline points={linePoints(0, todayIndex, baseValue)} fill="none" stroke="var(--workspace-accent)" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
         {hasForecast && <polyline points={linePoints(todayIndex, lastIndex, baseValue)} fill="none" stroke="var(--workspace-accent)" strokeWidth="3.5" strokeDasharray="8 5" strokeLinejoin="round" strokeLinecap="round" />}
@@ -200,7 +212,7 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
           {scenarioActive && <text x={width - right + 8} y={yBalance(endScenario) + (endScenario >= endBase ? -4 : 12)} fill="var(--workspace-info)" fontSize="11" fontWeight="600">{compact(endScenario)}</text>}
         </g>}
 
-        <text x="4" y={flowTop - 14} fill="var(--workspace-muted)" fontSize="10">Monthly flow / balance change</text>
+        <text x="4" y={flowTop - 14} fill="var(--workspace-muted)" fontSize="10">Monthly net flow</text>
         {[1, 0.5, -0.5, -1].map((fraction) => {
           const value = flowMax * fraction;
           const y = flowZero - value * flowScale;
@@ -222,17 +234,17 @@ export function ForecastTrajectoryChart({ periods, startingBalance, historyEnd, 
     <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600" aria-hidden="true">
       {hasHistory && <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5" style={{ backgroundColor: "var(--workspace-accent)" }} />Actual balance, past {history.length} months</span>}
       <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 border-t-2 border-dashed" style={{ borderColor: "var(--workspace-accent)" }} />Projected ending balance</span>
-      {observedRange && <span className="inline-flex items-center gap-2"><span className="h-3 w-5 rounded-sm" style={{ backgroundColor: "var(--workspace-info)", opacity: 0.25 }} />Observed min/max range (not probability)</span>}
       {scenarioActive && <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5" style={{ backgroundColor: "var(--workspace-info)" }} />What-if balance</span>}
-      <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--workspace-positive)" }} />Positive monthly net cash flow</span>
-      <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--workspace-negative)" }} />Negative monthly net cash flow</span>
+      {hasBand && <span className="inline-flex items-center gap-2"><span className="h-2.5 w-5 rounded-sm" style={{ backgroundColor: "var(--workspace-accent)", opacity: 0.2 }} />Range if every month matched your weakest or strongest recent month</span>}
       {points.some((point) => point.plannedNetFlow !== null) && <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rotate-45 border-2" style={{ borderColor: "var(--workspace-info)" }} />Planned net flow</span>}
       {points.some((point) => point.actualNetFlow !== null) && <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full border-2" style={{ borderColor: "var(--workspace-warning)" }} />Evaluated actual net flow</span>}
+      <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--workspace-positive)" }} />Positive monthly net cash flow</span>
+      <span className="inline-flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: "var(--workspace-negative)" }} />Negative monthly net cash flow</span>
     </div>
     <table className="sr-only">
       <caption>Actual history and deterministic forecast values in {currency}</caption>
-      <thead><tr><th scope="col">Month</th><th scope="col">Basis</th><th scope="col">Ending balance</th><th scope="col">Balance change or projected net flow</th><th scope="col">What-if ending balance</th><th scope="col">Planned net flow</th><th scope="col">Evaluated actual net flow</th><th scope="col">Observed range low</th><th scope="col">Observed range high</th></tr></thead>
-      <tbody>{points.map((point, index) => <tr key={`${point.month}-table-${index}`}><th scope="row">{point.label}</th><td>{kindLabel[point.kind]}</td><td>{formatMoney(point.balance, currency)}</td><td>{point.netFlow === null ? "Starting balance" : formatMoney(point.netFlow, currency)}</td><td>{!scenarioActive || point.kind === "history" ? "Not applied" : formatMoney(point.scenarioBalance ?? point.balance, currency)}</td><td>{point.plannedNetFlow === null ? "Not available" : formatMoney(point.plannedNetFlow, currency)}</td><td>{point.actualNetFlow === null ? "Not evaluated" : formatMoney(point.actualNetFlow, currency)}</td><td>{point.observedLow === null ? "Not available" : formatMoney(point.observedLow, currency)}</td><td>{point.observedHigh === null ? "Not available" : formatMoney(point.observedHigh, currency)}</td></tr>)}</tbody>
+      <thead><tr><th scope="col">Month</th><th scope="col">Basis</th><th scope="col">Ending balance</th><th scope="col">Balance change or projected net flow</th><th scope="col">What-if ending balance</th><th scope="col">Planned net flow</th><th scope="col">Evaluated actual net flow</th>{hasBand && <th scope="col">Observed range</th>}</tr></thead>
+      <tbody>{points.map((point, index) => <tr key={`${point.month}-table-${index}`}><th scope="row">{point.label}</th><td>{kindLabel[point.kind]}</td><td>{formatMoney(point.balance, currency)}</td><td>{point.netFlow === null ? "Starting balance" : formatMoney(point.netFlow, currency)}</td><td>{!scenarioActive || point.kind === "history" ? "Not applied" : formatMoney(point.scenarioBalance ?? point.balance, currency)}</td><td>{point.plannedNetFlow === null ? "Not available" : formatMoney(point.plannedNetFlow, currency)}</td><td>{point.actualNetFlow === null ? "Not evaluated" : formatMoney(point.actualNetFlow, currency)}</td>{hasBand && <td>{point.lowBalance !== null && point.highBalance !== null ? `${formatMoney(point.lowBalance, currency)} to ${formatMoney(point.highBalance, currency)}` : "Not available"}</td>}</tr>)}</tbody>
     </table>
   </>;
 }

@@ -9,24 +9,20 @@ vi.mock("@tauri-apps/api/core",()=>({invoke:(...args:unknown[])=>invoke(...args)
 vi.mock("@tauri-apps/plugin-dialog",()=>({save:saveMocks.save}));
 vi.mock("@tauri-apps/plugin-fs",()=>({writeFile:saveMocks.writeFile}));
 
-const assumptions={history_start:"2026-04-01",history_end:"2026-09-30",history_months:6,active_months_with_activity:5,average_income_minor:100000,average_non_subscription_expense_minor:40000,normalized_active_subscription_minor:10000,average_savings_contribution_minor:5000,starting_balance_minor:300000};
+const assumptions={history_start:"2026-04-01",history_end:"2026-09-30",active_months_with_activity:5,average_income_minor:100000,average_non_subscription_expense_minor:40000,normalized_active_subscription_minor:10000,average_savings_contribution_minor:5000,starting_balance_minor:300000};
 const forecast={id:"forecast-1",generated_at:"2026-11-07T10:00:00Z",currency_code:"KES",period_months:1,confidence:"moderate",assumptions,limitations:["Seasonality is not modeled."],periods:[{month_start:"2020-01-01",predicted_income_minor:100000,predicted_expense_minor:50000,predicted_subscription_minor:10000,predicted_savings_minor:5000,predicted_ending_balance_minor:350000,planned_income_minor:null,planned_expense_minor:50000,planned_savings_minor:5000,evaluation:null}]};
-const latestForecast={...forecast,id:"forecast-latest",generated_at:"2026-11-08T10:00:00Z",periods:[{...forecast.periods[0],predicted_ending_balance_minor:400000}]};
-let savedForecasts=[forecast];
 
 describe("ForecastingPage",()=>{
-  beforeEach(()=>{savedForecasts=[forecast];invoke.mockReset();saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\scenario.csv");saveMocks.writeFile.mockReset().mockResolvedValue(undefined);invoke.mockImplementation((command:string,args?:{categoryType?:string})=>command==="list_forecasts"?Promise.resolve(savedForecasts):command==="get_forecast_schedule"?Promise.resolve({enabled:false,currency_code:"KES",period_months:3}):command==="set_forecast_schedule"?Promise.resolve(true):command==="list_active_accounts"?Promise.resolve([{id:"cash",name:"Cash",account_type:"cash",currency_code:"KES",institution_name:null,notes:null,created_at:"",updated_at:"",archived_at:null}]):command==="list_active_categories"?Promise.resolve(args?.categoryType==="income"?[{id:"salary",name:"Salary",category_type:"income"}]:[{id:"food",name:"Food",category_type:"expense"}]):Promise.resolve("new-snapshot"));});
+  beforeEach(()=>{invoke.mockReset();saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\scenario.csv");saveMocks.writeFile.mockReset().mockResolvedValue(undefined);invoke.mockImplementation((command:string,args?:{categoryType?:string})=>command==="list_forecasts"?Promise.resolve([forecast]):command==="get_forecast_schedule"?Promise.resolve({enabled:false,currency_code:"KES",period_months:3}):command==="set_forecast_schedule"?Promise.resolve(true):command==="list_active_accounts"?Promise.resolve([{id:"cash",name:"Cash",account_type:"cash",currency_code:"KES",institution_name:null,notes:null,created_at:"",updated_at:"",archived_at:null}]):command==="list_active_categories"?Promise.resolve(args?.categoryType==="income"?[{id:"salary",name:"Salary",category_type:"income"}]:[{id:"food",name:"Food",category_type:"expense"}]):Promise.resolve("new-snapshot"));});
   it("generates snapshots from user choices and evaluates completed periods",async()=>{
     render(<ForecastingPage/>);
     expect(screen.queryByText("Local deterministic estimate")).not.toBeInTheDocument();
     expect(await screen.findByText("KES · 1-month outlook")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Try a monthly change" })).toBeInTheDocument();
-    expect(screen.getByText(/Compare percentage adjustments with a balance target/)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Actual and projected balances with monthly net flow/ })).toBeInTheDocument();
+    expect(screen.getByText(/The change repeats each month of this outlook/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /Actual and projected balance with monthly flows/ })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Actual history and deterministic forecast values/ })).toHaveTextContent("Jan 20");
     expect(screen.getByText(/history coverage: moderate/i)).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Expenses \(incl\. subscriptions\)/ })).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Incl. subscriptions" })).not.toBeInTheDocument();
     expect(screen.getByText(/Seasonality is not modeled/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "6 mo" }));
     fireEvent.click(screen.getAllByRole("button",{name:"Generate forecast"})[0]);
@@ -60,13 +56,13 @@ describe("ForecastingPage",()=>{
     const csv = new TextDecoder().decode(saveMocks.writeFile.mock.calls[0][1]);
     expect(csv).toContain("income_change_percent");
     // Expenses already include subscriptions, so the exported figure must not add them a second time.
-    expect(csv).toContain('"100000","50000","350000"');
-    expect(csv).not.toContain('"60000"');
+    expect(csv).toContain(',"100000","50000","350000",');
+    expect(csv).not.toContain(',"60000",');
   });
   it("leads with a plain-language verdict that does not deduct savings goals from the balance",async()=>{
     render(<ForecastingPage/>);
     const summary=await screen.findByRole("region",{name:"Forecast summary"});
-    expect(summary).toHaveTextContent(/Your balance grows by about KES\s?500\.00 a month, reaching KES\s?3,?500\.00/);
+    expect(summary).toHaveTextContent(/Your balance grows by about KES 500\.00 a month, reaching KES 3,500\.00/);
     expect(summary).toHaveTextContent("Lowest balance");
     expect(summary).toHaveTextContent(/History coverage: moderate \(5 of 6 months with activity\)/);
   });
@@ -77,29 +73,31 @@ describe("ForecastingPage",()=>{
     fireEvent.change(screen.getByLabelText("Monthly expenses change"),{target:{value:"30"}});
     expect(screen.getByRole("region",{name:"Forecast summary"})).toHaveTextContent(/Including your what-if changes/);
   });
-  it("calculates a required monthly adjustment for a balance target",async()=>{
+  it("calculates a monthly adjustment for a selected ending-balance target",async()=>{
     render(<ForecastingPage/>);
     await screen.findByRole("region",{name:"Forecast summary"});
-    fireEvent.click(screen.getByRole("button",{name:"Target a balance"}));
-    fireEvent.change(screen.getByLabelText("Target balance"),{target:{value:"5000.00"}});
-    expect(screen.getByText(/monthly net cash flow needs to increase by KES\s?1,?500\.00/)).toBeInTheDocument();
-    expect(screen.getByRole("region",{name:"Forecast summary"})).toHaveTextContent(/reaching KES\s?5,?000\.00/);
+    fireEvent.change(screen.getByLabelText("Scenario type"),{target:{value:"target"}});
+    fireEvent.change(screen.getByLabelText("Target ending balance"),{target:{value:"4000"}});
+    expect(screen.getByText(/500\.00 per month reaches approximately KES 4,000\.00 by 2020-01/)).toBeInTheDocument();
+    expect(screen.getByText("With these changes").nextElementSibling).toHaveTextContent("KES 4,000.00");
   });
-  it("selects an older snapshot and compares it with the latest forecast",async()=>{
-    savedForecasts=[latestForecast,forecast];
+  it("allows browsing an older snapshot alongside the latest forecast",async()=>{
+    const latest = { ...forecast, id:"forecast-2", generated_at:"2026-12-07T10:00:00Z", periods:[{...forecast.periods[0], predicted_ending_balance_minor:400000}] };
+    invoke.mockImplementation((command:string,args?:{categoryType?:string})=>command==="list_forecasts"?Promise.resolve([latest,forecast]):command==="get_forecast_schedule"?Promise.resolve({enabled:false,currency_code:"KES",period_months:3}):command==="list_active_accounts"?Promise.resolve([{id:"cash",name:"Cash",account_type:"cash",currency_code:"KES",institution_name:null,notes:null,created_at:"",updated_at:"",archived_at:null}]):command==="list_active_categories"?Promise.resolve(args?.categoryType==="income"?[{id:"salary",name:"Salary",category_type:"income"}]:[{id:"food",name:"Food",category_type:"expense"}]):Promise.resolve("new-snapshot"));
     render(<ForecastingPage/>);
     await screen.findByRole("region",{name:"Forecast summary"});
     fireEvent.change(screen.getByLabelText("Saved forecast snapshot"),{target:{value:"forecast-1"}});
-    const comparison=screen.getByRole("region",{name:"Forecast snapshot comparison"});
-    expect(comparison).toHaveTextContent("Earlier forecast vs latest");
-    expect(comparison).toHaveTextContent(/KES\s?3,?500\.00/);
-    expect(comparison).toHaveTextContent(/KES\s?4,?000\.00/);
-    expect(comparison).toHaveTextContent(/\+KES\s?500\.00/);
+    expect(screen.getByRole("region",{name:"Forecast snapshot comparison"})).toHaveTextContent("Snapshot comparison");
+    expect(screen.getByRole("region",{name:"Forecast snapshot comparison"})).toHaveTextContent("KES 3,500.00");
+    expect(screen.getByRole("region",{name:"Forecast snapshot comparison"})).toHaveTextContent("KES 4,000.00");
   });
-  it("shows a clear empty state after forecasts finish loading",async()=>{
-    savedForecasts=[];
+  it("shows loading before the empty state when no snapshots exist",async()=>{
+    let resolveForecasts!: (value: typeof forecast[]) => void;
+    invoke.mockImplementation((command:string)=>command==="list_forecasts"?new Promise((resolve) => { resolveForecasts = resolve; }):command==="get_forecast_schedule"?Promise.resolve({enabled:false,currency_code:"KES",period_months:3}):Promise.resolve([]));
     render(<ForecastingPage/>);
-    expect(await screen.findByText("No saved forecast is available for KES. Generate one to save a view based on current assumptions.")).toBeInTheDocument();
+    expect(screen.getByText("Loading saved forecasts…")).toBeInTheDocument();
+    resolveForecasts([]);
+    expect(await screen.findByText(/No forecast snapshots yet/)).toBeInTheDocument();
     expect(screen.queryByText("Loading saved forecasts…")).not.toBeInTheDocument();
   });
 });
