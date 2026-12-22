@@ -64,6 +64,9 @@ body {
   width: 100%;
   height: 100vh;
   height: 100dvh;
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   min-height: 0;
   overflow: hidden;
   background-color: var(--workspace-canvas);
@@ -452,7 +455,11 @@ body {
 
 @media (max-width: 1023px) {
   .app-shell main { padding: 14px !important; }
-  .app-shell .app-compact-nav { position: sticky; top: 0; z-index: 20; }
+  .app-shell .app-compact-nav { position: relative; z-index: 20; }
+  .app-shell main.app-settings-main { overflow-y: auto; }
+  .app-shell .settings-screen { height: auto; flex: 0 0 auto; }
+  .app-shell .settings-layout { display: flex; flex: 0 0 auto; flex-direction: column; overflow: visible; }
+  .app-shell .settings-content { overflow: visible; }
   .app-shell :is(.dashboard-page, .accounts-screen, .transactions-screen, .imports-screen, .budgeting-screen, .savings-screen, .analytics-screen, .forecast-screen, .settings-screen) > header h1 { font-size: 1.35rem; line-height: 1.55rem; }
 }
 @media (max-width: 639px) {

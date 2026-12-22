@@ -43,6 +43,8 @@ describe("AccountsPage", () => {
     render(<AccountsPage />);
 
     expect(await screen.findByText("Everyday account")).toBeInTheDocument();
+    expect(screen.queryByText("1 active")).not.toBeInTheDocument();
+    expect(screen.queryByText("Account ID")).not.toBeInTheDocument();
     const archiveToggle = screen.getByRole("button", { name: "Archived accounts" });
     fireEvent.click(archiveToggle);
 

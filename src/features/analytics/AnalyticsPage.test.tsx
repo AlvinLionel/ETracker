@@ -30,10 +30,11 @@ const sample = {
 };
 
 describe("AnalyticsPage", () => {
-  beforeEach(() => { invoke.mockReset(); saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\etracker-analytics.csv"); saveMocks.writeFile.mockReset().mockResolvedValue(undefined); confirmMock.mockReset().mockResolvedValue(true); invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : Promise.resolve(sample)); });
+  beforeEach(() => { invoke.mockReset(); saveMocks.save.mockReset().mockResolvedValue("C:\\Users\\Test\\etracker-analytics.csv"); saveMocks.writeFile.mockReset().mockResolvedValue(undefined); confirmMock.mockReset().mockResolvedValue(true); invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : command === "get_analytics_category_transactions" ? Promise.resolve({ items: [], total: 0 }) : Promise.resolve(sample)); });
   it("loads summaries with filters and exports reports", async () => {
     render(<AnalyticsPage />);
     expect(await screen.findByText("Daily cash flow")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Currency")).not.toBeInTheDocument();
     expect(within(screen.getByRole("group", { name: "Period totals" })).queryByText("Refunds")).not.toBeInTheDocument();
     expect(screen.getByText("Daily cash flow").compareDocumentPosition(screen.getByText("Try a change to this period")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText("Savings progress").compareDocumentPosition(screen.getByText("Try a change to this period")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -80,6 +81,19 @@ describe("AnalyticsPage", () => {
     const dateString = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     await waitFor(() => expect(invoke).toHaveBeenLastCalledWith("get_analytics_summary", expect.objectContaining({ from: dateString(start), to: dateString(now) })));
     expect(screen.getByRole("button", { name: "6 months" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("opens the transactions contributing to a category total", async () => {
+    const transaction = { transaction_id: "tx-food", occurred_at: "2026-11-10T12:00:00Z", description: "Market", transaction_type: "expense", amount_minor: 2500, currency_code: "KES", account_name: "Cash" };
+    invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : command === "get_analytics_category_transactions" ? Promise.resolve({ items: [transaction], total: 1 }) : Promise.resolve(sample));
+    render(<AnalyticsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View transactions for Food (expense)" }));
+
+    expect(await screen.findByText("Market")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Transactions for Food" })).toHaveTextContent("2026-11-10 · Cash");
+    expect(screen.getByRole("region", { name: "Transactions for Food" })).toHaveTextContent("KES 25.00");
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("get_analytics_category_transactions", expect.objectContaining({ categoryId: "food", limit: 50, offset: 0 })));
   });
 
   it("compares the selected range with an equal-length previous period", async () => {

@@ -130,6 +130,7 @@ pub trait ImportRepository {
         &self,
         category_type: &str,
         match_text: &str,
+        category_id: Option<&str>,
     ) -> Result<AppliedImportCategorySuggestion, ImportError>;
     fn list_transfer_candidates(&self) -> Result<Vec<ImportTransferCandidate>, ImportError>;
     fn confirm_transfer_match(
@@ -209,6 +210,7 @@ impl<R: ImportRepository> ImportService<R> {
         &self,
         category_type: &str,
         match_text: &str,
+        category_id: Option<&str>,
     ) -> Result<AppliedImportCategorySuggestion, ImportError> {
         if !matches!(category_type, "income" | "expense")
             || match_text.trim().is_empty()
@@ -217,7 +219,7 @@ impl<R: ImportRepository> ImportService<R> {
             return Err(ImportError::InvalidBatch);
         }
         self.repository
-            .apply_category_suggestion(category_type, match_text)
+            .apply_category_suggestion(category_type, match_text, category_id)
     }
     pub fn list_transfer_candidates(&self) -> Result<Vec<ImportTransferCandidate>, ImportError> {
         self.repository.list_transfer_candidates()

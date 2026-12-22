@@ -32,6 +32,12 @@ const navigationItems = [
   { label: "Settings", section: "System", icon: Settings2 },
   { label: "Sync", section: "System", icon: Radio },
 ];
+const compactNavigationItems = [
+  ...navigationItems.filter((item) => item.section === "Overview" || item.section === "Finance"),
+  ...navigationItems.filter((item) => item.section === "Insights"),
+  ...navigationItems.filter((item) => item.section === "Planning"),
+  ...navigationItems.filter((item) => item.section === "System"),
+];
 
 function App() {
   const [activePage, setActivePage] = useState("Dashboard");
@@ -197,7 +203,7 @@ function App() {
 
         <nav aria-label="Compact navigation" className="app-compact-nav shrink-0 overflow-x-auto border-b px-3 py-2 lg:hidden">
           <div className="flex min-w-max gap-1">
-            {navigationItems.map((item) => {
+            {compactNavigationItems.map((item) => {
               const isActive = item.label === activePage;
               return (
                 <button

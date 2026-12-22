@@ -536,7 +536,7 @@ The workspace should identify unfinished batches and allow the user to resume or
 
 ## 8. Budgeting Screen
 
-The budgeting workspace supports reusable template editing, planned income/expense/savings lines, independent monthly snapshots, monthly instance editing, category actuals, and planned versus actual income, expenses, savings and unallocated funds. The monthly plan is presented as a finance-focused worksheet with editable rows, row references, clear plan/actual/variance columns and formula-derived totals; importing statements populates actual history while planned amounts stay independent.
+The budgeting workspace supports reusable template editing, planned income/expense/savings lines, independent monthly snapshots, monthly instance editing, category actuals, and planned versus actual income, expenses, savings and unallocated funds. The monthly plan is presented as a finance-focused worksheet with editable rows, row references, clear plan/actual/variance columns and formula-derived totals; importing statements populates actual history while planned amounts stay independent. The primary journey is (1) create/import and save a reusable template, (2) select the template and month to create an independent plan, and (3) review or edit that month's plan alongside posted actuals. Header shortcuts must take users to the matching template or monthly-plan step; they must not imply that a template edit changes existing months.
 
 The savings screen supports goals, target dates, manual contribution history, progress, completion/archive status, and optional account links. When a goal is linked to an account, the user can link a posted incoming transfer; the UI explains the transfer is already reflected in the account balance. Manual contributions never create ledger movements.
 
@@ -674,7 +674,7 @@ A projected subscription payment must not be counted as an actual expense.
 
 ### 11.1 Purpose
 
-The analytics screen presents historical financial patterns and comparisons. The implemented views show ordinary income, gross expenses and refunds as separate totals and monthly trends, plus net spending calculated as gross expenses less refunds. Monthly net cash flow includes refund inflows; budget actual expenses remain gross. Trends use grouped monthly bars, and expense composition uses a donut chart; both provide exact underlying values accessibly. Category breakdowns, account comparisons, repeated expense descriptions, review-only unusual-spending signals, budget performance, savings progress and CSV export are also available. Linked refunds inherit proportional category allocations from the original expense. A temporary what-if simulator changes assumed income/expenses for the selected period without writing financial records. Date, currency, account and category filters apply to report data. Internal transfers and voided or reversed activity are excluded.
+The analytics screen presents historical financial patterns and comparisons. The implemented views show ordinary income, gross expenses and refunds as separate totals and monthly trends, plus net spending calculated as gross expenses less refunds. Monthly net cash flow includes refund inflows; budget actual expenses remain gross. Trends use grouped monthly bars, and expense composition uses a donut chart; both provide exact underlying values accessibly. Category breakdowns, account comparisons, repeated expense descriptions, review-only unusual-spending signals, budget performance, savings progress and CSV export are also available. Linked refunds inherit proportional category allocations from the original expense. A temporary what-if simulator changes assumed income/expenses for the selected period without writing financial records. Date, account and category filters apply to report data; reports use the applicable currency automatically rather than exposing a currency chooser. Internal transfers and voided or reversed activity are excluded. Users should be able to open the transactions behind a category total (UXR-012).
 
 ### 11.2 Analytical Views
 
@@ -944,19 +944,22 @@ Approved verification target: [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/)
 
 ---
 
-## 18. Desktop Responsiveness
+## 18. Responsive Layout and Mobile Usability
 
-ETracker is initially designed for desktop use.
-
-The interface should adapt to different desktop window sizes and resolutions.
+ETracker is designed desktop-first but must keep its navigation and usable workspace within the application viewport on phones and narrow windows.
 
 Requirements:
-- Avoid horizontal overflow at supported window sizes.
-- Keep essential financial information visible.
-- Allow data tables to remain usable.
-- Adapt chart layouts appropriately.
-- Maintain consistent navigation.
-- Avoid assuming a single monitor resolution.
+- Respect mobile safe areas so app controls do not overlap the operating-system status or navigation bars.
+- Keep compact navigation visible when a feature's content scrolls or when a section control moves to content.
+- Keep settings section navigation and configuration content usable without clipping or collapsing the workspace.
+- Put Analytics and Forecasting before Budgeting, Savings, and Subscriptions in compact mobile navigation.
+- Avoid horizontal overflow at supported window sizes; keep essential financial information visible and data tables usable.
+- Adapt chart and form layouts appropriately and maintain consistent navigation.
+- Show meaningful progress during lengthy import extraction/OCR, without implying that processing has completed.
+- Make category actions unambiguous: category creation opens category creation, not file selection.
+- Let “Other” in category-type selection focus inline custom-name entry while still requiring an Income, Expense, or Emergency classification.
+- Allow users to review the transactions behind an analytics category total and assign a suggested identifying phrase to an existing category.
+- Revisit the budgeting journey while keeping templates, period plans, and posted actuals distinct.
 
 Future Linux support should not require a fundamentally different interface.
 

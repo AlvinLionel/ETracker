@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { getAnalyticsSummary, type AnalyticsSummary } from "./api/analytics";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { getAnalyticsCategoryTransactions, getAnalyticsSummary, type AnalyticsCategory, type AnalyticsCategoryTransaction, type AnalyticsSummary } from "./api/analytics";
 import { serializeCsv } from "./csv";
 import { AccountActivityChart, DailyTrendChart, ExpenseCategoryDonut } from "./AnalyticsCharts";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
@@ -32,6 +32,13 @@ export default function AnalyticsPage() {
   const [currencyCode, setCurrencyCode] = useState("");
   const [periodPreset, setPeriodPreset] = useState<"30d" | "6m" | "12m" | "custom">("12m");
   const [data, setData] = useState<AnalyticsSummary | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<AnalyticsCategory | null>(null);
+  const [categoryTransactions, setCategoryTransactions] = useState<AnalyticsCategoryTransaction[]>([]);
+  const [categoryTransactionsTotal, setCategoryTransactionsTotal] = useState(0);
+  const [categoryTransactionsOffset, setCategoryTransactionsOffset] = useState(0);
+  const [categoryTransactionsBusy, setCategoryTransactionsBusy] = useState(false);
+  const [categoryTransactionsError, setCategoryTransactionsError] = useState("");
+  const categoryRequestId = useRef(0);
   const [comparePrevious, setComparePrevious] = useState(false);
   const [comparison, setComparison] = useState<AnalyticsSummary | null>(null);
   const [comparisonError, setComparisonError] = useState("");
@@ -56,6 +63,50 @@ export default function AnalyticsPage() {
     } catch (e) { setError(String(e)); }
     finally { setBusy(false); }
   }, [from, to, accountId, categoryId, currencyCode]);
+  useEffect(() => {
+    categoryRequestId.current += 1;
+    setSelectedCategory(null);
+    setCategoryTransactions([]);
+    setCategoryTransactionsTotal(0);
+    setCategoryTransactionsOffset(0);
+    setCategoryTransactionsError("");
+  }, [from, to, accountId, categoryId, currencyCode]);
+  async function loadCategoryTransactions(category: AnalyticsCategory, offset: number) {
+    const requestId = ++categoryRequestId.current;
+    setCategoryTransactionsBusy(true);
+    setCategoryTransactionsError("");
+    try {
+      const result = await getAnalyticsCategoryTransactions({
+        from,
+        to,
+        accountId,
+        categoryId: category.category_id,
+        currencyCode,
+        offset,
+        limit: 50,
+      });
+      if (requestId !== categoryRequestId.current) return;
+      setCategoryTransactions((current) => offset === 0 ? result.items : [...current, ...result.items]);
+      setCategoryTransactionsTotal(result.total);
+      setCategoryTransactionsOffset(offset + result.items.length);
+    } catch {
+      if (requestId === categoryRequestId.current) setCategoryTransactionsError("Transactions for this category could not be loaded.");
+    } finally {
+      if (requestId === categoryRequestId.current) setCategoryTransactionsBusy(false);
+    }
+  }
+  function closeCategoryTransactions() {
+    categoryRequestId.current += 1;
+    setSelectedCategory(null);
+    setCategoryTransactionsBusy(false);
+  }
+  function openCategoryTransactions(category: AnalyticsCategory) {
+    setSelectedCategory(category);
+    setCategoryTransactions([]);
+    setCategoryTransactionsOffset(0);
+    setCategoryTransactionsTotal(0);
+    void loadCategoryTransactions(category, 0);
+  }
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     let active = true;
@@ -161,10 +212,9 @@ export default function AnalyticsPage() {
       {showSaveReport && <form className="flex w-full flex-wrap items-end gap-2 border-t border-slate-100 pt-3" onSubmit={(event) => { event.preventDefault(); void createSavedReport(); }}><label className="min-w-56 flex-1 text-xs font-semibold text-slate-600">Report name<input aria-label="Report name" maxLength={64} required value={savedReportName} onChange={(event) => setSavedReportName(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm" /></label><button type="submit" disabled={savedReportBusy || !savedReportName.trim()} className="rounded-md bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50">{savedReportBusy ? "Saving…" : "Save report"}</button><button type="button" onClick={() => setShowSaveReport(false)} className="rounded-md border border-slate-300 px-3 py-2 text-sm">Cancel</button></form>}
       {savedReportError && <p role="alert" className="w-full text-sm text-rose-700">{savedReportError}</p>}
     </div>
-    <div className="analytics-filters grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+    <div className="analytics-filters grid gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
       <label className="text-xs font-semibold text-slate-600">From<input aria-label="From date" type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPeriodPreset("custom"); }} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm" /></label>
       <label className="text-xs font-semibold text-slate-600">To<input aria-label="To date" type="date" value={to} onChange={(e) => { setTo(e.target.value); setPeriodPreset("custom"); }} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm" /></label>
-      <label className="text-xs font-semibold text-slate-600">Currency<select aria-label="Currency" value={currencyCode} onChange={(e) => setCurrencyCode(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm"><option value="">Choose currency</option>{data?.currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
       <label className="text-xs font-semibold text-slate-600">Account<select aria-label="Account" value={accountId} onChange={(e) => setAccountId(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm"><option value="">All accounts</option>{data?.accounts.filter((a) => !a.currency_code || a.currency_code === currency).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
       <label className="text-xs font-semibold text-slate-600">Category<select aria-label="Category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-2 text-sm"><option value="">All categories</option>{data?.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     </div>
@@ -175,7 +225,33 @@ export default function AnalyticsPage() {
       {comparePrevious && (comparisonError ? <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{comparisonError}</p> : comparison && <section aria-label="Comparison with previous period" className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-5"><div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="font-semibold">Change from previous period</h2><p className="workspace-muted text-xs">Previous range: {comparisonRange}</p></div><div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{comparisonMetrics.map(([title, current, previous]) => { const delta = current - previous; return <div key={title} className="rounded-lg border border-emerald-100 bg-white p-3"><p className="text-xs text-slate-500">{title}</p><p className={`mt-1 font-semibold tabular-nums ${delta > 0 ? "text-amber-800" : delta < 0 ? "text-emerald-800" : "text-slate-700"}`}>{delta > 0 ? "+" : delta < 0 ? "−" : ""}{money(Math.abs(delta), currency)}</p><p className="mt-1 text-xs text-slate-500">Previous {money(previous, currency)}</p></div>; })}</div></section>)}
       <section className="workspace-panel rounded-xl p-5"><h2 className="text-lg font-semibold">Daily cash flow</h2><p className="workspace-muted mb-4 mt-1 text-xs">Daily income, gross expenses, refunds, net movement, and a 7-day average · {currency}</p><DailyTrendChart points={dailyPoints} currency={currency}/></section>
       <div className="analytics-report-grid grid gap-5 lg:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Category breakdown</h2><p className="mb-4 mt-1 text-xs text-slate-500">Expense mix by allocated amount · {currency}</p><ExpenseCategoryDonut categories={data.category_breakdown} currency={currency} />{data.category_breakdown.some((item) => item.transaction_type === "income") && <div className="mt-5 border-t border-slate-200 pt-4"><h3 className="mb-3 text-sm font-semibold">Income categories</h3><ul className="space-y-2">{data.category_breakdown.filter((item) => item.transaction_type === "income").map((item,index) => <li key={`${item.category_id}-${item.name}-${index}`} className="flex justify-between gap-3 text-sm"><span>{item.name}</span><strong>{money(item.amount_minor,currency)}</strong></li>)}</ul></div>}</section>
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="font-semibold">Category breakdown</h2>
+          <p className="mb-4 mt-1 text-xs text-slate-500">Expense mix by allocated amount · {currency}. Select a category to inspect its transactions.</p>
+          <ExpenseCategoryDonut categories={data.category_breakdown} currency={currency} />
+          <ul className="mt-4 divide-y border-y border-[var(--workspace-line)]">
+            {data.category_breakdown.map((item, index) => <li key={`${item.category_id}-${item.transaction_type}-${index}`}>
+              <button type="button" aria-label={`View transactions for ${item.name} (${item.transaction_type})`} onClick={() => openCategoryTransactions(item)} aria-expanded={selectedCategory?.category_id === item.category_id && selectedCategory?.transaction_type === item.transaction_type} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--workspace-subtle-surface)]">
+                <span>{item.name}<span className="workspace-muted ml-2 text-xs capitalize">{item.transaction_type}</span></span>
+                <span className="flex items-center gap-2"><strong>{money(item.amount_minor, currency)}</strong><span className="workspace-accent text-xs">View</span></span>
+              </button>
+            </li>)}
+          </ul>
+          {selectedCategory && <section aria-label={`Transactions for ${selectedCategory.name}`} className="mt-4 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-3">
+            <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Transactions for {selectedCategory.name}</h3><button type="button" onClick={closeCategoryTransactions} className="text-xs font-medium underline">Close</button></div>
+            {categoryTransactionsBusy && categoryTransactions.length === 0 && <p role="status" className="workspace-muted mt-3 text-sm">Loading category transactions…</p>}
+            {categoryTransactionsError && <p role="alert" className="mt-3 text-sm text-rose-700">{categoryTransactionsError}</p>}
+            {categoryTransactions.length > 0 && <ul className="mt-2 divide-y divide-[var(--workspace-line)]">
+              {categoryTransactions.map((transaction) => <li key={transaction.transaction_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                <span className="workspace-muted shrink-0">{transaction.occurred_at.slice(0, 10)} · {transaction.account_name}</span>
+                <span className="min-w-32 flex-1 break-words">{transaction.description || "No description"}<span className="workspace-muted ml-2 text-xs capitalize">{transaction.transaction_type}</span></span>
+                <strong className="tabular-nums">{money(transaction.amount_minor, transaction.currency_code)}</strong>
+              </li>)}
+            </ul>}
+            {!categoryTransactionsBusy && !categoryTransactionsError && categoryTransactions.length === 0 && <p className="workspace-muted mt-3 text-sm">No transactions match this category in the selected report range.</p>}
+            {categoryTransactions.length < categoryTransactionsTotal && <button type="button" disabled={categoryTransactionsBusy} onClick={() => void loadCategoryTransactions(selectedCategory, categoryTransactionsOffset)} className="mt-3 rounded-md border border-[var(--workspace-line)] px-3 py-1.5 text-sm font-medium disabled:opacity-50">{categoryTransactionsBusy ? "Loading…" : `Load more (${categoryTransactionsTotal - categoryTransactions.length} remaining)`}</button>}
+          </section>}
+        </section>
         <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-semibold">Cash flow by account</h2><p className="mb-4 mt-1 text-xs text-slate-500">Posted income, gross expenses and refunds · {currency}</p><AccountActivityChart accounts={data.account_comparison} currency={currency} /></section>
         <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Repeated expense descriptions</h2><p className="mb-4 mt-1 text-xs text-slate-500">Same description appears at least three times · {currency}</p>{data.recurring_expenses.length ? <div className="space-y-3">{data.recurring_expenses.map((item) => <div key={item.name} className="flex justify-between gap-3 text-sm"><span>{item.name}</span><strong>{money(item.amount_minor,currency)}</strong></div>)}</div> : <EmptyState className="rounded-lg bg-[var(--workspace-subtle-surface)] p-4">No repeated descriptions found in this range.</EmptyState>}</section>
         <details className="rounded-xl border border-slate-200 bg-white p-5"><summary className="cursor-pointer font-semibold">Spending well above recent average{data.unusual_expenses.length ? ` · ${data.unusual_expenses.length}` : ""}</summary><p className="mb-4 mt-2 text-xs text-slate-500">At least twice the six-month category average, with three earlier records. Review these entries; this is not a fraud judgment.</p>{data.unusual_expenses.length ? <div className="space-y-3">{data.unusual_expenses.map((item) => <div key={item.transaction_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2 text-sm"><span><strong>{item.description || item.category_name}</strong><span className="ml-2 text-xs text-slate-500">{item.occurred_at.slice(0,10)} · {item.category_name}</span><span className="block text-xs text-slate-500">Average {money(item.recent_average_minor,currency)} across {item.comparison_count} earlier entries</span></span><strong className="text-amber-800">{money(item.amount_minor,currency)}</strong></div>)}</div> : <EmptyState className="rounded-lg bg-[var(--workspace-subtle-surface)] p-4">No entries meet this review threshold for the selected range.</EmptyState>}</details>

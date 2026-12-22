@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
+import { LoaderCircle } from "lucide-react";
 import { confirmAction } from "../../shared/confirmAction";
 import { StatusChip } from "../../shared/ui/StatusChip";
 import { listActiveAccounts } from "../accounts/api/accounts";
@@ -136,6 +137,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [accounts,setAccounts]=useState<Account[]>([]); const [batches,setBatches]=useState<Batch[]>([]);
   const [accountId,setAccountId]=useState(""); const [file,setFile]=useState<File|null>(null); const [contents,setContents]=useState("");
   const [isFileLoading,setIsFileLoading]=useState(false);
+  const [fileOperation,setFileOperation]=useState("");
   const [pdfProgress,setPdfProgress]=useState("");
   const [spreadsheetKind,setSpreadsheetKind]=useState<SpreadsheetKind>("unrecognized");
   const [pendingPdfBatchId,setPendingPdfBatchId]=useState(""); const [pdfPassword,setPdfPassword]=useState(""); const [needsPdfPassword,setNeedsPdfPassword]=useState(false);
@@ -149,6 +151,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [transferCandidates,setTransferCandidates]=useState<ImportTransferCandidate[]>([]); const [isLoadingTransfers,setIsLoadingTransfers]=useState(false); const [confirmingTransferKey,setConfirmingTransferKey]=useState<string|null>(null);
   const [logs,setLogs]=useState<ImportLog[]>([]); const [workspaceTab,setWorkspaceTab]=useState<"records"|"logs"|"categories">("records");
   const [categories,setCategories]=useState<Category[]>([]); const [categoryRules,setCategoryRules]=useState<ImportCategoryRule[]>([]);
+  const [newCategoryOpen,setNewCategoryOpen]=useState(false);
   const [newCategoryName,setNewCategoryName]=useState(""); const [newCategoryType,setNewCategoryType]=useState<"income"|"expense"|"emergency">("expense"); const [newCategoryPhrases,setNewCategoryPhrases]=useState(""); const [newCategoryBusy,setNewCategoryBusy]=useState(false); const [newCategoryError,setNewCategoryError]=useState(""); const [newCategoryMessage,setNewCategoryMessage]=useState("");
   const [correctDate,setCorrectDate]=useState(""); const [correctAmount,setCorrectAmount]=useState(""); const [correctType,setCorrectType]=useState("expense"); const [correctDescription,setCorrectDescription]=useState("");
   useEffect(()=>{
@@ -220,24 +223,27 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   }
   useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense])).catch(()=>setError("Categories could not be loaded."));refreshCategoryRules().catch(()=>setError("Import category rules could not be loaded."));refresh().catch(()=>setError("Import batches could not be loaded."));void refreshTransferCandidates();},[]);
   async function selectFile(selected:File|null){
-    setHeaders([]);setIncomingColumn("");setOutgoingColumn("");setSpreadsheetKind("unrecognized");setContents("");setSourceBytes([]);setXlsxBytes([]);setSheetNames([]);setSheetName("");setError("");setMessage("");setPdfProgress("");setPendingPdfBatchId("");setPdfPassword("");setNeedsPdfPassword(false);setIsFileLoading(false);
+    setHeaders([]);setIncomingColumn("");setOutgoingColumn("");setSpreadsheetKind("unrecognized");setContents("");setSourceBytes([]);setXlsxBytes([]);setSheetNames([]);setSheetName("");setError("");setMessage("");setPdfProgress("");setFileOperation("");setPendingPdfBatchId("");setPdfPassword("");setNeedsPdfPassword(false);setIsFileLoading(false);
     if(!selected){setFile(null);return;}
     if(!supportedFileFormat(selected.name)){setFile(null);setError("This file type is not supported here. Choose a CSV, Excel workbook, or PDF bank/mobile-money statement.");return;}
     if(selected.size>MAX_SOURCE_FILE_BYTES){setFile(null);setError("Statement files must be 25 MiB or smaller. Split a larger statement into smaller files and import them separately.");return;}
     setFile(selected);
     setIsFileLoading(true);
+    setFileOperation("Reading selected file…");
     try{
       const bytes=Array.from(new Uint8Array(await selected.arrayBuffer()));setSourceBytes(bytes);
       if(!hasExpectedContainer(selected.name,bytes)){setFile(null);setSourceBytes([]);setError("The file contents do not match its .csv, Excel, or PDF extension. Choose the original financial statement file.");return;}
       if(selected.name.toLowerCase().endsWith(".csv")){
+        setFileOperation("Checking CSV columns…");
         const text=await selected.text();setContents(text);
         applySpreadsheetHeaders(await invoke<string[]>("csv_headers",{contents:text}));
       }else if(/\.(xlsx|xls)$/i.test(selected.name)){
+        setFileOperation("Opening workbook and reading worksheets…");
         setXlsxBytes(bytes);const sheets=await invoke<string[]>("xlsx_sheet_names",{contents:bytes});setSheetNames(sheets);
         const first=sheets[0]??"";setSheetName(first);
         if(first)applySpreadsheetHeaders(await invoke<string[]>("xlsx_headers",{contents:bytes,sheetName:first,headerRow:Number(headerRow)}));
       }
-    }catch(e){setError(typeof e==="string"?e:"The selected file could not be read.");}finally{setIsFileLoading(false);}
+    }catch(e){setError(typeof e==="string"?e:"The selected file could not be read.");}finally{setIsFileLoading(false);setFileOperation("");}
   }
   async function changeSheet(name:string){setSheetName(name);try{const columns=await invoke<string[]>("xlsx_headers",{contents:xlsxBytes,sheetName:name,headerRow:Number(headerRow)});applySpreadsheetHeaders(columns);}catch(e){setError(typeof e==="string"?e:"Worksheet headers could not be read.");}}
   async function submit(e:FormEvent){
@@ -253,6 +259,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     let id=pendingPdfBatchId;
     let completionMessage="";
     setIsFileLoading(true);
+    setFileOperation(format==="pdf"?"Preparing local PDF extraction…":"Reading statement rows and staging records…");
     try{
       if(format==="csv"||format==="xlsx"||format==="xls"){
         if(!dateColumn||(!amountColumn&&!incomingColumn&&!outgoingColumn))throw "Select the date and at least one amount column.";
@@ -328,7 +335,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       setError(typeof e==="string"&&e!=="PDF_PASSWORD_REQUIRED"?e:"");
       if(e==="PDF_PASSWORD_REQUIRED")setError("");
       if(typeof e!=="string")setError("Import could not be staged.");
-    }finally{setIsFileLoading(false);setPdfProgress("");}
+    }finally{setIsFileLoading(false);setFileOperation("");setPdfProgress("");}
   }
   function startCorrection(row:StagedRecord){setError("");setMessage("");setSelectedRecord(row);setCorrectDate(row.normalized_date??"");setCorrectAmount(row.normalized_amount_minor===null?"":(row.normalized_amount_minor/100).toFixed(2));setCorrectType(row.transaction_type??"expense");setCorrectDescription(row.normalized_description??row.original_description??"");}
   async function saveCorrection(e:FormEvent){e.preventDefault();if(!selectedRecord)return;const datePart=correctDate.slice(0,10);const minor=Math.round(Number(correctAmount)*100);if(!Number.isSafeInteger(minor)||minor<=0||!datePart){setError("Enter a valid date and positive amount.");return;}try{await invoke("correct_import_record",{request:{record_id:selectedRecord.id,normalized_date:`${datePart}T00:00:00Z`,amount_minor:minor,transaction_type:correctType,description:correctDescription||null}});setSelectedRecord(null);if(batches.find(batch=>batch.id===selectedBatch)?.revision_of_batch_id)await invoke("compare_import_revision",{batchId:selectedBatch});setMessage("Staged record corrected.");await viewRecords(selectedBatch);}catch(e){setError(typeof e==="string"?e:"Correction could not be saved.");}}
@@ -447,11 +454,11 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     <form onSubmit={submit} className="workspace-panel grid gap-4 rounded-xl p-5 sm:p-6 md:grid-cols-3">
       <h2 className="text-lg font-semibold md:col-span-3">Start a new import</h2>
       <label className="text-sm font-medium">Account<select value={accountId} onChange={e=>setAccountId(e.target.value)} className="mt-1 block w-full rounded border px-3 py-2"><option value="">Choose account</option>{accounts.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-      <div className="statement-dropzone text-center md:col-span-3" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();void selectFile(event.dataTransfer.files[0]??null);}}><span className="statement-drop-title">Choose a bank or mobile-money statement</span><span className="workspace-muted text-sm">Drop a CSV, Excel workbook, or PDF here, or browse for a file. Maximum size: 25 MiB.</span><button type="button" className="statement-pick-button" disabled={Boolean(pendingPdfBatchId)||isFileLoading} onClick={()=>document.getElementById("statement-file-input")?.click()}>{isFileLoading?"Reading file…":"Choose file"}</button><input id="statement-file-input" aria-label="Statement file" type="file" accept=".csv,.xls,.xlsx,.pdf" disabled={Boolean(pendingPdfBatchId)||isFileLoading} onChange={e=>void selectFile(e.target.files?.[0]??null)} className="statement-file-input"/>{file&&<p className="selected-statement-name" aria-live="polite">Selected file: <strong>{file.name}</strong></p>}</div>
+      <div className="statement-dropzone text-center md:col-span-3" onDragOver={event=>event.preventDefault()} onDrop={event=>{event.preventDefault();void selectFile(event.dataTransfer.files[0]??null);}}><span className="statement-drop-title">Choose a bank or mobile-money statement</span><span className="workspace-muted text-sm">Drop a CSV, Excel workbook, or PDF here, or browse for a file. Maximum size: 25 MiB.</span><button type="button" className="statement-pick-button" disabled={Boolean(pendingPdfBatchId)||isFileLoading} onClick={()=>document.getElementById("statement-file-input")?.click()}>{isFileLoading?"Processing…":"Choose file"}</button><input id="statement-file-input" aria-label="Statement file" type="file" accept=".csv,.xls,.xlsx,.pdf" disabled={Boolean(pendingPdfBatchId)||isFileLoading} onChange={e=>void selectFile(e.target.files?.[0]??null)} className="statement-file-input"/>{file&&<p className="selected-statement-name" aria-live="polite">Selected file: <strong>{file.name}</strong></p>}</div>
       {spreadsheetKind==="budget-plan"&&<div role="alert" className="md:col-span-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">The column names look like a budget plan, so this file is blocked from transaction import. Open Budgeting and select the file there to load its rows into a reviewable plan template.{navigate&&<button type="button" onClick={()=>navigate("Budgeting")} className="ml-2 font-semibold underline">Open Budgeting</button>}</div>}
       {spreadsheetKind==="account-list"&&<div role="alert" className="md:col-span-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">The column names look like an account list, so this file is blocked from transaction import. Open Accounts and select the file there to review and import it; account numbers are not retained.{navigate&&<button type="button" onClick={()=>navigate("Accounts")} className="ml-2 font-semibold underline">Open Accounts</button>}</div>}
       {spreadsheetKind==="unrecognized"&&headers.length>0&&<p className="md:col-span-3 text-sm text-slate-600">Standard statement fields were not recognized. Map the date and amount columns below; before saving a workspace, ETracker checks that the mapped rows contain transaction-like dates and amounts.</p>}
-      {pdfProgress&&<p role="status" aria-live="polite" className="md:col-span-3 text-sm text-slate-600">{pdfProgress}</p>}
+      {isFileLoading&&<div role="status" aria-live="polite" className="md:col-span-3 flex items-center gap-2 rounded-md border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] px-3 py-2 text-sm"><LoaderCircle aria-hidden="true" size={17} className="shrink-0 animate-spin text-[var(--workspace-accent)]"/><span>{pdfProgress||fileOperation||"Processing statement…"}</span></div>}
       {needsPdfPassword&&<label className="text-sm font-medium md:col-span-3">PDF password<input aria-label="PDF password" type="password" autoComplete="current-password" value={pdfPassword} onChange={e=>setPdfPassword(e.target.value)} className="mt-1 block w-full max-w-md rounded border px-3 py-2"/></label>}
       {batches.some(b=>b.status==="finalized")&&<label className="text-sm font-medium md:col-span-3">Compare with a previous statement<select value={revisionBase} onChange={e=>setRevisionBase(e.target.value)} disabled={!accountId} className="mt-1 block w-full rounded border p-2"><option value="">New statement</option>{batches.filter(b=>b.account_id===accountId&&b.status==="finalized").map(b=><option key={b.id} value={b.id}>{b.source_file_name} · {new Date(b.created_at).toLocaleDateString()}</option>)}</select><span className="mt-1 block text-xs font-normal text-slate-500">Revised imports are compared only with the finalized statement you select.</span></label>}
       {sheetNames.length>0&&<><label className="text-sm font-medium">Worksheet<select value={sheetName} onChange={e=>void changeSheet(e.target.value)} className="mt-1 block w-full rounded border p-2">{sheetNames.map(s=><option key={s}>{s}</option>)}</select></label><label className="text-sm font-medium">Header row<input type="number" min="1" value={headerRow} onChange={e=>setHeaderRow(e.target.value)} onBlur={()=>sheetName&&void changeSheet(sheetName)} className="mt-1 block w-full rounded border p-2"/></label></>}
@@ -466,19 +473,18 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
         <p className="md:col-span-3 text-xs text-slate-600">Direction is detected from separate money-in/money-out columns or signed amounts. Rows with unclear direction are excluded instead of misclassified.</p>
         {!incomingColumn&&!outgoingColumn&&!isIncomingHeader(amountColumn)&&!isOutgoingHeader(amountColumn)&&<p className="md:col-span-3 text-xs text-amber-800">An unsigned generic amount does not show whether money came in or went out, so those rows remain unclassified. Use separate money-in/money-out columns or a signed amount column.</p>}
       </>}
-      {error&&<p role="alert" className="md:col-span-3 text-sm text-rose-700">{error}</p>}{message&&<p role="status" className="md:col-span-3 text-sm text-emerald-700">{message}</p>}<button disabled={isFileLoading} className="w-fit rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{isFileLoading?"Reading file…":needsPdfPassword?"Unlock PDF and continue":"Create import workspace"}</button>
+      {error&&<p role="alert" className="md:col-span-3 text-sm text-rose-700">{error}</p>}{message&&<p role="status" className="md:col-span-3 text-sm text-emerald-700">{message}</p>}<button disabled={isFileLoading} className="w-fit rounded bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{isFileLoading?"Processing statement…":needsPdfPassword?"Unlock PDF and continue":"Create import workspace"}</button>
     </form>
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-semibold">Categories for imports</h2><p className="workspace-muted mt-1 text-sm">Create a category here when you need one. Edit categories, matching rules, and suggestions from the Categories page.</p></div>{navigate&&<button type="button" onClick={()=>navigate("Categories")} className="rounded border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)]">Manage categories →</button>}</div>
-      <details className="mt-4"><summary className="w-fit cursor-pointer rounded border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)]">Create a category</summary>
-        <form onSubmit={createImportCategory} className="mt-3 grid gap-3 rounded border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4 md:grid-cols-3">
+      <button type="button" aria-expanded={newCategoryOpen} aria-controls="import-category-form" onClick={()=>setNewCategoryOpen(open=>!open)} className="mt-4 w-fit rounded border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)]">{newCategoryOpen?"Close category form":"Create a category"}</button>
+      {newCategoryOpen&&<form id="import-category-form" onSubmit={createImportCategory} className="mt-3 grid gap-3 rounded border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-4 md:grid-cols-3">
           <label className="text-sm font-medium">Category name<input aria-label="New category name" required maxLength={100} value={newCategoryName} onChange={event=>setNewCategoryName(event.target.value)} className="mt-1 block w-full rounded border px-3 py-2"/></label>
           <label className="text-sm font-medium">Type<select aria-label="New category type" value={newCategoryType} onChange={event=>setNewCategoryType(event.target.value as "income"|"expense"|"emergency")} className="mt-1 block w-full rounded border p-2"><option value="expense">Expense</option><option value="income">Income</option><option value="emergency">Emergency</option></select></label>
           <label className="text-sm font-medium">Description phrases<textarea aria-label="New category phrases" required rows={2} value={newCategoryPhrases} onChange={event=>setNewCategoryPhrases(event.target.value)} placeholder="Separate phrases with commas or new lines" className="mt-1 block w-full rounded border px-3 py-2"/></label>
           {newCategoryError&&<p role="alert" className="text-sm text-rose-700 md:col-span-3">{newCategoryError}</p>}{newCategoryMessage&&<p role="status" className="text-sm text-emerald-700 md:col-span-3">{newCategoryMessage}</p>}
           <button disabled={newCategoryBusy} className="w-fit rounded bg-emerald-700 px-3 py-2 text-sm font-semibold text-white disabled:opacity-60">{newCategoryBusy?"Saving…":"Add category"}</button>
-        </form>
-      </details>
+        </form>}
     </section>
     <section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="mb-3 text-lg font-semibold">Past ingestions</h2>

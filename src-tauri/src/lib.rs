@@ -20,6 +20,7 @@ pub fn run() {
             commands::backup::export_encrypted_backup,
             commands::backup::restore_encrypted_backup,
             commands::analytics::get_analytics_summary,
+            commands::analytics::get_analytics_category_transactions,
             commands::saved_reports::list_saved_analytics_reports,
             commands::saved_reports::save_analytics_report,
             commands::saved_reports::delete_saved_analytics_report,

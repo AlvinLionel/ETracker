@@ -914,6 +914,7 @@ impl ImportRepository for SqliteImportRepository<'_> {
         &self,
         category_type: &str,
         match_text: &str,
+        selected_category_id: Option<&str>,
     ) -> Result<AppliedImportCategorySuggestion, ImportError> {
         let mut connection = self
             .database
@@ -936,11 +937,15 @@ impl ImportRepository for SqliteImportRepository<'_> {
             .ok_or(ImportError::InvalidBatch)?;
 
         let mut category_statement = tx
-            .prepare("SELECT id, name FROM categories WHERE category_type=?1 AND archived_at IS NULL ORDER BY name")
+            .prepare("SELECT id, name, category_type FROM categories WHERE (category_type=?1 OR (?1='expense' AND category_type='emergency')) AND archived_at IS NULL ORDER BY name")
             .map_err(|error| ImportError::Database(error.to_string()))?;
         let categories = category_statement
             .query_map([category_type], |row| {
-                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
             })
             .map_err(|error| ImportError::Database(error.to_string()))?
             .collect::<rusqlite::Result<Vec<_>>>()
@@ -956,14 +961,23 @@ impl ImportRepository for SqliteImportRepository<'_> {
         };
         let exact = categories
             .iter()
-            .find(|(_, name)| name.eq_ignore_ascii_case(&suggestion.category_name));
+            .find(|(_, name, _)| name.eq_ignore_ascii_case(&suggestion.category_name));
         let similar = categories
             .iter()
-            .filter(|(_, name)| category_key(name) == category_key(&suggestion.category_name))
+            .filter(|(_, name, _)| category_key(name) == category_key(&suggestion.category_name))
             .collect::<Vec<_>>();
-        let matching = exact.or_else(|| (similar.len() == 1).then(|| similar[0]));
+        let matching = if let Some(selected_id) = selected_category_id {
+            Some(
+                categories
+                    .iter()
+                    .find(|(id, _, _)| id == selected_id)
+                    .ok_or(ImportError::InvalidBatch)?,
+            )
+        } else {
+            exact.or_else(|| (similar.len() == 1).then(|| similar[0]))
+        };
         let updated_existing_category = matching.is_some();
-        let (category_id, category_name) = if let Some((id, name)) = matching {
+        let (category_id, category_name) = if let Some((id, name, _)) = matching {
             (id.clone(), name.clone())
         } else {
             let category_id = Uuid::new_v4().to_string();
@@ -4953,7 +4967,7 @@ mod tests {
             [],
         ).unwrap();
         let applied = repository
-            .apply_category_suggestion("expense", "green valley hotel")
+            .apply_category_suggestion("expense", "green valley hotel", None)
             .unwrap();
         assert_eq!(applied.category_name, "Green Valley Hotels");
         assert!(applied.updated_existing_category);
@@ -4991,6 +5005,60 @@ mod tests {
             |row| row.get(0),
         ).unwrap();
         assert_eq!(duplicate_category_count, 1);
+        let refreshed_suggestions = repository.list_category_suggestions().unwrap();
+        assert!(!refreshed_suggestions.iter().any(|suggestion| {
+            suggestion.category_type == "expense"
+                && suggestion.match_text.contains("green valley hotel")
+        }));
+    }
+
+    #[test]
+    fn applies_a_suggested_phrase_to_the_user_selected_existing_category() {
+        let db = db();
+        account(&db);
+        let repository = SqliteImportRepository::new(&db);
+        let batch_id = repository
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "shops.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: b"statement fixture".to_vec(),
+            })
+            .unwrap();
+        let mapping = CsvImportMapping {
+            date_column: "date".into(),
+            description_column: Some("details".into()),
+            amount_column: "amount".into(),
+            positive_amount_type: "expense".into(),
+            date_format: "iso_date".into(),
+        };
+        repository
+            .stage_csv(
+                &batch_id,
+                "date,details,amount\n2026-11-01,Payment at Green Valley Hotel,10.00\n2026-11-02,Payment at Green Valley Hotel,11.00\n2026-11-03,Payment at Green Valley Hotel,12.00\n",
+                &mapping,
+            )
+            .unwrap();
+        repository.finalize(&batch_id).unwrap();
+        db.connection().lock().unwrap().execute(
+            "INSERT INTO categories(id,name,category_type,is_system) VALUES ('travel','Travel','expense',0)",
+            [],
+        ).unwrap();
+
+        let applied = repository
+            .apply_category_suggestion("expense", "green valley hotel", Some("travel"))
+            .unwrap();
+
+        assert_eq!(applied.category_name, "Travel");
+        assert!(applied.updated_existing_category);
+        assert_eq!(applied.categorized_transaction_count, 3);
+        let suggestions = repository.list_category_suggestions().unwrap();
+        assert!(
+            !suggestions
+                .iter()
+                .any(|item| item.match_text == "green valley hotel")
+        );
         assert!(
             !repository
                 .list_category_suggestions()
@@ -5012,7 +5080,7 @@ mod tests {
             .stage_csv(
                 &future_batch,
                 "date,details,amount\n2026-11-09,Payment to Green-Valley Hotel,25.00\n",
-                &expense_mapping,
+                &mapping,
             )
             .unwrap();
         repository.finalize(&future_batch).unwrap();
@@ -5022,7 +5090,7 @@ mod tests {
             .unwrap()
             .query_row(
                 "SELECT COUNT(*) FROM category_allocations WHERE category_id=?1",
-                [&category_id],
+                ["travel"],
                 |row| row.get(0),
             )
             .unwrap();

@@ -1,8 +1,28 @@
 # ETracker — Known Issues and Open Questions
 
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-22
 
 This list reflects repository review on the date above. “Confirmed” means the limitation or defect is visible in current code. “Needs verification” means available evidence is insufficient to close it. Product and architecture choices remain subject to the decision log; recording a question here does not approve a change.
+
+## Owner-reported mobile and workflow work — 22 December 2026
+
+These items were reported during mobile use and are tracked here until implementation and verification. The mobile-only reports still need device/emulator reproduction; reports are not yet claims that every supported device exhibits the same behavior.
+
+| ID | Area | Requested outcome | Status |
+|---|---|---|---|
+| UXR-001 | Settings / mobile navigation | Selecting a configuration section must not shrink the usable settings area or hide the section menu. | Mobile layout/scroll fix implemented; device verification pending |
+| UXR-002 | Analytics | Remove the user-facing currency chooser while keeping report totals correct for the selected account/currency. | Currency control removed; focused UI test passes |
+| UXR-003 | Mobile viewport | Keep app content inside the app viewport and clear of Android status/system navigation bars. | Viewport-fit and safe-area insets implemented; device verification pending |
+| UXR-004 | Accounts | Remove the per-group “N active” count from the Mobile money & wallets heading and do not calculate that header count. | Count display/calculation removed; focused UI test passes |
+| UXR-005 | Accounts | Do not show the internal account ID in the account inspector. | ID display removed; focused UI test passes |
+| UXR-006 | Imports / mobile | “Create a category” must open the category-creation UI, not the statement file picker. | Explicit form toggle implemented; focused UI test passes |
+| UXR-007 | Categories | Provide an “Other” choice as a shortcut to creating a user-named category. | Inline name entry and built-in classification choice implemented; focused UI test added |
+| UXR-008 | Transactions / mobile navigation | Keep compact navigation available after opening Transactions and while using the page. | Compact navigation kept outside the scrolling workspace; focused shell test passes, device verification pending |
+| UXR-009 | Imports | Give long-running, content-heavy file extraction/OCR a useful visible progress state instead of leaving controls at “Reading file…”. | Animated accessible progress state implemented; focused UI test passes |
+| UXR-010 | Mobile navigation | Order Analytics and Forecasting before Budgeting, Savings, and Subscriptions in compact navigation. | Reordered; focused shell test passes |
+| UXR-011 | Categories / suggestions | Let a user add a suggested identifying phrase to an existing category. Once a transaction is categorized, it must no longer contribute to suggestions under another phrase. | Existing-category assignment and uncategorized-only suggestion regression implemented; frontend and Rust tests added |
+| UXR-012 | Analytics | Let users open the transactions that contribute to a category total. | Paginated category transaction read path and drilldown implemented; frontend and Rust tests added |
+| UXR-013 | Budgeting | Review and improve the end-to-end budgeting flow, preserving the independence of templates, monthly plans, and posted actuals. | Three-step copy and distinct template/month shortcuts implemented; further usability review pending |
 
 ## Confirmed defects and risks
 

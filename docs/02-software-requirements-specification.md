@@ -642,10 +642,10 @@ If a mandatory validation fails, the authoritative ledger remains unchanged.
 
 ### 6.5 Monthly Budget Creation
 
-1. User creates or selects a reusable budget template.
-2. User selects a financial period.
-3. The system generates an independent budget instance.
-4. The user adjusts planned income, expenses and savings.
+1. User creates, imports for review, or selects a reusable budget template.
+2. User defines planned income, expenses and intended savings, then saves the reusable template.
+3. User selects a saved template and month to create an independent budget instance.
+4. User reviews or adjusts the monthly instance without changing the reusable template.
 5. The system calculates remaining planned funds.
 6. Actual financial activity is compared against the budget independently.
 7. The system displays actual results and variance.

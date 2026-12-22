@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ImportsPage from "./ImportsPage";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), accounts: vi.fn(), pdfText: vi.fn(), confirmAction: vi.fn(), saveDialog: vi.fn(), writeFile: vi.fn() }));
@@ -46,6 +46,18 @@ describe("ImportsPage", () => {
     expect(await screen.findByText("Selected file:", { exact: false })).toHaveTextContent("November statement.csv");
   });
 
+  it("opens the category form without invoking the statement file picker", async () => {
+    render(<ImportsPage />);
+    const fileInput = screen.getByLabelText("Statement file");
+    const click = vi.spyOn(fileInput, "click");
+
+    fireEvent.click(screen.getByRole("button", { name: "Create a category" }));
+
+    expect(document.getElementById("import-category-form")).toBeInTheDocument();
+    expect(screen.getByLabelText("New category name")).toBeInTheDocument();
+    expect(click).not.toHaveBeenCalled();
+  });
+
   it("maps a CSV file into a persistent import workspace", async () => {
     render(<ImportsPage />);
     fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "a" } });
@@ -60,6 +72,24 @@ describe("ImportsPage", () => {
       request: expect.objectContaining({ batch_id: "batch-1", date_column: "Date", amount_column: "Amount", positive_amount_type: "unknown", date_format: "day_month_year_slash" }),
     })));
     expect(mocks.invoke).toHaveBeenCalledWith("create_import_batch", { request: expect.objectContaining({ source_file_contents: expect.any(Array) }) });
+    expect(await screen.findByRole("status")).toHaveTextContent("2 staged rows");
+  });
+
+  it("shows active progress while a large import is still being processed", async () => {
+    const fallback = mocks.invoke.getMockImplementation();
+    let finishStaging!: (count: number) => void;
+    mocks.invoke.mockImplementation((command: string, ...args: unknown[]) => command === "stage_csv_import"
+      ? new Promise<number>((resolve) => { finishStaging = resolve; })
+      : fallback?.(command, ...args));
+    render(<ImportsPage />);
+    fireEvent.change(await screen.findByLabelText("Account"), { target: { value: "a" } });
+    fireEvent.change(screen.getByLabelText("Statement file"), { target: { files: [new File(["Date,Amount,Memo\n2026-11-01,10.00,Shop"], "statement.csv", { type: "text/csv" })] } });
+    await screen.findByLabelText("Date column");
+    fireEvent.click(screen.getByRole("button", { name: "Create import workspace" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Reading statement rows and staging records…");
+    expect(screen.getByRole("button", { name: "Processing statement…" })).toBeDisabled();
+    await act(async () => finishStaging(2));
     expect(await screen.findByRole("status")).toHaveTextContent("2 staged rows");
   });
 

@@ -306,9 +306,10 @@ pub fn apply_import_category_suggestion(
     state: State<'_, Database>,
     category_type: String,
     match_text: String,
+    category_id: Option<String>,
 ) -> Result<crate::application::imports::AppliedImportCategorySuggestion, String> {
     ImportService::new(SqliteImportRepository::new(state.inner()))
-        .apply_category_suggestion(&category_type, &match_text)
+        .apply_category_suggestion(&category_type, &match_text, category_id.as_deref())
         .map_err(|error| match error {
             ImportError::InvalidBatch => {
                 "This category suggestion is no longer available. Refresh suggestions and try again."

@@ -64,6 +64,8 @@ describe("application navigation shell", () => {
     const compactLabels = within(compactNavigation).getAllByRole("button").map((button) => button.textContent);
     expect(compactLabels.indexOf("Imports")).toBeLessThan(compactLabels.indexOf("Transactions"));
     expect(compactLabels.indexOf("Categories")).toBeLessThan(compactLabels.indexOf("Transactions"));
+    expect(compactLabels.indexOf("Analytics")).toBeLessThan(compactLabels.indexOf("Budgeting"));
+    expect(compactLabels.indexOf("Forecasting")).toBeLessThan(compactLabels.indexOf("Budgeting"));
     fireEvent.click(within(compactNavigation).getByRole("button", { name: "Categories" }));
     expect(await screen.findByRole("heading", { name: "Categories", level: 1 })).toBeInTheDocument();
     fireEvent.click(within(compactNavigation).getByRole("button", { name: "Accounts" }));

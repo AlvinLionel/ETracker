@@ -1,6 +1,8 @@
 use crate::{
     infrastructure::database::Database,
-    persistence::analytics::{AnalyticsSummary, SqliteAnalyticsRepository},
+    persistence::analytics::{
+        AnalyticsCategoryTransactions, AnalyticsSummary, SqliteAnalyticsRepository,
+    },
 };
 use tauri::State;
 
@@ -19,5 +21,30 @@ pub fn get_analytics_summary(
         account_id.as_deref(),
         category_id.as_deref(),
         currency_code.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn get_analytics_category_transactions(
+    state: State<'_, Database>,
+    from: Option<String>,
+    to: Option<String>,
+    account_id: Option<String>,
+    category_id: Option<String>,
+    currency_code: Option<String>,
+    offset: i64,
+    limit: i64,
+) -> Result<AnalyticsCategoryTransactions, String> {
+    if offset < 0 || !(1..=100).contains(&limit) {
+        return Err("Choose a valid transaction page.".into());
+    }
+    SqliteAnalyticsRepository::new(state.inner()).category_transactions(
+        from.as_deref(),
+        to.as_deref(),
+        account_id.as_deref(),
+        category_id.as_deref(),
+        currency_code.as_deref(),
+        offset,
+        limit,
     )
 }

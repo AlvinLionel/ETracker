@@ -489,7 +489,7 @@ export default function AccountsPage() {
                                             const grouped = accounts.filter((account) => account.account_type === type);
                                             if (!grouped.length) return null;
                                             return <section key={type} className="workspace-panel overflow-hidden rounded-lg">
-                                                <div className="flex items-center justify-between bg-slate-50 px-4 py-3"><h3 className="text-sm font-semibold uppercase tracking-[0.08em]">{type === "mobile_money" ? "Mobile money & wallets" : type === "bank" ? "Core commercial banking" : type === "cash" ? "Cash accounts" : "Other accounts"}</h3><span className="font-mono text-xs">{grouped.length} active</span></div>
+                                                <div className="flex items-center bg-slate-50 px-4 py-3"><h3 className="text-sm font-semibold uppercase tracking-[0.08em]">{type === "mobile_money" ? "Mobile money & wallets" : type === "bank" ? "Core commercial banking" : type === "cash" ? "Cash accounts" : "Other accounts"}</h3></div>
                                                 <div className="divide-y divide-slate-100">{grouped.map((account) => <div key={account.id} className={`workspace-row flex flex-wrap items-center justify-between gap-4 px-4 py-4 ${selectedAccountId === account.id ? "bg-violet-50/70" : ""}`}>
                                                     <button type="button" onClick={() => setSelectedAccountId(account.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                                                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-violet-50 text-violet-800">{type === "mobile_money" ? "M" : type === "bank" ? "B" : type === "cash" ? "C" : "A"}</span>
@@ -547,7 +547,6 @@ function AccountInspector({ account, balance }: { account: Account | null; balan
             <dl className="space-y-3 text-sm">
                 <div className="flex justify-between gap-3"><dt className="workspace-muted">Account type</dt><dd>{accountTypeLabel(account)}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="workspace-muted">Created</dt><dd className="font-mono text-xs">{new Date(account.created_at).toLocaleDateString()}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="workspace-muted">Account ID</dt><dd className="font-mono text-xs">{account.id.slice(0, 12)}</dd></div>
             </dl>
             {account.notes && <p className="workspace-muted border-t border-slate-200 pt-3 text-sm">{account.notes}</p>}
             <p className="workspace-muted border-t border-slate-200 pt-3 text-xs">Balances are calculated from the local posted ledger. Connection, yield, and historical balance data are not available for this account.</p>

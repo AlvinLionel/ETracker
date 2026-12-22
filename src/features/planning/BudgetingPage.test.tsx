@@ -27,7 +27,7 @@ describe("BudgetingPage", () => {
 
   it("shows actual spending against the copied monthly plan", async () => {
     render(<BudgetingPage />);
-    expect(await screen.findByRole("heading", { name: "Monthly plan worksheet" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "3. Review monthly plan and actuals" })).toBeInTheDocument();
     expect(screen.getByRole("table", { name: /Monthly financial plan with posted actuals/ })).toBeInTheDocument();
     expect(await screen.findByText("Food", { selector: "td" })).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: "Food actual against plan" })).toHaveAttribute("aria-valuenow", "32");
@@ -35,6 +35,16 @@ describe("BudgetingPage", () => {
     expect(screen.getAllByText(/170\.00/)).toHaveLength(2);
     expect(screen.getAllByText("Unallocated actual")).toHaveLength(2);
     expect(screen.getAllByText(/99\.99/)).toHaveLength(2);
+  });
+
+  it("presents template, monthly-plan, and review steps with matching shortcuts", async () => {
+    render(<BudgetingPage />);
+
+    expect(await screen.findByRole("heading", { name: "1. Create a reusable template" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "2. Create a monthly budget" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "3. Review monthly plan and actuals" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create or edit template" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create monthly plan" })).toBeInTheDocument();
   });
 
   it("saves the selected monthly plan as a CSV file", async () => {

@@ -50,6 +50,21 @@ describe("CategoriesPage", () => {
     expect(await screen.findByText("Medical reserve")).toBeInTheDocument();
   });
 
+  it("uses Other as a shortcut to name and classify a custom category", async () => {
+    render(<CategoriesPage />);
+    fireEvent.change(screen.getByLabelText("Category type"), { target: { value: "other" } });
+
+    const nameInput = screen.getByLabelText("Category name");
+    expect(nameInput).toHaveFocus();
+    expect(screen.getByLabelText("Classify this category as")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Classify this category as"), { target: { value: "income" } });
+    fireEvent.change(nameInput, { target: { value: "Consulting" } });
+    fireEvent.change(screen.getByLabelText("Identifying phrases"), { target: { value: "consulting" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("create_category", { name: "Consulting", categoryType: "income" }));
+  });
+
   it("edits the category rule name, type, and phrases together", async () => {
     invoke.mockImplementation((command: string, args?: { categoryType?: string; id?: string; categoryId?: string; categoryTypeRule?: string; categoryName?: string; matchTexts?: string[] }) => {
       if (command === "list_active_categories") return Promise.resolve([{ id: "food", name: "Food", category_type: "expense", is_system: false }].filter((category) => category.category_type === args?.categoryType));
@@ -84,7 +99,7 @@ describe("CategoriesPage", () => {
     expect(review).toHaveTextContent("2026-11-01 · Main");
     expect(review).toHaveTextContent("KES 12.50");
     fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel", categoryId: null }));
   });
 
   it("offers to update a matching existing category and add the suggested phrase", async () => {
@@ -97,9 +112,29 @@ describe("CategoriesPage", () => {
     });
     render(<CategoriesPage />);
     expect(await screen.findByText(/It will be added as an identifying phrase to Bundles/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Update Bundles & categorize matches" }));
-    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "bundle" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add phrase to Bundles" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "bundle", categoryId: "bundles" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Updated “Bundles” with “bundle”");
+  });
+
+  it("lets a suggested phrase be added to a different existing category", async () => {
+    invoke.mockImplementation((command: string, args?: { categoryType?: string; matchText?: string; categoryId?: string }) => {
+      if (command === "list_active_categories") return Promise.resolve(args?.categoryType === "expense" ? [
+        { id: "food", name: "Food", category_type: "expense", is_system: false },
+        { id: "travel", name: "Travel", category_type: "expense", is_system: false },
+      ] : []);
+      if (command === "list_import_category_rules") return Promise.resolve([]);
+      if (command === "list_import_category_suggestions") return Promise.resolve([{ category_name: "Green Valley Hotel", category_type: "expense", match_text: "green valley hotel", occurrence_count: 3 }]);
+      if (command === "apply_import_category_suggestion") return Promise.resolve({ category_name: "Travel", category_type: "expense", match_text: args?.matchText, updated_existing_category: true, categorized_transaction_count: 3 });
+      return Promise.resolve(undefined);
+    });
+    render(<CategoriesPage />);
+
+    const categorySelect = await screen.findByLabelText("Existing category for green valley hotel");
+    fireEvent.change(categorySelect, { target: { value: "travel" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add phrase to Travel" }));
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel", categoryId: "travel" }));
   });
 
   it("does not suggest an identifying phrase already assigned to a category", async () => {

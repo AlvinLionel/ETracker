@@ -26,6 +26,23 @@ pub struct AnalyticsCategory {
 }
 
 #[derive(Serialize)]
+pub struct AnalyticsCategoryTransaction {
+    pub transaction_id: String,
+    pub occurred_at: String,
+    pub description: Option<String>,
+    pub transaction_type: String,
+    pub amount_minor: i64,
+    pub currency_code: String,
+    pub account_name: String,
+}
+
+#[derive(Serialize)]
+pub struct AnalyticsCategoryTransactions {
+    pub items: Vec<AnalyticsCategoryTransaction>,
+    pub total: i64,
+}
+
+#[derive(Serialize)]
 pub struct AnalyticsAccount {
     pub account_id: String,
     pub name: String,
@@ -94,6 +111,67 @@ pub struct SqliteAnalyticsRepository<'a> {
 impl<'a> SqliteAnalyticsRepository<'a> {
     pub fn new(database: &'a Database) -> Self {
         Self { database }
+    }
+
+    pub fn category_transactions(
+        &self,
+        from: Option<&str>,
+        to: Option<&str>,
+        account_id: Option<&str>,
+        category_id: Option<&str>,
+        currency_code: Option<&str>,
+        offset: i64,
+        limit: i64,
+    ) -> Result<AnalyticsCategoryTransactions, String> {
+        let connection = self
+            .database
+            .connection()
+            .lock()
+            .map_err(|_| "Database is unavailable")?;
+        let filters = "t.status='posted' AND t.transaction_type IN ('income','expense') AND NOT EXISTS(SELECT 1 FROM financial_transactions r WHERE r.reversal_of_transaction_id=t.id AND r.status='posted') AND (?1 IS NULL OR date(t.occurred_at)>=date(?1)) AND (?2 IS NULL OR date(t.occurred_at)<=date(?2)) AND (?3 IS NULL OR e.account_id=?3) AND (?5 IS NULL OR t.currency_code=?5) AND ((?4 IS NULL AND NOT EXISTS(SELECT 1 FROM category_allocations unassigned WHERE unassigned.transaction_id=t.id)) OR ca.category_id IS NOT NULL)";
+        let count_sql = format!(
+            "SELECT COUNT(*) FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id LEFT JOIN category_allocations ca ON ca.transaction_id=t.id AND ca.category_id=?4 WHERE {filters}"
+        );
+        let total = connection
+            .query_row(
+                &count_sql,
+                params![from, to, account_id, category_id, currency_code],
+                |row| row.get(0),
+            )
+            .map_err(|error| error.to_string())?;
+        let rows_sql = format!(
+            "SELECT t.id,t.occurred_at,t.description,CASE WHEN EXISTS(SELECT 1 FROM refund_transactions rf WHERE rf.transaction_id=t.id) THEN 'refund' ELSE t.transaction_type END,COALESCE(ca.amount_minor,t.amount_minor),t.currency_code,a.name FROM financial_transactions t JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id LEFT JOIN category_allocations ca ON ca.transaction_id=t.id AND ca.category_id=?4 WHERE {filters} ORDER BY t.occurred_at DESC,t.id LIMIT ?6 OFFSET ?7"
+        );
+        let mut statement = connection
+            .prepare(&rows_sql)
+            .map_err(|error| error.to_string())?;
+        let items = statement
+            .query_map(
+                params![
+                    from,
+                    to,
+                    account_id,
+                    category_id,
+                    currency_code,
+                    limit,
+                    offset
+                ],
+                |row| {
+                    Ok(AnalyticsCategoryTransaction {
+                        transaction_id: row.get(0)?,
+                        occurred_at: row.get(1)?,
+                        description: row.get(2)?,
+                        transaction_type: row.get(3)?,
+                        amount_minor: row.get(4)?,
+                        currency_code: row.get(5)?,
+                        account_name: row.get(6)?,
+                    })
+                },
+            )
+            .map_err(|error| error.to_string())?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(|error| error.to_string())?;
+        Ok(AnalyticsCategoryTransactions { items, total })
     }
 
     pub fn summarize(
@@ -436,6 +514,24 @@ mod tests {
         );
         assert_eq!(filtered.category_breakdown.len(), 1);
         assert_eq!(filtered.category_breakdown[0].name, "Food");
+        let category_transactions = SqliteAnalyticsRepository::new(&db)
+            .category_transactions(
+                Some("2026-10-01"),
+                Some("2026-10-31"),
+                None,
+                Some("food"),
+                Some("KES"),
+                0,
+                50,
+            )
+            .unwrap();
+        assert_eq!(category_transactions.total, 3);
+        let split_transaction = category_transactions
+            .items
+            .iter()
+            .find(|item| item.transaction_id == "e-split")
+            .unwrap();
+        assert_eq!(split_transaction.amount_minor, 300);
         let account_filtered = SqliteAnalyticsRepository::new(&db)
             .summarize(None, None, Some("bank"), None, Some("KES"))
             .unwrap();
