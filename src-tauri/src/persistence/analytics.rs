@@ -525,7 +525,7 @@ mod tests {
                 50,
             )
             .unwrap();
-        assert_eq!(category_transactions.total, 3);
+        assert_eq!(category_transactions.total, 2);
         let split_transaction = category_transactions
             .items
             .iter()

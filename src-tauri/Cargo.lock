@@ -1396,7 +1396,7 @@ dependencies = [
 
 [[package]]
 name = "etracker"
-version = "0.2.4"
+version = "0.2.5"
 dependencies = [
  "aes-gcm",
  "android-native-keyring-store",
@@ -3849,6 +3849,7 @@ dependencies = [
  "rustls-platform-verifier",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-rustls",

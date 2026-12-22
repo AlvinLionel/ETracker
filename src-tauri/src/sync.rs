@@ -40,7 +40,7 @@ pub struct PairingInvite {
     pub pairing_secret: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncPeerPreview {
     pub protocol_version: u16,
     pub session_id: String,
@@ -207,7 +207,7 @@ struct EndpointState {
 struct ActiveHost {
     invite_json: String,
     expires: tokio::time::Instant,
-    handle: axum_server::Handle,
+    handle: axum_server::Handle<SocketAddr>,
 }
 
 #[derive(Clone, Default)]

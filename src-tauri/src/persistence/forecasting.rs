@@ -750,8 +750,8 @@ mod tests {
             c.execute("INSERT INTO accounts(id,name,account_type,currency_code) VALUES ('usd','Dollars','cash','USD')", []).unwrap();
             c.execute("INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type) VALUES ('usd-income','income',99999,'USD','2026-08-10T10:00:00Z','manual')", []).unwrap();
             c.execute("INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES ('entry-usd','usd-income','usd',99999)", []).unwrap();
-            c.execute("INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type,status) VALUES ('draft','income',77777,'KES','2026-08-11T10:00:00Z','manual','draft')", []).unwrap();
-            c.execute("INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES ('entry-draft','draft','cash',77777)", []).unwrap();
+            c.execute("INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,source_type,status,voided_at) VALUES ('voided','income',77777,'KES','2026-08-11T10:00:00Z','manual','voided',CURRENT_TIMESTAMP)", []).unwrap();
+            c.execute("INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES ('entry-voided','voided','cash',77777)", []).unwrap();
         }
         let repo = SqliteForecastRepository::new(&db);
         repo.generate_as_of(
