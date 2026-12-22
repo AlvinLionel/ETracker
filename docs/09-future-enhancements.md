@@ -93,3 +93,21 @@ The current application can be accessed by anyone with the user's machine. The a
 
 #### Constraint
 Implement only after the major development and testing phase is complete so as to prevent an extra step on every opening of the app.
+
+### F006 - Auto-detect the user's OS from the website and highlight the appropriate download type
+
+**Status** Proposed
+
+**Priority** Low
+
+#### Opportunity
+
+The website automatically detects the OS the user is currently on and suggests the appropriate download type
+
+#### Concept
+
+The current system leaves the user to select the OS they want to install the application on, for linux users, they might not know whether .deb works for them or AppImage and end up downloading the wrong one.
+
+#### Constaint
+
+Not a necessary implementation.

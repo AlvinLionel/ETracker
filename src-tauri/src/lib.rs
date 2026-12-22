@@ -30,6 +30,10 @@ pub fn run() {
             commands::reset::reset_all_data,
             commands::diagnostics::get_diagnostic_report,
             commands::sync::get_sync_inventory,
+            commands::sync::start_sync_host,
+            commands::sync::get_sync_host_status,
+            commands::sync::stop_sync_host,
+            commands::sync::join_sync_session,
             commands::forecasting::generate_forecast,
             commands::forecasting::list_forecasts,
             commands::forecasting::evaluate_forecast,
@@ -165,6 +169,7 @@ pub fn run() {
                 .generate_scheduled_if_due();
 
             app.manage(database);
+            app.manage(crate::sync::SyncHost::default());
             Ok(())
         })
         .run(tauri::generate_context!())
