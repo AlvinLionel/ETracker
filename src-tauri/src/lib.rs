@@ -56,6 +56,8 @@ pub fn run() {
             commands::imports::create_import_batch,
             commands::imports::list_import_category_rules,
             commands::imports::list_import_category_suggestions,
+            commands::imports::list_import_transfer_candidates,
+            commands::imports::confirm_import_transfer_match,
             commands::imports::list_import_category_suggestion_transactions,
             commands::imports::apply_import_category_suggestion,
             commands::imports::save_import_category_rule,

@@ -479,6 +479,8 @@ Proposed fields:
 
 The exact extraction metadata may be expanded to support different file formats.
 
+Migration `0025_imported_transfer_matches.sql` records confirmed cross-account transfer pairs in `imported_transfer_matches`, linking the original expense and income statement records to one canonical transfer transaction. Suggestions require equal amounts and currencies, different active accounts, and dates within three days; confirmation voids both original ledger transactions with audit entries and creates balanced entries for the transfer. The source records remain intact for provenance.
+
 ### 7.4 Import Logs
 
 **Proposed table:** `import_logs`

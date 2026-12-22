@@ -261,6 +261,31 @@ pub fn list_import_category_suggestions(
         .map_err(|_| "Category suggestions could not be loaded.".into())
 }
 #[tauri::command]
+pub fn list_import_transfer_candidates(
+    state: State<'_, Database>,
+) -> Result<Vec<crate::application::imports::ImportTransferCandidate>, String> {
+    ImportService::new(SqliteImportRepository::new(state.inner()))
+        .list_transfer_candidates()
+        .map_err(|_| "Potential transfer matches could not be loaded.".into())
+}
+#[tauri::command]
+pub fn confirm_import_transfer_match(
+    state: State<'_, Database>,
+    expense_record_id: String,
+    income_record_id: String,
+) -> Result<(), String> {
+    ImportService::new(SqliteImportRepository::new(state.inner()))
+        .confirm_transfer_match(&expense_record_id, &income_record_id)
+        .map_err(|error| match error {
+            ImportError::InvalidBatch => {
+                "This transfer candidate is no longer valid. Refresh matches and review again."
+                    .into()
+            }
+            _ => "The transfer match could not be applied. No transaction changes were committed."
+                .into(),
+        })
+}
+#[tauri::command]
 pub fn list_import_category_suggestion_transactions(
     state: State<'_, Database>,
     category_type: String,

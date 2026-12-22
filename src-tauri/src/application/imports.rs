@@ -92,6 +92,21 @@ pub struct AppliedImportCategorySuggestion {
     pub updated_existing_category: bool,
     pub categorized_transaction_count: usize,
 }
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct ImportTransferCandidate {
+    pub expense_record_id: String,
+    pub income_record_id: String,
+    pub from_account_id: String,
+    pub from_account_name: String,
+    pub to_account_id: String,
+    pub to_account_name: String,
+    pub expense_date: String,
+    pub income_date: String,
+    pub expense_description: String,
+    pub income_description: String,
+    pub amount_minor: i64,
+    pub currency_code: String,
+}
 #[derive(Debug)]
 pub enum ImportError {
     Database(String),
@@ -116,6 +131,12 @@ pub trait ImportRepository {
         category_type: &str,
         match_text: &str,
     ) -> Result<AppliedImportCategorySuggestion, ImportError>;
+    fn list_transfer_candidates(&self) -> Result<Vec<ImportTransferCandidate>, ImportError>;
+    fn confirm_transfer_match(
+        &self,
+        expense_record_id: &str,
+        income_record_id: &str,
+    ) -> Result<(), ImportError>;
     fn correct_record(
         &self,
         record_id: &str,
@@ -197,6 +218,23 @@ impl<R: ImportRepository> ImportService<R> {
         }
         self.repository
             .apply_category_suggestion(category_type, match_text)
+    }
+    pub fn list_transfer_candidates(&self) -> Result<Vec<ImportTransferCandidate>, ImportError> {
+        self.repository.list_transfer_candidates()
+    }
+    pub fn confirm_transfer_match(
+        &self,
+        expense_record_id: &str,
+        income_record_id: &str,
+    ) -> Result<(), ImportError> {
+        if expense_record_id.trim().is_empty()
+            || income_record_id.trim().is_empty()
+            || expense_record_id == income_record_id
+        {
+            return Err(ImportError::InvalidBatch);
+        }
+        self.repository
+            .confirm_transfer_match(expense_record_id, income_record_id)
     }
     pub fn correct_record(
         &self,

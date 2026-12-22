@@ -2,8 +2,8 @@ use crate::{
     application::imports::{
         AppliedImportCategorySuggestion, CsvImportMapping, ImportCategorySuggestion,
         ImportCategorySuggestionTransaction, ImportError, ImportReconciliation, ImportRepository,
-        MAX_SOURCE_FILE_BYTES, MAX_WORKBOOK_EXPANDED_BYTES, NewImportBatch,
-        StagedCategoryAllocation, detect_csv_delimiter,
+        ImportTransferCandidate, MAX_SOURCE_FILE_BYTES, MAX_WORKBOOK_EXPANDED_BYTES,
+        NewImportBatch, StagedCategoryAllocation, detect_csv_delimiter,
     },
     infrastructure::database::Database,
 };
@@ -222,6 +222,38 @@ struct UncategorizedImportedTransaction {
     currency_code: String,
 }
 
+const IMPORT_TRANSFER_CANDIDATES_SQL: &str = "SELECT expense.id,income.id,expense_entry.account_id,expense_account.name,income_entry.account_id,income_account.name,date(expense.normalized_date),date(income.normalized_date),COALESCE(NULLIF(trim(expense_transaction.description),''),expense.normalized_description,''),COALESCE(NULLIF(trim(income_transaction.description),''),income.normalized_description,''),expense.normalized_amount_minor,expense.currency_code FROM imported_records expense JOIN import_batches expense_batch ON expense_batch.id=expense.batch_id AND expense_batch.status='finalized' JOIN financial_transactions expense_transaction ON expense_transaction.id=expense.linked_transaction_id AND expense_transaction.status='posted' AND expense_transaction.source_type='import' AND expense_transaction.transaction_type='expense' JOIN account_entries expense_entry ON expense_entry.transaction_id=expense_transaction.id AND expense_entry.amount_minor=-expense_transaction.amount_minor JOIN accounts expense_account ON expense_account.id=expense_entry.account_id JOIN imported_records income ON income.transaction_type='income' AND income.normalized_amount_minor=expense.normalized_amount_minor AND income.currency_code=expense.currency_code JOIN import_batches income_batch ON income_batch.id=income.batch_id AND income_batch.status='finalized' JOIN financial_transactions income_transaction ON income_transaction.id=income.linked_transaction_id AND income_transaction.status='posted' AND income_transaction.source_type='import' AND income_transaction.transaction_type='income' JOIN account_entries income_entry ON income_entry.transaction_id=income_transaction.id AND income_entry.amount_minor=income_transaction.amount_minor JOIN accounts income_account ON income_account.id=income_entry.account_id WHERE expense.transaction_type='expense' AND expense.validation_status='valid' AND income.validation_status='valid' AND expense_transaction.amount_minor=expense.normalized_amount_minor AND income_transaction.amount_minor=income.normalized_amount_minor AND expense_entry.account_id<>income_entry.account_id AND expense_account.archived_at IS NULL AND income_account.archived_at IS NULL AND expense_transaction.currency_code=income_transaction.currency_code AND expense.currency_code=expense_transaction.currency_code AND date(expense.normalized_date) IS NOT NULL AND date(income.normalized_date) IS NOT NULL AND ABS(julianday(date(expense.normalized_date))-julianday(date(income.normalized_date)))<=3 AND NOT EXISTS(SELECT 1 FROM financial_transactions reversal WHERE reversal.reversal_of_transaction_id=expense_transaction.id AND reversal.status='posted') AND NOT EXISTS(SELECT 1 FROM financial_transactions reversal WHERE reversal.reversal_of_transaction_id=income_transaction.id AND reversal.status='posted') AND (?1 IS NULL OR expense.id=?1) AND (?2 IS NULL OR income.id=?2) AND NOT EXISTS(SELECT 1 FROM imported_transfer_matches existing_match WHERE existing_match.expense_record_id IN (expense.id,income.id) OR existing_match.income_record_id IN (expense.id,income.id)) ORDER BY ABS(julianday(date(expense.normalized_date))-julianday(date(income.normalized_date))),date(expense.normalized_date),expense.id,income.id";
+
+fn list_import_transfer_candidates(
+    connection: &Connection,
+    expense_record_id: Option<&str>,
+    income_record_id: Option<&str>,
+) -> Result<Vec<ImportTransferCandidate>, ImportError> {
+    let mut statement = connection
+        .prepare(IMPORT_TRANSFER_CANDIDATES_SQL)
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+    statement
+        .query_map(params![expense_record_id, income_record_id], |row| {
+            Ok(ImportTransferCandidate {
+                expense_record_id: row.get(0)?,
+                income_record_id: row.get(1)?,
+                from_account_id: row.get(2)?,
+                from_account_name: row.get(3)?,
+                to_account_id: row.get(4)?,
+                to_account_name: row.get(5)?,
+                expense_date: row.get(6)?,
+                income_date: row.get(7)?,
+                expense_description: row.get(8)?,
+                income_description: row.get(9)?,
+                amount_minor: row.get(10)?,
+                currency_code: row.get(11)?,
+            })
+        })
+        .map_err(|error| ImportError::Database(error.to_string()))?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .map_err(|error| ImportError::Database(error.to_string()))
+}
+
 fn active_import_category_rules(
     connection: &Connection,
 ) -> Result<Vec<(String, String, String)>, ImportError> {
@@ -242,7 +274,7 @@ fn unallocated_imported_transactions(
 ) -> Result<Vec<UncategorizedImportedTransaction>, ImportError> {
     let mut statement = connection
         .prepare(
-            "SELECT r.id,t.id,r.batch_id,r.transaction_type,COALESCE(NULLIF(trim(t.description),''),r.normalized_description),t.amount_minor,t.occurred_at,a.name,t.currency_code FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(NULLIF(t.description,''),r.normalized_description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations ira WHERE ira.imported_record_id=r.id) ORDER BY r.created_at,r.id",
+            "SELECT r.id,t.id,r.batch_id,r.transaction_type,COALESCE(NULLIF(trim(t.description),''),r.normalized_description),t.amount_minor,t.occurred_at,a.name,t.currency_code FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(NULLIF(trim(t.description),''),r.normalized_description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations ira WHERE ira.imported_record_id=r.id) ORDER BY r.created_at,r.id",
         )
         .map_err(|error| ImportError::Database(error.to_string()))?;
     statement
@@ -999,6 +1031,163 @@ impl ImportRepository for SqliteImportRepository<'_> {
         })
     }
 
+    fn list_transfer_candidates(&self) -> Result<Vec<ImportTransferCandidate>, ImportError> {
+        let connection = self
+            .database
+            .connection()
+            .lock()
+            .map_err(|_| ImportError::ConnectionPoisoned)?;
+        list_import_transfer_candidates(&connection, None, None)
+    }
+
+    fn confirm_transfer_match(
+        &self,
+        expense_record_id: &str,
+        income_record_id: &str,
+    ) -> Result<(), ImportError> {
+        let mut connection = self
+            .database
+            .connection()
+            .lock()
+            .map_err(|_| ImportError::ConnectionPoisoned)?;
+        let tx = connection
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        let mut candidates =
+            list_import_transfer_candidates(&tx, Some(expense_record_id), Some(income_record_id))?;
+        let candidate = candidates.pop().ok_or(ImportError::InvalidBatch)?;
+        if !candidates.is_empty() {
+            return Err(ImportError::InvalidBatch);
+        }
+
+        let (expense_transaction_id, expense_batch_id, occurred_at): (String, String, String) = tx
+            .query_row(
+                "SELECT t.id,r.batch_id,t.occurred_at FROM imported_records r JOIN financial_transactions t ON t.id=r.linked_transaction_id WHERE r.id=?1 AND t.status='posted'",
+                [&candidate.expense_record_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()
+            .map_err(|error| ImportError::Database(error.to_string()))?
+            .ok_or(ImportError::InvalidBatch)?;
+        let (income_transaction_id, income_batch_id): (String, String) = tx
+            .query_row(
+                "SELECT t.id,r.batch_id FROM imported_records r JOIN financial_transactions t ON t.id=r.linked_transaction_id WHERE r.id=?1 AND t.status='posted'",
+                [&candidate.income_record_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()
+            .map_err(|error| ImportError::Database(error.to_string()))?
+            .ok_or(ImportError::InvalidBatch)?;
+
+        let expense_changed = tx
+            .execute(
+                "UPDATE financial_transactions SET status='voided',voided_at=CURRENT_TIMESTAMP,void_reason='Matched as an inter-account transfer',updated_at=CURRENT_TIMESTAMP WHERE id=?1 AND status='posted' AND source_type='import' AND transaction_type='expense'",
+                [&expense_transaction_id],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        let income_changed = tx
+            .execute(
+                "UPDATE financial_transactions SET status='voided',voided_at=CURRENT_TIMESTAMP,void_reason='Matched as an inter-account transfer',updated_at=CURRENT_TIMESTAMP WHERE id=?1 AND status='posted' AND source_type='import' AND transaction_type='income'",
+                [&income_transaction_id],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        if expense_changed != 1 || income_changed != 1 {
+            return Err(ImportError::InvalidBatch);
+        }
+
+        tx.execute(
+            "INSERT INTO transaction_audit_log(id,transaction_id,action,reason) VALUES (?1,?2,'voided','Matched as an inter-account transfer')",
+            params![Uuid::new_v4().to_string(), expense_transaction_id],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+        tx.execute(
+            "INSERT INTO transaction_audit_log(id,transaction_id,action,reason) VALUES (?1,?2,'voided','Matched as an inter-account transfer')",
+            params![Uuid::new_v4().to_string(), income_transaction_id],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+
+        let transfer_transaction_id = Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO financial_transactions(id,transaction_type,amount_minor,currency_code,occurred_at,description,source_type) VALUES (?1,'transfer',?2,?3,?4,?5,'import')",
+            params![
+                transfer_transaction_id,
+                candidate.amount_minor,
+                candidate.currency_code,
+                occurred_at,
+                format!(
+                    "Statement transfer: {} to {}",
+                    candidate.from_account_name, candidate.to_account_name
+                )
+            ],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+        tx.execute(
+            "INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES (?1,?2,?3,?4)",
+            params![
+                Uuid::new_v4().to_string(),
+                transfer_transaction_id,
+                candidate.from_account_id,
+                -candidate.amount_minor
+            ],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+        tx.execute(
+            "INSERT INTO account_entries(id,transaction_id,account_id,amount_minor) VALUES (?1,?2,?3,?4)",
+            params![
+                Uuid::new_v4().to_string(),
+                transfer_transaction_id,
+                candidate.to_account_id,
+                candidate.amount_minor
+            ],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+
+        let match_id = Uuid::new_v4().to_string();
+        tx.execute(
+            "INSERT INTO imported_transfer_matches(id,expense_record_id,income_record_id,transfer_transaction_id) VALUES (?1,?2,?3,?4)",
+            params![
+                match_id,
+                candidate.expense_record_id,
+                candidate.income_record_id,
+                transfer_transaction_id
+            ],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+        tx.execute(
+            "INSERT INTO transaction_audit_log(id,transaction_id,action,new_values) VALUES (?1,?2,'created',?3)",
+            params![
+                Uuid::new_v4().to_string(),
+                transfer_transaction_id,
+                serde_json::json!({
+                    "source": "matched_import_transfer",
+                    "expense_record_id": candidate.expense_record_id,
+                    "income_record_id": candidate.income_record_id,
+                    "from_account_id": candidate.from_account_id,
+                    "to_account_id": candidate.to_account_id
+                })
+                .to_string()
+            ],
+        )
+        .map_err(|error| ImportError::Database(error.to_string()))?;
+        for batch_id in [&expense_batch_id, &income_batch_id] {
+            tx.execute(
+                "INSERT INTO import_logs(id,batch_id,stage,severity,message) VALUES (?1,?2,'transfer_match','INFO',?3)",
+                params![
+                    Uuid::new_v4().to_string(),
+                    batch_id,
+                    format!(
+                        "Confirmed an inter-account transfer between {} and {}",
+                        candidate.from_account_name, candidate.to_account_name
+                    )
+                ],
+            )
+            .map_err(|error| ImportError::Database(error.to_string()))?;
+        }
+
+        tx.commit()
+            .map_err(|error| ImportError::Database(error.to_string()))
+    }
+
     fn create_batch(&self, batch: &NewImportBatch) -> Result<String, ImportError> {
         let mut connection = self
             .database
@@ -1711,6 +1900,7 @@ pub struct StagedImportRecord {
     pub validation_status: String,
     pub duplicate_status: String,
     pub review_status: String,
+    pub matched_transfer: bool,
     pub allocations: Vec<StagedCategoryAllocation>,
 }
 #[derive(serde::Serialize)]
@@ -2015,7 +2205,7 @@ impl SqliteImportRepository<'_> {
             .map_err(|_| ImportError::ConnectionPoisoned)?;
         refresh_source_retention(&c, batch_id)?;
         refresh_duplicate_statuses(&c, batch_id)?;
-        let mut s=c.prepare("SELECT id,source_row_reference,original_date,normalized_date,original_description,normalized_description,original_amount,normalized_amount_minor,transaction_type,validation_status,duplicate_status,review_status FROM imported_records WHERE batch_id=?1 ORDER BY CAST(source_row_reference AS INTEGER)").map_err(|e|ImportError::Database(e.to_string()))?;
+        let mut s=c.prepare("SELECT r.id,r.source_row_reference,r.original_date,r.normalized_date,r.original_description,r.normalized_description,r.original_amount,r.normalized_amount_minor,r.transaction_type,r.validation_status,r.duplicate_status,r.review_status,EXISTS(SELECT 1 FROM imported_transfer_matches m WHERE m.expense_record_id=r.id OR m.income_record_id=r.id) FROM imported_records r WHERE r.batch_id=?1 ORDER BY CAST(r.source_row_reference AS INTEGER)").map_err(|e|ImportError::Database(e.to_string()))?;
         let mut records = s
             .query_map([batch_id], |r| {
                 Ok(StagedImportRecord {
@@ -2031,6 +2221,7 @@ impl SqliteImportRepository<'_> {
                     validation_status: r.get(9)?,
                     duplicate_status: r.get(10)?,
                     review_status: r.get(11)?,
+                    matched_transfer: r.get(12)?,
                     allocations: Vec::new(),
                 })
             })
@@ -3063,6 +3254,10 @@ mod tests {
             ("transport".into(), "expense".into(), "bus".into()),
             ("mobile".into(), "expense".into(), "mpesa".into()),
         ];
+        let ambiguous_rules = vec![
+            ("housing".into(), "expense".into(), "monthly rent".into()),
+            ("services".into(), "expense".into(), "rent monthly".into()),
+        ];
 
         assert_eq!(
             best_import_category_rule(&rules, "M-PESA Airtime", "expense"),
@@ -3070,6 +3265,14 @@ mod tests {
         );
         assert_eq!(
             best_import_category_rule(&rules, "Business travel", "expense"),
+            None
+        );
+        assert_eq!(
+            best_import_category_rule(
+                &ambiguous_rules,
+                "Monthly rent payment rent monthly",
+                "expense"
+            ),
             None
         );
     }
@@ -3486,6 +3689,43 @@ mod tests {
         repo.stage_csv(batch, "d,memo,a\n2026-11-05,Groceries,12.50\n", &mapping)
             .unwrap();
         repo.list_records(batch).unwrap().remove(0).id
+    }
+
+    fn finalized_statement_transaction(
+        repository: &SqliteImportRepository<'_>,
+        account_id: &str,
+        source_file_name: &str,
+        date: &str,
+        description: &str,
+        amount: &str,
+        transaction_type: &str,
+    ) -> String {
+        let batch = repository
+            .create_batch(&NewImportBatch {
+                account_id: account_id.into(),
+                source_file_name: source_file_name.into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: source_file_name.as_bytes().to_vec(),
+            })
+            .unwrap();
+        repository
+            .stage_csv(
+                &batch,
+                &format!("date,memo,amount\n{date},{description},{amount}\n"),
+                &CsvImportMapping {
+                    date_column: "date".into(),
+                    description_column: Some("memo".into()),
+                    amount_column: "amount".into(),
+                    positive_amount_type: transaction_type.into(),
+                    date_format: "iso_date".into(),
+                },
+            )
+            .unwrap();
+        let record_id = repository.list_records(&batch).unwrap().remove(0).id;
+        repository.review_record(&record_id, true).unwrap();
+        repository.finalize(&batch).unwrap();
+        record_id
     }
 
     #[test]
@@ -4328,6 +4568,113 @@ mod tests {
             )
             .unwrap();
         assert_eq!(allocation_count, 1);
+    }
+
+    #[test]
+    fn confirms_cross_account_statement_transfer_without_changing_balances() {
+        let db = db();
+        account(&db);
+        db.connection()
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO accounts(id,name,account_type) VALUES ('b','Mobile wallet','mobile_money')",
+                [],
+            )
+            .unwrap();
+        let repository = SqliteImportRepository::new(&db);
+        let expense_record_id = finalized_statement_transaction(
+            &repository,
+            "a",
+            "bank.csv",
+            "2026-11-05",
+            "Transfer to mobile wallet",
+            "25.00",
+            "expense",
+        );
+        let income_record_id = finalized_statement_transaction(
+            &repository,
+            "b",
+            "wallet.csv",
+            "2026-11-07",
+            "Funds received",
+            "25.00",
+            "income",
+        );
+        let candidates = repository.list_transfer_candidates().unwrap();
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0].expense_record_id, expense_record_id);
+        assert_eq!(candidates[0].income_record_id, income_record_id);
+        assert_eq!(candidates[0].from_account_name, "Main");
+        assert_eq!(candidates[0].to_account_name, "Mobile wallet");
+        assert_eq!(candidates[0].amount_minor, 2_500);
+
+        let balance_before = {
+            let connection = db.connection();
+            let connection = connection.lock().unwrap();
+            connection
+                .query_row(
+                    "SELECT SUM(CASE WHEN e.account_id='a' THEN e.amount_minor ELSE 0 END),SUM(CASE WHEN e.account_id='b' THEN e.amount_minor ELSE 0 END) FROM account_entries e JOIN financial_transactions t ON t.id=e.transaction_id WHERE t.status='posted'",
+                    [],
+                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+                )
+                .unwrap()
+        };
+        repository
+            .confirm_transfer_match(&expense_record_id, &income_record_id)
+            .unwrap();
+        assert!(
+            repository
+                .confirm_transfer_match(&expense_record_id, &income_record_id)
+                .is_err()
+        );
+
+        let connection = db.connection();
+        let connection = connection.lock().unwrap();
+        let balance_after = connection
+            .query_row(
+                "SELECT SUM(CASE WHEN e.account_id='a' THEN e.amount_minor ELSE 0 END),SUM(CASE WHEN e.account_id='b' THEN e.amount_minor ELSE 0 END) FROM account_entries e JOIN financial_transactions t ON t.id=e.transaction_id WHERE t.status='posted'",
+                [],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+            )
+            .unwrap();
+        assert_eq!(balance_after, balance_before);
+        let (transfer_count, entry_count): (i64, i64) = connection
+            .query_row(
+                "SELECT COUNT(*),(SELECT COUNT(*) FROM account_entries WHERE transaction_id=matches.transfer_transaction_id) FROM imported_transfer_matches matches JOIN financial_transactions t ON t.id=matches.transfer_transaction_id WHERE t.transaction_type='transfer' AND matches.expense_record_id=?1 AND matches.income_record_id=?2",
+                rusqlite::params![expense_record_id, income_record_id],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!((transfer_count, entry_count), (1, 2));
+        let voided_originals: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM financial_transactions WHERE source_type='import' AND status='voided' AND transaction_type IN ('income','expense')",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(voided_originals, 2);
+        drop(connection);
+
+        let expense_batch_id: String = db
+            .connection()
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT batch_id FROM imported_records WHERE id=?1",
+                [&expense_record_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let expense_records = repository.list_records(&expense_batch_id).unwrap();
+        assert!(
+            expense_records
+                .iter()
+                .find(|record| record.id == expense_record_id)
+                .unwrap()
+                .matched_transfer
+        );
     }
 
     #[test]

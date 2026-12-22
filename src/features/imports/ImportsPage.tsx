@@ -41,6 +41,23 @@ function isOutgoingHeader(header: string): boolean {
 function normalizeCategoryMatchText(value: string): string {
   return value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
 }
+function categoryMatchScore(description: string, term: string): [number, number] | null {
+  if (!term) return null;
+  const compactTerm = term.replace(/\s/g, "");
+  const termLength = Array.from(compactTerm).length;
+  if (` ${description} `.includes(` ${term} `)) return [termLength, 1];
+  const words = description.split(/\s+/).filter(Boolean);
+  for (let start = 0; start < words.length; start += 1) {
+    let compactMatch = "";
+    for (let end = start; end < words.length; end += 1) {
+      compactMatch += words[end];
+      const length = Array.from(compactMatch).length;
+      if (length === termLength && compactMatch === compactTerm) return [termLength, 0];
+      if (length >= termLength) break;
+    }
+  }
+  return null;
+}
 function positiveAmountType(header: string): "income" | "expense" {
   return isOutgoingHeader(header) ? "expense" : "income";
 }
@@ -93,11 +110,12 @@ function detectHeader(headers: string[], pattern: RegExp, fallback = 0): string 
 
 type Batch = { id:string; account_id:string; source_file_name:string; source_format:string; status:string; reconciliation_status:string; created_at:string; revision_of_batch_id:string|null };
 type RevisionChange = { id:string; change_type:string; resolution:string|null; original_record_id:string|null; original_date:string|null; original_source_row_reference:string|null; original_amount_minor:number|null; original_type:string|null; original_description:string|null; revised_record_id:string|null; revised_date:string|null; revised_source_row_reference:string|null; revised_amount_minor:number|null; revised_type:string|null; revised_description:string|null; manual_conflict:boolean };
-type StagedRecord = { id:string; source_row_reference:string; original_date:string|null; normalized_date:string|null; original_description:string|null; normalized_description:string|null; original_amount:string|null; normalized_amount_minor:number|null; transaction_type:string|null; validation_status:string; duplicate_status:string; review_status:string; allocations:{category_id:string;amount_minor:number}[] };
+type StagedRecord = { id:string; source_row_reference:string; original_date:string|null; normalized_date:string|null; original_description:string|null; normalized_description:string|null; original_amount:string|null; normalized_amount_minor:number|null; transaction_type:string|null; validation_status:string; duplicate_status:string; review_status:string; matched_transfer:boolean; allocations:{category_id:string;amount_minor:number}[] };
 const isEligibleImportRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&["unmatched","confirmed_new"].includes(row.duplicate_status)&&row.review_status!=="skipped";
 type ImportLog = { id:string; timestamp:string; stage:string; severity:string; message:string; record_id:string|null; corrective_action:string|null };
 type ImportReconciliation = { opening_balance_minor:number|null; closing_balance_minor:number|null; expected_closing_balance_minor:number|null; difference_minor:number|null; outcome:"reconciled"|"discrepancy"|"unavailable"; explanation:string };
 type ImportCategoryRule = { category_id:string; category_name:string; category_type:"income"|"expense"; match_text:string };
+type ImportTransferCandidate = { expense_record_id:string; income_record_id:string; from_account_id:string; from_account_name:string; to_account_id:string; to_account_name:string; expense_date:string; income_date:string; expense_description:string; income_description:string; amount_minor:number; currency_code:string };
 type PendingFinalization = { batchId:string; isRevision:boolean; ready:number; possibleDuplicates:number; needsReview:number; skipped:number };
 const isAlreadyImportedRecord=(row:StagedRecord)=>row.validation_status==="valid"&&Boolean(row.transaction_type)&&row.duplicate_status==="high_confidence";
 const isEntirelyPreviouslyImported=(rows:StagedRecord[])=>rows.length>0&&rows.every(isAlreadyImportedRecord);
@@ -128,6 +146,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   const [selectedBatch,setSelectedBatch]=useState(""); const [records,setRecords]=useState<StagedRecord[]>([]); const [selectedRecord,setSelectedRecord]=useState<StagedRecord|null>(null);
   const [reconciliation,setReconciliation]=useState<ImportReconciliation|null>(null); const [openingBalance,setOpeningBalance]=useState(""); const [closingBalance,setClosingBalance]=useState(""); const [isReconciling,setIsReconciling]=useState(false);
   const [pendingFinalization,setPendingFinalization]=useState<PendingFinalization|null>(null); const [isFinalizing,setIsFinalizing]=useState(false);
+  const [transferCandidates,setTransferCandidates]=useState<ImportTransferCandidate[]>([]); const [isLoadingTransfers,setIsLoadingTransfers]=useState(false); const [confirmingTransferKey,setConfirmingTransferKey]=useState<string|null>(null);
   const [logs,setLogs]=useState<ImportLog[]>([]); const [workspaceTab,setWorkspaceTab]=useState<"records"|"logs"|"categories">("records");
   const [categories,setCategories]=useState<Category[]>([]); const [categoryRules,setCategoryRules]=useState<ImportCategoryRule[]>([]);
   const [newCategoryName,setNewCategoryName]=useState(""); const [newCategoryType,setNewCategoryType]=useState<"income"|"expense"|"emergency">("expense"); const [newCategoryPhrases,setNewCategoryPhrases]=useState(""); const [newCategoryBusy,setNewCategoryBusy]=useState(false); const [newCategoryError,setNewCategoryError]=useState(""); const [newCategoryMessage,setNewCategoryMessage]=useState("");
@@ -136,6 +155,12 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     if(selectedRecord)document.getElementById("import-record-editor")?.scrollIntoView?.({block:"center"});
   },[selectedRecord]);
   async function refresh(){setBatches(await invoke<Batch[]>("list_import_batches"));}
+  async function refreshTransferCandidates(){
+    setIsLoadingTransfers(true);
+    try{setTransferCandidates(await invoke<ImportTransferCandidate[]>("list_import_transfer_candidates"));}
+    catch{setError("Potential transfer matches could not be loaded.");}
+    finally{setIsLoadingTransfers(false);}
+  }
   function applySpreadsheetHeaders(columns: string[]) {
     setHeaders(columns);
     setSpreadsheetKind(classifySpreadsheet(columns));
@@ -166,10 +191,34 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     }catch(e){setError(typeof e==="string"?e:"The source file could not be saved.");}
   }
   async function viewRecords(id:string){setSelectedBatch(id);setWorkspaceTab("records");setRecords([]);setReconciliation(null);setOpeningBalance("");setClosingBalance("");try{const batch=batches.find(item=>item.id===id);const [staged,activity,changes,currentReconciliation]=await Promise.all([invoke<StagedRecord[]>("list_staged_import_records",{batchId:id}),invoke<ImportLog[]>("list_import_logs",{batchId:id}),batch?.revision_of_batch_id?invoke<RevisionChange[]>("list_import_revision_changes",{batchId:id}):Promise.resolve(batch?[]:null),invoke<ImportReconciliation>("get_import_reconciliation",{batchId:id})]);setRecords(staged);setLogs(activity);setReconciliation(currentReconciliation);setOpeningBalance(currentReconciliation.opening_balance_minor===null?"":(currentReconciliation.opening_balance_minor/100).toFixed(2));setClosingBalance(currentReconciliation.closing_balance_minor===null?"":(currentReconciliation.closing_balance_minor/100).toFixed(2));if(changes!==null)setRevisionChanges(changes);}catch{setError("Import workspace could not be loaded.");}}
+  async function refreshSelectedRecordData(){
+    if(!selectedBatch)return;
+    const [staged,activity]=await Promise.all([
+      invoke<StagedRecord[]>("list_staged_import_records",{batchId:selectedBatch}),
+      invoke<ImportLog[]>("list_import_logs",{batchId:selectedBatch}),
+    ]);
+    setRecords(staged);setLogs(activity);
+  }
   async function viewLogs(id:string){await viewRecords(id);setWorkspaceTab("logs");}
   useEffect(()=>{if(initialBatchId&&batches.some(batch=>batch.id===initialBatchId)&&selectedBatch!==initialBatchId){void viewRecords(initialBatchId);onInitialBatchOpened?.();}},[initialBatchId,batches,selectedBatch]);
   async function refreshCategoryRules(){setCategoryRules(await invoke<ImportCategoryRule[]>("list_import_category_rules"));}
-  useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense])).catch(()=>setError("Categories could not be loaded."));refreshCategoryRules().catch(()=>setError("Import category rules could not be loaded."));refresh().catch(()=>setError("Import batches could not be loaded."));},[]);
+  async function confirmTransfer(candidate:ImportTransferCandidate){
+    const key=`${candidate.expense_record_id}:${candidate.income_record_id}`;
+    let accepted:boolean;
+    try{
+      accepted=await confirmAction(`Match the outgoing transaction from ${candidate.from_account_name} on ${candidate.expense_date} (“${candidate.expense_description||"No description"}”) with the incoming transaction to ${candidate.to_account_name} on ${candidate.income_date} (“${candidate.income_description||"No description"}”) for ${formatMinor(candidate.amount_minor,candidate.currency_code)}? The two imported transactions will be voided and replaced by one transfer.`);
+    }catch{setError("Transfer confirmation could not be opened. No transactions were changed.");return;}
+    if(!accepted)return;
+    setConfirmingTransferKey(key);setError("");setMessage("");
+    try{
+      await invoke("confirm_import_transfer_match",{expenseRecordId:candidate.expense_record_id,incomeRecordId:candidate.income_record_id});
+    }catch(reason){setError(typeof reason==="string"?reason:"The transfer match could not be applied. No transaction changes were committed.");setConfirmingTransferKey(null);return;}
+    setMessage(`Matched ${formatMinor(candidate.amount_minor,candidate.currency_code)} as a transfer from ${candidate.from_account_name} to ${candidate.to_account_name}.`);
+    try{await Promise.all([refreshTransferCandidates(),refresh(),refreshSelectedRecordData()]);}
+    catch{setError("The transfer was matched, but the updated import lists could not be refreshed.");}
+    finally{setConfirmingTransferKey(null);}
+  }
+  useEffect(()=>{listActiveAccounts().then(setAccounts).catch(()=>setError("Accounts could not be loaded."));Promise.all([listActiveCategories("income"),listActiveCategories("expense")]).then(([income,expense])=>setCategories([...income,...expense])).catch(()=>setError("Categories could not be loaded."));refreshCategoryRules().catch(()=>setError("Import category rules could not be loaded."));refresh().catch(()=>setError("Import batches could not be loaded."));void refreshTransferCandidates();},[]);
   async function selectFile(selected:File|null){
     setHeaders([]);setIncomingColumn("");setOutgoingColumn("");setSpreadsheetKind("unrecognized");setContents("");setSourceBytes([]);setXlsxBytes([]);setSheetNames([]);setSheetName("");setError("");setMessage("");setPdfProgress("");setPendingPdfBatchId("");setPdfPassword("");setNeedsPdfPassword(false);setIsFileLoading(false);
     if(!selected){setFile(null);return;}
@@ -284,12 +333,17 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
   function startCorrection(row:StagedRecord){setError("");setMessage("");setSelectedRecord(row);setCorrectDate(row.normalized_date??"");setCorrectAmount(row.normalized_amount_minor===null?"":(row.normalized_amount_minor/100).toFixed(2));setCorrectType(row.transaction_type??"expense");setCorrectDescription(row.normalized_description??row.original_description??"");}
   async function saveCorrection(e:FormEvent){e.preventDefault();if(!selectedRecord)return;const datePart=correctDate.slice(0,10);const minor=Math.round(Number(correctAmount)*100);if(!Number.isSafeInteger(minor)||minor<=0||!datePart){setError("Enter a valid date and positive amount.");return;}try{await invoke("correct_import_record",{request:{record_id:selectedRecord.id,normalized_date:`${datePart}T00:00:00Z`,amount_minor:minor,transaction_type:correctType,description:correctDescription||null}});setSelectedRecord(null);if(batches.find(batch=>batch.id===selectedBatch)?.revision_of_batch_id)await invoke("compare_import_revision",{batchId:selectedBatch});setMessage("Staged record corrected.");await viewRecords(selectedBatch);}catch(e){setError(typeof e==="string"?e:"Correction could not be saved.");}}
   function previewCategory(row:StagedRecord):string{
+    if(row.matched_transfer)return "Transfer";
     const description=normalizeCategoryMatchText(row.normalized_description??row.original_description??"");
-    const matching=categoryRules.filter(rule=>row.transaction_type===rule.category_type&&description.includes(normalizeCategoryMatchText(rule.match_text)));
+    const matching=categoryRules.flatMap(rule=>{
+      if(row.transaction_type!==rule.category_type)return [];
+      const score=categoryMatchScore(description,normalizeCategoryMatchText(rule.match_text));
+      return score?[{rule,score}]:[];
+    });
     if(matching.length){
-      const longest=Math.max(...matching.map(rule=>normalizeCategoryMatchText(rule.match_text).length));
-      const best=matching.filter(rule=>normalizeCategoryMatchText(rule.match_text).length===longest);
-      if(new Set(best.map(rule=>rule.category_id)).size===1)return best[0].category_name;
+      const bestScore=matching.reduce((best,current)=>current.score[0]>best[0]||current.score[0]===best[0]&&current.score[1]>best[1]?current.score:best,matching[0].score);
+      const best=matching.filter(match=>match.score[0]===bestScore[0]&&match.score[1]===bestScore[1]);
+      if(new Set(best.map(match=>match.rule.category_id)).size===1)return best[0].rule.category_name;
       return "Uncategorized — overlapping rules";
     }
     return row.allocations.length===0?"Uncategorized":row.allocations.map(allocation=>categories.find(category=>category.id===allocation.category_id)?.name??"Category").join(", ");
@@ -340,7 +394,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
     setPendingFinalization(null);
     setMessage(`${isRevision?"Finalized":"Imported"} ${count} transaction${count===1?"":"s"}. ${isRevision?"":"Excluded rows remain available in this workspace and were not posted."}`);
     try{
-      await refresh();await viewRecords(batchId);
+      await Promise.all([refresh(),refreshTransferCandidates()]);await viewRecords(batchId);
     }catch{setError("The import completed, but its workspace could not be refreshed.");}
     finally{setIsFinalizing(false);}
   }
@@ -448,6 +502,26 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
         </div>
       </li>)}</ul>}
     </section>
+    <section aria-label="Potential transfers between accounts" className="workspace-panel rounded-xl p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">Potential transfers between accounts</h2>
+          <p className="workspace-muted mt-1 max-w-3xl text-sm">Matches pair an imported expense and income with the same amount and currency, on dates no more than three days apart. Review both accounts and descriptions; nothing changes until you confirm a match.</p>
+        </div>
+        <button type="button" onClick={()=>void refreshTransferCandidates()} disabled={isLoadingTransfers||confirmingTransferKey!==null} className="rounded-md border border-[var(--workspace-line)] px-3 py-2 text-sm font-semibold hover:bg-[var(--workspace-subtle-surface)] disabled:opacity-60">{isLoadingTransfers?"Checking…":"Refresh matches"}</button>
+      </div>
+      {isLoadingTransfers&&transferCandidates.length===0?<p role="status" className="workspace-muted mt-4 text-sm">Checking imported transactions for possible transfers…</p>:transferCandidates.length===0?<p className="workspace-muted mt-4 rounded border border-dashed p-4 text-sm">No possible cross-account transfers found in finalized statements.</p>:<ul className="mt-4 divide-y border-y">{transferCandidates.map(candidate=>{
+        const key=`${candidate.expense_record_id}:${candidate.income_record_id}`;
+        return <li key={key} className="flex flex-col gap-3 py-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="font-semibold">{candidate.from_account_name} → {candidate.to_account_name} · {formatMinor(candidate.amount_minor,candidate.currency_code)}</p>
+            <p className="workspace-muted mt-1">Outgoing · {candidate.expense_date} · {candidate.expense_description||"No description"}</p>
+            <p className="workspace-muted">Incoming · {candidate.income_date} · {candidate.income_description||"No description"}</p>
+          </div>
+          <button type="button" onClick={()=>void confirmTransfer(candidate)} disabled={confirmingTransferKey!==null} className="w-fit shrink-0 rounded-md border border-emerald-700 px-3 py-2 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60">{confirmingTransferKey===key?"Matching…":"Match as transfer"}</button>
+        </li>;
+      })}</ul>}
+    </section>
     {selectedBatch&&<section className="workspace-panel rounded-xl p-5 sm:p-6">
       <h2 className="mb-3 text-lg font-semibold">Import workspace</h2>
       {selectedBatchIsDiscarded&&<p className="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">This workspace was discarded and is read-only. Its source remains available until the 90-day retention period ends.</p>}
@@ -470,7 +544,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
         {records.length>0&&<div aria-label="Import row summary" className="mb-4 rounded-lg border bg-slate-50 p-3 text-sm">{allRecordsAlreadyExist?<p><strong>{alreadyExistsCount}</strong> transaction{alreadyExistsCount===1?" already exists":"s already exist"} in your ledger. This repeat statement added nothing.</p>:<><p><strong>{eligibleReviewCount}</strong> ready to import; <strong>{uncategorizedReadyCount}</strong> of those will be uncategorized.</p>{alreadyExistsCount>0&&<p className="mt-1"><strong>{alreadyExistsCount}</strong> already-imported transaction{alreadyExistsCount===1?" is":"s are"} excluded from this import.</p>}{possibleDuplicateCount>0&&<p className="mt-1"><strong>{possibleDuplicateCount}</strong> possible duplicate{possibleDuplicateCount===1?" is":"s are"} withheld to avoid double-posting. These are rows with a matching date, amount, type, and description in this account.</p>}{needsReviewCount>0&&<p className="mt-1"><strong>{needsReviewCount}</strong> row{needsReviewCount===1?" needs":"s need"} date, amount, or direction review.</p>}{skippedCount>0&&<p className="mt-1"><strong>{skippedCount}</strong> row{skippedCount===1?" was":"s were"} skipped.</p>}</>}</div>}
         <details className="mt-4">
           <summary className="cursor-pointer rounded border px-3 py-2 text-sm font-medium">Review rows (optional) · {records.length}</summary>
-          <div className="mt-3 overflow-auto border-y"><table className="w-full text-left text-sm"><thead><tr>{["Row","Date","Description","Category","Amount","Type","Import status","Duplicate check","Actions"].map(column=><th key={column} className="p-2">{column}</th>)}</tr></thead><tbody>{records.map(row=>{const eligible=isEligibleImportRecord(row);const alreadyExists=row.duplicate_status==="high_confidence";const imported=selectedBatchRecord?.status==="finalized"&&!selectedBatchRecord.revision_of_batch_id&&row.review_status!=="skipped";return <tr key={row.id} className="border-t"><td className="p-2">{row.source_row_reference}</td><td className="p-2">{row.normalized_date??row.original_date??"—"}</td><td className="p-2">{row.normalized_description??row.original_description??"—"}</td><td className="p-2">{previewCategory(row)}</td><td className="p-2">{row.normalized_amount_minor===null?row.original_amount:(row.normalized_amount_minor/100).toFixed(2)}</td><td className="p-2 capitalize">{row.transaction_type??"Unclear direction"}</td><td className="p-2">{alreadyExists?"Already exists — not reimported":imported?"Imported":eligible?"Ready to import":row.validation_status!=="valid"?"Needs correction — excluded":row.duplicate_status==="probable"?"Possible duplicate — excluded":row.review_status==="skipped"?"Skipped":"Uncertain — excluded"}</td><td className="p-2">{alreadyExists?"Already exists":row.duplicate_status==="probable"?"Possible match":row.duplicate_status}</td><td className="p-2">{!selectedBatchIsDiscarded&&<button type="button" onClick={()=>startCorrection(row)} className="text-emerald-800 underline">Correct</button>}</td></tr>;})}</tbody></table>{records.length===0&&<p className="p-6 text-sm text-slate-500">No staged rows.</p>}</div>
+          <div className="mt-3 overflow-auto border-y"><table className="w-full text-left text-sm"><thead><tr>{["Row","Date","Description","Category","Amount","Type","Import status","Duplicate check","Actions"].map(column=><th key={column} className="p-2">{column}</th>)}</tr></thead><tbody>{records.map(row=>{const eligible=isEligibleImportRecord(row);const alreadyExists=row.duplicate_status==="high_confidence";const imported=selectedBatchRecord?.status==="finalized"&&!selectedBatchRecord.revision_of_batch_id&&row.review_status!=="skipped";return <tr key={row.id} className="border-t"><td className="p-2">{row.source_row_reference}</td><td className="p-2">{row.normalized_date??row.original_date??"—"}</td><td className="p-2">{row.normalized_description??row.original_description??"—"}</td><td className="p-2">{previewCategory(row)}</td><td className="p-2">{row.normalized_amount_minor===null?row.original_amount:(row.normalized_amount_minor/100).toFixed(2)}</td><td className="p-2 capitalize">{row.transaction_type??"Unclear direction"}</td><td className="p-2">{row.matched_transfer?"Matched as transfer":alreadyExists?"Already exists — not reimported":imported?"Imported":eligible?"Ready to import":row.validation_status!=="valid"?"Needs correction — excluded":row.duplicate_status==="probable"?"Possible duplicate — excluded":row.review_status==="skipped"?"Skipped":"Uncertain — excluded"}</td><td className="p-2">{alreadyExists?"Already exists":row.duplicate_status==="probable"?"Possible match":row.duplicate_status}</td><td className="p-2">{!selectedBatchIsDiscarded&&<button type="button" onClick={()=>startCorrection(row)} className="text-emerald-800 underline">Correct</button>}</td></tr>;})}</tbody></table>{records.length===0&&<p className="p-6 text-sm text-slate-500">No staged rows.</p>}</div>
           {!selectedBatchIsDiscarded&&selectedRecord&&<form id="import-record-editor" onSubmit={saveCorrection} className="mt-4 grid gap-3 border p-4 md:grid-cols-4"><h3 className="font-semibold md:col-span-4">Correct row {selectedRecord.source_row_reference}</h3><label>Date<input type="date" value={correctDate.slice(0,10)} onChange={e=>setCorrectDate(e.target.value)} className="mt-1 block w-full rounded border p-2"/></label><label>Amount<input value={correctAmount} onChange={e=>setCorrectAmount(e.target.value)} className="mt-1 block w-full rounded border p-2"/></label><label>Type<select value={correctType} onChange={e=>setCorrectType(e.target.value)} className="mt-1 block w-full rounded border p-2"><option value="income">Income</option><option value="expense">Expense</option></select></label><label>Description<input value={correctDescription} onChange={e=>setCorrectDescription(e.target.value)} className="mt-1 block w-full rounded border p-2"/></label><div className="md:col-span-4"><button className="rounded bg-emerald-700 px-3 py-2 text-white">Save correction</button><button type="button" onClick={()=>setSelectedRecord(null)} className="ml-3 px-3 py-2">Cancel</button></div></form>}
         </details>
       </>}

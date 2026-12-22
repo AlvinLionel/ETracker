@@ -22,6 +22,7 @@ describe("ImportsPage", () => {
       if (command === "list_import_batches") return Promise.resolve([]);
       if (command === "list_import_category_rules") return Promise.resolve([]);
       if (command === "list_import_category_suggestions") return Promise.resolve([]);
+      if (command === "list_import_transfer_candidates") return Promise.resolve([]);
       if (command === "list_active_categories") return Promise.resolve([]);
       if (command === "csv_headers") return Promise.resolve(["Date", "Amount", "Memo"]);
       if (command === "csv_rows") return Promise.resolve([["Date", "Amount", "Memo"], ["2026-11-01", "10.00", "Shop"]]);
@@ -71,6 +72,7 @@ describe("ImportsPage", () => {
     mocks.invoke.mockImplementation((command: string) => {
       if (command === "list_import_batches") return Promise.resolve([]);
       if (command === "list_import_category_rules" || command === "list_active_categories") return Promise.resolve([]);
+      if (command === "list_import_transfer_candidates") return Promise.resolve([]);
       if (command === "csv_headers") return Promise.resolve(["Date", "Amount", "Memo"]);
       if (command === "csv_rows") return Promise.resolve([["Date", "Amount", "Memo"], ["2026-11-01", "10.00", "Shop"]]);
       if (command === "create_import_batch") return Promise.resolve("batch-repeat");
@@ -130,6 +132,38 @@ describe("ImportsPage", () => {
     });
   });
 
+  it("previews punctuation variants without matching partial words", async () => {
+    const batch = { id: "batch-matches", account_id: "a", source_file_name: "mobile.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
+    const makeRecord = (id: string, description: string) => ({
+      id, source_row_reference: id, original_date: "2026-11-06", normalized_date: "2026-11-06T00:00:00Z",
+      original_description: description, normalized_description: description, original_amount: "10.00",
+      normalized_amount_minor: 1000, transaction_type: "expense", validation_status: "valid",
+      duplicate_status: "unmatched", review_status: "pending", matched_transfer: false, allocations: [],
+    });
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_batches") return Promise.resolve([batch]);
+      if (command === "list_import_category_rules") return Promise.resolve([
+        { category_id: "mobile", category_name: "Mobile", category_type: "expense", match_text: "mpesa" },
+        { category_id: "transport", category_name: "Transport", category_type: "expense", match_text: "bus" },
+      ]);
+      if (command === "list_staged_import_records") return Promise.resolve([
+        makeRecord("1", "M-PESA airtime"),
+        makeRecord("2", "Business travel"),
+      ]);
+      if (command === "list_import_logs") return Promise.resolve([]);
+      if (command === "get_import_reconciliation") return Promise.resolve({ opening_balance_minor: null, closing_balance_minor: null, expected_closing_balance_minor: null, difference_minor: null, outcome: "unavailable", explanation: "No balances." });
+      return Promise.resolve([]);
+    });
+    render(<ImportsPage />);
+    fireEvent.click(within(await screen.findByRole("group", { name: "Actions for mobile.csv" })).getByRole("button", { name: "Records" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Detected categories" }));
+
+    const summary = screen.getByRole("region", { name: "Detected category summary" });
+    expect(within(summary).getByText("Mobile")).toBeInTheDocument();
+    expect(within(summary).getByText("Uncategorized")).toBeInTheDocument();
+    expect(within(summary).queryByText("Transport")).not.toBeInTheDocument();
+  });
+
   it("opens a saved import's audit log directly", async () => {
     const batch = { id: "batch-audit", account_id: "a", source_file_name: "statement.csv", source_format: "csv", status: "review", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
     mocks.invoke.mockImplementation((command: string) => {
@@ -146,6 +180,70 @@ describe("ImportsPage", () => {
     const workspaceViews = screen.getByRole("navigation", { name: "Import workspace views" });
     await waitFor(() => expect(within(workspaceViews).getByRole("button", { name: "Logs" })).toHaveAttribute("aria-current", "page"));
     expect(await screen.findByText("Rows staged")).toBeInTheDocument();
+  });
+
+  it("requires explicit confirmation before replacing matched statement rows with a transfer", async () => {
+    const candidate = {
+      expense_record_id: "expense-record",
+      income_record_id: "income-record",
+      from_account_id: "bank",
+      from_account_name: "Main bank",
+      to_account_id: "mobile",
+      to_account_name: "M-Pesa",
+      expense_date: "2026-11-05",
+      income_date: "2026-11-06",
+      expense_description: "Transfer to wallet",
+      income_description: "Funds received",
+      amount_minor: 1500,
+      currency_code: "KES",
+    };
+    let candidateLoads = 0;
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_transfer_candidates") {
+        candidateLoads += 1;
+        return Promise.resolve(candidateLoads === 1 ? [candidate] : []);
+      }
+      if (command === "confirm_import_transfer_match") return Promise.resolve(undefined);
+      if (command === "list_import_batches" || command === "list_import_category_rules" || command === "list_active_categories") return Promise.resolve([]);
+      return Promise.resolve([]);
+    });
+    render(<ImportsPage />);
+
+    const transfers = await screen.findByRole("region", { name: "Potential transfers between accounts" });
+    expect(within(transfers).getByText("Main bank → M-Pesa · KES 15.00")).toBeInTheDocument();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("confirm_import_transfer_match", expect.anything());
+    fireEvent.click(within(transfers).getByRole("button", { name: "Match as transfer" }));
+
+    await waitFor(() => expect(mocks.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Main bank")));
+    expect(mocks.confirmAction).toHaveBeenCalledWith(expect.stringContaining("M-Pesa"));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("confirm_import_transfer_match", {
+      expenseRecordId: "expense-record",
+      incomeRecordId: "income-record",
+    }));
+    expect(await screen.findByText(/Matched KES 15\.00 as a transfer/)).toBeInTheDocument();
+  });
+
+  it("labels matched imported rows as transfers in the statement workspace", async () => {
+    const batch = { id: "batch-matched", account_id: "a", source_file_name: "bank.csv", source_format: "csv", status: "finalized", reconciliation_status: "unavailable", created_at: "2026-11-06", revision_of_batch_id: null };
+    const record = {
+      id: "matched-expense", source_row_reference: "2", original_date: "2026-11-05", normalized_date: "2026-11-05T00:00:00Z",
+      original_description: "Transfer to mobile wallet", normalized_description: "Transfer to mobile wallet", original_amount: "25.00",
+      normalized_amount_minor: 2500, transaction_type: "expense", validation_status: "valid",
+      duplicate_status: "unmatched", review_status: "confirmed", matched_transfer: true, allocations: [],
+    };
+    mocks.invoke.mockImplementation((command: string) => {
+      if (command === "list_import_batches") return Promise.resolve([batch]);
+      if (command === "list_staged_import_records") return Promise.resolve([record]);
+      if (command === "list_import_logs") return Promise.resolve([]);
+      if (command === "get_import_reconciliation") return Promise.resolve({ opening_balance_minor: null, closing_balance_minor: null, expected_closing_balance_minor: null, difference_minor: null, outcome: "unavailable", explanation: "No balances." });
+      return Promise.resolve([]);
+    });
+    render(<ImportsPage />);
+    fireEvent.click(within(await screen.findByRole("group", { name: "Actions for bank.csv" })).getByRole("button", { name: "Records" }));
+    fireEvent.click(await screen.findByText("Review rows (optional) · 1"));
+
+    expect(screen.getByText("Transfer")).toBeInTheDocument();
+    expect(screen.getByText("Matched as transfer")).toBeInTheDocument();
   });
 
   it("keeps category suggestions on the Categories page instead of repeating them in Imports", async () => {

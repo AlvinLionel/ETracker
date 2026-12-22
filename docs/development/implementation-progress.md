@@ -1,6 +1,10 @@
 # ETracker — Implementation Progress
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-22
+
+## Current milestone update — 22 December 2026
+
+Statement imports now surface reviewable cross-account transfer candidates when finalized expense and income records have the same amount and currency and dates within three days. Explicit confirmation atomically voids the two ordinary ledger transactions with audit history and creates one canonical transfer, preserving the original statement records. Category-rule matching handles punctuation variants without partial-word matches and uses the retained statement description if a posted transaction description is blank. Account opening-balance dates remain available because they determine history and report timing, but now default to the local current date and time.
 
 ## Current milestone update — 10 December 2026
 
