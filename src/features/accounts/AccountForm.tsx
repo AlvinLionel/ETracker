@@ -28,6 +28,12 @@ function parseAmountToMinorUnits(value: string): number | null {
     return amount;
 }
 
+function currentLocalDateTime(): string {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 16);
+}
+
 function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormProps) {
     const [name, setName] = useState("");
     const [accountType, setAccountType] = useState<AccountType>("mobile_money");
@@ -35,7 +41,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
     const [institutionName, setInstitutionName] = useState("");
     const [notes, setNotes] = useState("");
     const [openingBalance, setOpeningBalance] = useState("");
-    const [openingBalanceDate, setOpeningBalanceDate] = useState("");
+    const [openingBalanceDate, setOpeningBalanceDate] = useState(currentLocalDateTime);
     const [formError, setFormError] = useState<string | null>(null);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -167,7 +173,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
                                 Opening balance
                             </h4>
                             <p className="mt-1 text-xs leading-5 text-slate-500">
-                                Optional. If provided, this creates the account's initial balance entry in the ledger.
+                                Optional. This records the starting balance in your ledger. Its date affects account history and reports; it defaults to now.
                             </p>
 
                             <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -185,7 +191,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
 
                                 <div>
                                     <label htmlFor="opening-balance-date" className={labelClassName}>
-                                        Effective date and time
+                                        Opening balance date and time
                                     </label>
                                     <input id="opening-balance-date" type="datetime-local" value={openingBalanceDate}
                                         onChange={(event) =>

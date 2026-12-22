@@ -36,9 +36,10 @@ describe("AccountForm", () => {
     } satisfies CreateAccountInput);
   });
 
-  it("requires an effective date when an opening balance is provided", () => {
+  it("defaults the opening balance date to the current local date and time", async () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-22T13:45:00.000Z"));
     render(
       <AccountForm
         isSubmitting={false}
@@ -55,11 +56,13 @@ describe("AccountForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Select the effective date and time",
-    );
-
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      opening_balance: {
+        amount_minor: 125050,
+        occurred_at: new Date("2026-12-22T13:45:00.000Z").toISOString(),
+      },
+    }));
+    vi.useRealTimers();
   });
 
   it("converts the opening balance to minor units and normalizes its date", async () => {
@@ -86,7 +89,7 @@ describe("AccountForm", () => {
       target: { value: "1250.50" },
     });
     fireEvent.change(
-      screen.getByLabelText(/Effective date and time/),
+      screen.getByLabelText(/Opening balance date and time/),
       {
         target: { value: "2026-11-05T10:30" },
       },

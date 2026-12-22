@@ -41,28 +41,59 @@ fn best_import_category_rule<'a>(
     let description = normalize_category_match_text(description);
     let matching = rules
         .iter()
-        .filter(|(_, rule_type, term)| {
-            let term = normalize_category_match_text(term);
-            rule_type == transaction_type && description.contains(&term)
+        .filter_map(|rule @ (_, rule_type, term)| {
+            if rule_type != transaction_type {
+                return None;
+            }
+            category_match_score(&description, &normalize_category_match_text(term))
+                .map(|score| (rule, score))
         })
         .collect::<Vec<_>>();
-    let longest = matching
-        .iter()
-        .map(|(_, _, term)| normalize_category_match_text(term).chars().count())
-        .max()?;
+    let best_score = matching.iter().map(|(_, score)| *score).max()?;
     let best = matching
         .into_iter()
-        .filter(|(_, _, term)| normalize_category_match_text(term).chars().count() == longest)
+        .filter(|(_, score)| *score == best_score)
         .collect::<Vec<_>>();
     let category_ids = best
         .iter()
-        .map(|(category_id, _, _)| category_id.as_str())
+        .map(|((category_id, _, _), _)| category_id.as_str())
         .collect::<std::collections::HashSet<_>>();
     if category_ids.len() == 1 {
-        best.first().map(|(category_id, _, _)| category_id.as_str())
+        best.first()
+            .map(|((category_id, _, _), _)| category_id.as_str())
     } else {
         None
     }
+}
+
+fn category_match_score(description: &str, term: &str) -> Option<(usize, bool)> {
+    if term.is_empty() {
+        return None;
+    }
+
+    let compact_term = term.replace(' ', "");
+    let term_length = compact_term.chars().count();
+    let padded_description = format!(" {description} ");
+    let padded_term = format!(" {term} ");
+    if padded_description.contains(&padded_term) {
+        return Some((term_length, true));
+    }
+
+    let words = description.split_whitespace().collect::<Vec<_>>();
+    for start in 0..words.len() {
+        let mut compact_match = String::new();
+        for word in &words[start..] {
+            compact_match.push_str(word);
+            let length = compact_match.chars().count();
+            if length == term_length && compact_match == compact_term {
+                return Some((term_length, false));
+            }
+            if length >= term_length {
+                break;
+            }
+        }
+    }
+    None
 }
 
 fn normalize_category_match_text(value: &str) -> String {
@@ -211,7 +242,7 @@ fn unallocated_imported_transactions(
 ) -> Result<Vec<UncategorizedImportedTransaction>, ImportError> {
     let mut statement = connection
         .prepare(
-            "SELECT r.id,t.id,r.batch_id,r.transaction_type,t.description,t.amount_minor,t.occurred_at,a.name,t.currency_code FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(t.description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations ira WHERE ira.imported_record_id=r.id) ORDER BY r.created_at,r.id",
+            "SELECT r.id,t.id,r.batch_id,r.transaction_type,COALESCE(NULLIF(trim(t.description),''),r.normalized_description),t.amount_minor,t.occurred_at,a.name,t.currency_code FROM imported_records r JOIN import_batches b ON b.id=r.batch_id AND b.status='finalized' JOIN financial_transactions t ON t.id=r.linked_transaction_id AND t.status='posted' AND t.source_type='import' AND t.transaction_type=r.transaction_type JOIN account_entries e ON e.transaction_id=t.id JOIN accounts a ON a.id=e.account_id WHERE r.transaction_type IN ('income','expense') AND trim(COALESCE(NULLIF(t.description,''),r.normalized_description,''))<>'' AND NOT EXISTS(SELECT 1 FROM category_allocations ca WHERE ca.transaction_id=t.id) AND NOT EXISTS(SELECT 1 FROM imported_record_allocations ira WHERE ira.imported_record_id=r.id) ORDER BY r.created_at,r.id",
         )
         .map_err(|error| ImportError::Database(error.to_string()))?;
     statement
@@ -3026,6 +3057,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn category_rule_matching_handles_punctuation_without_substring_false_positives() {
+        let rules = vec![
+            ("transport".into(), "expense".into(), "bus".into()),
+            ("mobile".into(), "expense".into(), "mpesa".into()),
+        ];
+
+        assert_eq!(
+            best_import_category_rule(&rules, "M-PESA Airtime", "expense"),
+            Some("mobile")
+        );
+        assert_eq!(
+            best_import_category_rule(&rules, "Business travel", "expense"),
+            None
+        );
+    }
+
     fn db() -> Database {
         Database::initialize(Path::new(":memory:")).unwrap()
     }
@@ -4223,6 +4271,63 @@ mod tests {
             )
             .unwrap();
         assert_eq!(preserved_manual_allocations, 1);
+    }
+
+    #[test]
+    fn saved_category_rules_use_the_imported_description_when_transaction_text_is_missing() {
+        let db = db();
+        account(&db);
+        let repository = SqliteImportRepository::new(&db);
+        let batch = repository
+            .create_batch(&NewImportBatch {
+                account_id: "a".into(),
+                source_file_name: "mobile-money.csv".into(),
+                source_format: "csv".into(),
+                revision_of_batch_id: None,
+                source_file_contents: b"mobile money statement".to_vec(),
+            })
+            .unwrap();
+        repository
+            .stage_csv(
+                &batch,
+                "date,memo,amount\n2026-11-05,M-PESA Airtime,12.50\n",
+                &CsvImportMapping {
+                    date_column: "date".into(),
+                    description_column: Some("memo".into()),
+                    amount_column: "amount".into(),
+                    positive_amount_type: "expense".into(),
+                    date_format: "iso_date".into(),
+                },
+            )
+            .unwrap();
+        let record_id = repository.list_records(&batch).unwrap().remove(0).id;
+        repository.review_record(&record_id, true).unwrap();
+        repository.finalize(&batch).unwrap();
+
+        db.connection()
+            .lock()
+            .unwrap()
+            .execute(
+                "UPDATE financial_transactions SET description=NULL WHERE id=(SELECT linked_transaction_id FROM imported_records WHERE id=?1)",
+                [&record_id],
+            )
+            .unwrap();
+
+        let (rules, categorized_count) = repository
+            .save_category_rule(None, "Mobile", "expense", &["mpesa".into()])
+            .unwrap();
+        assert_eq!(categorized_count, 1);
+        let allocation_count: i64 = db
+            .connection()
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT COUNT(*) FROM category_allocations WHERE category_id=?1 AND transaction_id=(SELECT linked_transaction_id FROM imported_records WHERE id=?2)",
+                rusqlite::params![rules[0].category_id, record_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(allocation_count, 1);
     }
 
     #[test]
