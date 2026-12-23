@@ -138,7 +138,7 @@ Detailed project documentation is maintained in [`docs/`](docs/). Start with the
 
 Proposed ideas that are outside the preview scope are tracked in [Future Enhancements](docs/09-future-enhancements.md).
 
-[`RELEASE_NOTES.md`](RELEASE_NOTES.md) is a historical 0.1.0 package record, not the current release status. Check [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) for published artifacts and [Known Issues](docs/development/known-issues.md) for current verification gaps.
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) summarizes published releases (latest checked: v0.2.3) and preserves checksums for historical local builds; source tags v0.2.4 and v0.2.5 are not published releases. Check [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) for current artifacts and [Known Issues](docs/development/known-issues.md) for verification gaps.
 
 ## Development Philosophy
 

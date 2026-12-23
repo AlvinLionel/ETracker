@@ -30,6 +30,6 @@ The numbered documents record requirements and design direction. Check the decis
 
 - [Milestone audit](development/milestone-audit.md) — dated audit snapshot; not a current release assessment.
 - [Agent handover](development/agent-handover.md) — historical handover notes; use the current-status documents above for active work.
-- [0.1.0 release record](../RELEASE_NOTES.md) — historical package notes, not the current release status.
+- [Release notes](../RELEASE_NOTES.md) — published release summaries and preserved historical local-build checksums; latest published version is v0.2.3 as checked on 23 December 2026.
 
 For repository setup and development commands, see the [root README](../README.md). Website-specific publishing guidance is in [web/README.md](../web/README.md).
