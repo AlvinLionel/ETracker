@@ -1,6 +1,6 @@
 # ETracker — Implementation Progress
 
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 ## Current milestone update — 22 December 2026
 
@@ -18,7 +18,11 @@ Budget-plan import, active/suggested categories, and the Analytics category list
 
 ## Account currency selection — 23 December 2026
 
-Accounts now lets users enable currencies from a curated list (KES, USD, EUR, GBP, UGX, TZS, RWF, ZAR); KES remains required and enabled by default. The saved selection governs new account creation, account-list import review, and subscription currency dropdown choices. Existing data remains in native currency, and deselecting a code does not rewrite or invalidate existing records. Conversion of non-KES values into KES for consolidated dashboard, analytics, and forecast totals is explicitly deferred in ADR-023 until source, timing, provenance, rounding, and offline behavior can be specified. Validation remains in progress.
+Accounts now lets users enable currencies from a curated list (KES, USD, EUR, GBP, UGX, TZS, RWF, ZAR); KES remains required and enabled by default. The saved selection governs new account creation, account-list import review, and subscription currency dropdown choices. Existing data remains in native currency, and deselecting a code does not rewrite or invalidate existing records. Conversion of non-KES values into KES for consolidated dashboard, analytics, and forecast totals is explicitly deferred in ADR-023 until source, timing, provenance, rounding, and offline behavior can be specified. Currency selection is implemented and verified with the complete frontend suite, production build, Rust tests and formatting check.
+
+## Budget flow review — 23 December 2026
+
+The template → monthly budget → review flow preserves independent monthly snapshots. The review found that templates had no way to remove an item and monthly plans allowed removing every item even though saving an empty plan is invalid; both editors now allow removal while keeping at least one row. Budget exports now name the file from the selected saved period instead of the separate month selector used to create a new budget. Focused tests cover row-removal constraints, snapshot independence and export naming.
 
 ## Current milestone update — 10 December 2026
 

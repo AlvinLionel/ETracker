@@ -1491,7 +1491,8 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 | Personal-first, local-first product direction | Approved |
 | Windows desktop initial target | Approved |
 | KES initial currency | Approved |
-| Account currency selection and non-KES processing | Pending user confirmation (`ADR-023`) |
+| Supported-currency selection | Approved (`ADR-023`) |
+| Non-KES conversion semantics | Deferred pending rate-source and offline policy (`ADR-023`) |
 | Offline core functionality | Approved |
 | No live M-Pesa/bank APIs in v1 | Approved |
 | Manual and imported transactions | Approved |

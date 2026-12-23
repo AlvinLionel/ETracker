@@ -1,6 +1,6 @@
 # ETracker — Known Issues and Open Questions
 
-**Last reviewed:** 2026-12-22
+**Last reviewed:** 2026-12-23
 
 This list reflects repository review on the date above. “Confirmed” means the limitation or defect is visible in current code. “Needs verification” means available evidence is insufficient to close it. Product and architecture choices remain subject to the decision log; recording a question here does not approve a change.
 
@@ -22,7 +22,7 @@ These items were reported during mobile use and are tracked here until implement
 | UXR-010 | Mobile navigation | Order Analytics and Forecasting before Budgeting, Savings, and Subscriptions in compact navigation. | Reordered; focused shell test passes |
 | UXR-011 | Categories / suggestions | Let a user add a suggested identifying phrase to an existing category. Once a transaction is categorized, it must no longer contribute to suggestions under another phrase. | Existing-category assignment and uncategorized-only suggestion regression implemented; frontend and Rust tests added |
 | UXR-012 | Analytics | Let users open the transactions that contribute to a category total. | Paginated category transaction read path and drilldown implemented; frontend and Rust tests added |
-| UXR-013 | Budgeting | Review and improve the end-to-end budgeting flow, preserving the independence of templates, monthly plans, and posted actuals. | Three-step copy and distinct template/month shortcuts implemented; further usability review pending |
+| UXR-013 | Budgeting | Review and improve the end-to-end budgeting flow, preserving the independence of templates, monthly plans, and posted actuals. | Flow review complete: template and monthly-plan rows can be removed while retaining one required item, and exports use the selected period's month; independent snapshots remain covered by UI tests |
 | UXR-014 | Budgeting | Keep budget-plan import secondary and collapsed until requested. | Native disclosure is collapsed by default; focused UI test passes |
 | UXR-015 | Accounts / currency | Choose an account currency and define how non-KES amounts are handled throughout the app. | Curated supported currencies are selectable; account/subscription dropdowns honor the saved set and preserve native amounts. KES conversion for consolidated dashboard/analytics/forecast totals is deferred in ADR-023. |
 | UXR-016 | Cross-screen workflows | After a successful create/save action, bring the resulting record or plan into view and keyboard focus. | Focus/scroll feedback added for account, category, budget, savings-goal, subscription, and transaction workflows; focused UI tests pass |

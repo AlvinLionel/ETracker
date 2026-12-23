@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import BudgetingPage from "./BudgetingPage";
 
 const mocks = vi.hoisted(() => ({ invoke: vi.fn(), categories: vi.fn(), save: vi.fn(), writeFile: vi.fn() }));
@@ -47,6 +47,17 @@ describe("BudgetingPage", () => {
     expect(screen.getByRole("button", { name: "Create monthly plan" })).toBeInTheDocument();
   });
 
+  it("lets users remove template items without allowing an empty template", async () => {
+    render(<BudgetingPage />);
+    await screen.findByRole("heading", { name: "1. Create a reusable template" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Add planned item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove planned item 2" }));
+
+    expect(screen.queryByLabelText("Item label 2")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove planned item 1" })).toBeDisabled();
+  });
+
   it("keeps budget-plan import collapsed until requested", async () => {
     render(<BudgetingPage />);
     const summary = await screen.findByText("Import a budget plan");
@@ -59,7 +70,9 @@ describe("BudgetingPage", () => {
   it("saves the selected monthly plan as a CSV file", async () => {
     render(<BudgetingPage />);
     expect(await screen.findByText("Food", { selector: "td" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-12" } });
     fireEvent.click(await screen.findByRole("button", { name: "Export this plan" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: "etracker-budget-2026-11.csv" })));
     await waitFor(() => expect(mocks.writeFile).toHaveBeenCalled());
     expect(String(mocks.writeFile.mock.calls[0][0])).toMatch(/budget\.csv$/);
     expect(new TextDecoder().decode(mocks.writeFile.mock.calls[0][1])).toContain('"Food","expense","Food","25000"');
@@ -84,6 +97,17 @@ describe("BudgetingPage", () => {
     fireEvent.change(screen.getByLabelText("Plan amount 1"), { target: { value: "300.00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save monthly plan" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("update_budget_period_items", { budgetId: "budget", items: [{ item_type: "expense", category_id: "food", label: "Food", amount_minor: 30000 }] }));
+  });
+
+  it("keeps at least one item while editing a monthly plan", async () => {
+    render(<BudgetingPage />);
+    expect(await screen.findByText("Food", { selector: "td" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit this monthly plan" }));
+    fireEvent.click(within(document.getElementById("budget-period-review")!).getByRole("button", { name: "Add planned item" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove plan item 2" }));
+
+    expect(screen.queryByLabelText("Plan label 2")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove plan item 1" })).toBeDisabled();
   });
 
   it("edits a template without changing existing month snapshots", async () => {
