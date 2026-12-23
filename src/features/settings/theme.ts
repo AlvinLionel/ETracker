@@ -1,4 +1,10 @@
 export type ThemePreference = "system" | "light" | "dark";
+export type AppearancePreferencesDetail = { theme: ThemePreference; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
+export const APPEARANCE_PREFERENCES_EVENT = "etracker:appearance-preferences-changed";
+
+export function publishAppearancePreferences(preferences: AppearancePreferencesDetail) {
+  window.dispatchEvent(new CustomEvent<AppearancePreferencesDetail>(APPEARANCE_PREFERENCES_EVENT, { detail: preferences }));
+}
 
 export function applyTheme(theme: ThemePreference) {
   const resolved = theme === "system"

@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { applyAppearancePreferences } from "./theme";
+import { applyAppearancePreferences, publishAppearancePreferences } from "./theme";
 import { PanelCard } from "../../shared/ui/PanelCard";
 import { formatMoney as formatCurrency } from "../../shared/formatMoney";
 import { saveTextFile } from "../../shared/saveTextFile";
@@ -24,13 +24,14 @@ const settingsSections = [
   { label: "Appearance", target: "Appearance", icon: Palette },
   { label: "Reminders", target: "Subscription reminders", icon: Bell },
   { label: "Backup & Restore", target: "Encrypted backup", icon: HardDrive },
-  { label: "Diagnostics", target: "Diagnostic report", icon: FileText },
+  { label: "Diagnostics", target: "settings-diagnostic-report", icon: FileText },
 ];
 
 function scrollToSettingsSection(target: string) {
+  const byId = document.getElementById(target);
   const heading = Array.from(document.querySelectorAll<HTMLHeadingElement>(".settings-content h2"))
     .find((item) => item.textContent?.trim().toLowerCase().includes(target.toLowerCase()));
-  heading?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  (byId ?? heading)?.scrollIntoView?.({ behavior: "smooth", block: "start" });
 }
 
 export default function SettingsPage() {
@@ -73,6 +74,7 @@ export default function SettingsPage() {
     const media = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     const updatePreview = () => {
       applyAppearancePreferences(preferences.theme, preferences.grid_opacity, preferences.row_density);
+      publishAppearancePreferences(preferences);
     };
     updatePreview();
     media?.addEventListener("change", updatePreview);
@@ -293,7 +295,7 @@ export default function SettingsPage() {
     </section>
     <section className="rounded-xl border border-rose-200 bg-rose-50 p-5"><h2 className="font-semibold text-rose-900">Reset system</h2><p className="mt-1 text-sm text-rose-800">Permanently erase all saved records, settings, imported statements, and attached documents on this device. Your encrypted backup files are not affected.</p><button type="button" disabled={resetBusy || saving || backupBusy || restoreBusy} onClick={resetSystem} className="mt-3 rounded-md bg-rose-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{resetBusy ? "Erasing saved data…" : "Reset system"}</button></section>
     <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Temporary document copies</h2><p className="mt-1 text-sm text-slate-600">Opening an encrypted attachment in another app creates a temporary decrypted copy on this device. ETracker removes these copies the next time it starts. Close any open documents before removing copies now.</p><button type="button" disabled={attachmentCleanupBusy} onClick={cleanupTemporaryAttachments} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{attachmentCleanupBusy ? "Removing temporary copies…" : "Remove temporary copies now"}</button></section>
-    <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Share app information with support</h2><p className="mt-1 text-sm text-slate-600">Save a report with app details, a basic data check, and up to 100 recent app events from the last 30 days. Events use fixed labels only and do not contain transactions, balances, account names, file names, or statement contents. ETracker does not send the report; you decide whether to share the downloaded file.</p><button type="button" disabled={diagnosticsBusy} onClick={exportDiagnostics} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{diagnosticsBusy ? "Preparing support report…" : "Save support report"}</button></section>
+    <section id="settings-diagnostic-report" className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Share app information with support</h2><p className="mt-1 text-sm text-slate-600">Save a report with app details, a basic data check, and up to 100 recent app events from the last 30 days. Events use fixed labels only and do not contain transactions, balances, account names, file names, or statement contents. ETracker does not send the report; you decide whether to share the downloaded file.</p><button type="button" disabled={diagnosticsBusy} onClick={exportDiagnostics} className="mt-3 rounded-md border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-50">{diagnosticsBusy ? "Preparing support report…" : "Save support report"}</button></section>
       </div>
     </div>
   </section>;

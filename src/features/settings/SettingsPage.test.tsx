@@ -140,6 +140,17 @@ describe("SettingsPage", () => {
     expect(reminders).not.toHaveAttribute("aria-current");
   });
 
+  it("navigates Diagnostics to the support report section", async () => {
+    render(<SettingsPage />);
+    const section = document.getElementById("settings-diagnostic-report");
+    const scrollIntoView = vi.fn();
+    section!.scrollIntoView = scrollIntoView;
+
+    fireEvent.click(screen.getByRole("button", { name: "Diagnostics" }));
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+  });
+
   it("saves a passphrase-encrypted backup to a user-selected file only after confirmation", async () => {
     invoke.mockImplementation((command: string) => command === "get_user_preferences"
       ? Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] })

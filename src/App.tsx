@@ -14,7 +14,7 @@ import UpdateNotice from "./features/settings/UpdateNotice";
 import CategoriesPage from "./features/transactions/CategoriesPage";
 import StatementArchivePage from "./features/imports/StatementArchivePage";
 import SyncPage from "./features/sync/SyncPage";
-import { applyAppearancePreferences, type ThemePreference } from "./features/settings/theme";
+import { APPEARANCE_PREFERENCES_EVENT, applyAppearancePreferences, type AppearancePreferencesDetail, type ThemePreference } from "./features/settings/theme";
 import { Activity, CalendarDays, ChartNoAxesCombined, Download, FileClock, Landmark, LayoutDashboard, Moon, Monitor, PanelLeftClose, PiggyBank, Radio, Repeat2, Search, Settings2, Sun, Tags, TrendingUp, WalletCards } from "lucide-react";
 
 const navigationItems = [
@@ -96,6 +96,16 @@ function App() {
     media.addEventListener("change", updateSystemTheme);
     return () => media.removeEventListener("change", updateSystemTheme);
   }, [themePreference, appearance]);
+
+  useEffect(() => {
+    const syncAppearance = (event: Event) => {
+      const next = (event as CustomEvent<AppearancePreferencesDetail>).detail;
+      setThemePreference(next.theme);
+      setAppearance({ grid_opacity: next.grid_opacity, row_density: next.row_density });
+    };
+    window.addEventListener(APPEARANCE_PREFERENCES_EVENT, syncAppearance);
+    return () => window.removeEventListener(APPEARANCE_PREFERENCES_EVENT, syncAppearance);
+  }, []);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {

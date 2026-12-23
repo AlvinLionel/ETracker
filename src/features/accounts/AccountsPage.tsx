@@ -85,6 +85,7 @@ export default function AccountsPage() {
     const [focusAccountId, setFocusAccountId] = useState("");
     const [preferences, setPreferences] = useState<Preferences | null>(null);
     const [currencySelection, setCurrencySelection] = useState<string[]>(DEFAULT_SUPPORTED_CURRENCIES);
+    const [currencyToAdd, setCurrencyToAdd] = useState("");
     const [preferencesError, setPreferencesError] = useState("");
     const [preferencesMessage, setPreferencesMessage] = useState("");
     const [savingCurrencies, setSavingCurrencies] = useState(false);
@@ -359,21 +360,30 @@ export default function AccountsPage() {
             {preferencesError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{preferencesError}</p>}
             {preferencesMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{preferencesMessage}</p>}
 
-            <section className="workspace-panel rounded-xl p-5">
-                <h2 className="font-semibold">Supported currencies</h2>
-                <p className="workspace-muted mt-1 text-sm">Choose which currencies are available when creating accounts. Existing accounts retain their currency. KES is required as the base currency; balances are not automatically converted.</p>
+            <details className="workspace-panel rounded-xl p-5">
+                <summary className="cursor-pointer font-semibold">Supported currencies</summary>
+                <p className="workspace-muted mt-2 text-sm">Choose which currencies are available when creating accounts. Existing accounts retain their currency. KES is required as the base currency; balances are not automatically converted.</p>
                 {preferences ? <>
-                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-                        {CURRENCY_OPTIONS.map(({ code, name }) => <label key={code} className="flex items-center gap-2 text-sm">
-                            <input aria-label={`Support ${code}`} type="checkbox" checked={currencySelection.includes(code)} disabled={code === "KES"} onChange={(event) => setCurrencySelection((current) => event.target.checked ? [...current, code] : current.filter((item) => item !== code))} />
-                            <span>{name} ({code})</span>
-                        </label>)}
+                    <div className="mt-3 flex flex-wrap items-end gap-2">
+                        <label className="block min-w-52 flex-1 text-sm">Add a currency
+                            <select aria-label="Add supported currency" value={currencyToAdd} onChange={(event) => setCurrencyToAdd(event.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2">
+                                <option value="">Choose a currency…</option>
+                                {CURRENCY_OPTIONS.filter(({ code }) => !currencySelection.includes(code)).map(({ code, name }) => <option key={code} value={code}>{name} ({code})</option>)}
+                            </select>
+                        </label>
+                        <button type="button" disabled={!currencyToAdd} onClick={() => { setCurrencySelection((current) => current.includes(currencyToAdd) ? current : [...current, currencyToAdd]); setCurrencyToAdd(""); }} className="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50">Add currency</button>
                     </div>
+                    <ul aria-label="Currently supported currencies" className="mt-3 flex flex-wrap gap-2">
+                        {currencySelection.map((code) => {
+                            const currency = CURRENCY_OPTIONS.find((item) => item.code === code);
+                            return <li key={code} className="flex items-center gap-2 rounded-md bg-slate-100 px-3 py-2 text-sm"><span>{currency?.name ?? code} ({code})</span>{code !== "KES" && <button type="button" aria-label={`Remove ${code}`} onClick={() => setCurrencySelection((current) => current.filter((item) => item !== code))} className="font-semibold text-rose-700">Remove</button>}</li>;
+                        })}
+                    </ul>
                     <button type="button" disabled={savingCurrencies || currencySelection.length === preferences.supported_currencies.length && currencySelection.every((currency) => preferences.supported_currencies.includes(currency))} onClick={() => void saveSupportedCurrencies()} className="mt-4 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50">
                         {savingCurrencies ? "Saving currencies…" : "Save supported currencies"}
                     </button>
                 </> : <p role="status" className="mt-3 text-sm text-slate-500">Loading currency preferences…</p>}
-            </section>
+            </details>
 
             {!showArchived && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <MetricCard label="Total portfolio assets" value={formatMoney(portfolioBalanceMinor, portfolioCurrency)} detail="KES accounts only; other currencies shown per account" />

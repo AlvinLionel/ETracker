@@ -42,7 +42,9 @@ describe("AccountsPage", () => {
 
   it("saves the supported currency selection before offering it for account creation", async () => {
     render(<AccountsPage />);
-    fireEvent.click(await screen.findByLabelText("Support USD"));
+    fireEvent.click(await screen.findByText("Supported currencies"));
+    fireEvent.change(await screen.findByLabelText("Add supported currency"), { target: { value: "USD" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add currency" }));
     fireEvent.click(screen.getByRole("button", { name: "Save supported currencies" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("set_user_preferences", { preferences: expect.objectContaining({ supported_currencies: ["KES", "USD"] }) }));
     expect(await screen.findByRole("status")).toHaveTextContent("Supported currencies saved");
