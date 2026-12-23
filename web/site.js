@@ -6,6 +6,10 @@ const themeButton = $("#theme-toggle"), themeColor = $('meta[name="theme-color"]
 const applyTheme = theme => {
   const light = theme === "light";
   document.documentElement.dataset.theme = light ? "light" : "dark";
+  $$("img[data-light-src][data-dark-src]").forEach(image => {
+    const source = light ? image.dataset.lightSrc : image.dataset.darkSrc;
+    if (source && image.getAttribute("src") !== source) image.src = source;
+  });
   themeButton?.setAttribute("aria-label", `Switch to ${light ? "dark" : "light"} theme`);
   if (themeColor) themeColor.content = light ? "#f7f7f2" : "#101116";
 };
