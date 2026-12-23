@@ -15,7 +15,7 @@ Acceptance criteria:
 - Exercise the main screens and representative create, edit, upload, and dismiss actions in portrait and landscape, including keyboard-open states where applicable.
 - Record device/emulator, Android version, reproduction steps, and pass/fail evidence in the mobile checkpoint and known-issues tracker. Close the issue only after reproducing the critical flows on Android.
 
-Tracked as UXR-019 in [known issues](known-issues.md); mobile-specific verification notes belong in the [Android development checkpoint](mobile-android.md). First implementation slice: Android no longer opts into drawing the WebView underneath system bars, and the activity requests resize behavior when the keyboard opens. The receipt upload/picker regression and full device matrix still need reproduction and verification before this milestone can close.
+Tracked as UXR-019 in [known issues](known-issues.md); mobile-specific verification notes belong in the [Android development checkpoint](mobile-android.md). Android now exposes native system-bar/display-cutout insets to CSS through a WebView bridge and requests keyboard resize behavior. The Tauri app targets Android API 36, where edge-to-edge is enforced, so removing the explicit opt-in alone was insufficient; native inset propagation is now the layout support. Android compilation, the receipt upload/picker regression, and the full device matrix still need verification before this milestone can close.
 
 ### Additional queued work — Receipt OCR accuracy
 

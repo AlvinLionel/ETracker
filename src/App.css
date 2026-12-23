@@ -65,8 +65,10 @@ body {
   height: 100vh;
   height: 100dvh;
   box-sizing: border-box;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-top: max(env(safe-area-inset-top, 0px), var(--native-safe-area-inset-top, 0px));
+  padding-right: max(env(safe-area-inset-right, 0px), var(--native-safe-area-inset-right, 0px));
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--native-safe-area-inset-bottom, 0px));
+  padding-left: max(env(safe-area-inset-left, 0px), var(--native-safe-area-inset-left, 0px));
   min-height: 0;
   overflow: hidden;
   background-color: var(--workspace-canvas);
