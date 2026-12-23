@@ -15,7 +15,7 @@ Acceptance criteria:
 - Exercise the main screens and representative create, edit, upload, and dismiss actions in portrait and landscape, including keyboard-open states where applicable.
 - Record device/emulator, Android version, reproduction steps, and pass/fail evidence in the mobile checkpoint and known-issues tracker. Close the issue only after reproducing the critical flows on Android.
 
-Tracked as UXR-019 in [known issues](known-issues.md); mobile-specific verification notes belong in the [Android development checkpoint](mobile-android.md). Implementation work for this milestone has not started.
+Tracked as UXR-019 in [known issues](known-issues.md); mobile-specific verification notes belong in the [Android development checkpoint](mobile-android.md). First implementation slice: Android no longer opts into drawing the WebView underneath system bars, and the activity requests resize behavior when the keyboard opens. The receipt upload/picker regression and full device matrix still need reproduction and verification before this milestone can close.
 
 ### Additional queued work — Receipt OCR accuracy
 
