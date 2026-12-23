@@ -34,9 +34,9 @@ These items were reported during mobile use and are tracked here until implement
 
 | ID | Area | Finding / requested outcome | Status |
 |---|---|---|---|
-| OW-012 | Receipt OCR quality | A supermarket receipt tested by the owner was not recognized accurately; characters in the receipt were misread. Improve local receipt OCR for merchant, clearly labelled total, and unambiguous date suggestions. Evaluate against representative receipt images and retain user review before any transaction is saved. | Reproduce and establish a representative evaluation set and measurable acceptance criteria; inspect preprocessing/recognition options and improve as needed. Not yet started. This concerns receipt-entry OCR; scanned statement-PDF OCR is tracked separately under OW-002. |
+| OW-012 | Receipt OCR quality | A supermarket receipt tested by the owner was not recognized accurately; characters in the receipt were misread. Improve local receipt OCR for merchant, clearly labelled total, and unambiguous date suggestions. Evaluate against representative receipt images and retain user review before any transaction is saved. | A receipt-oriented single-column OCR retry now follows local upscaling and contrast enhancement when fields are still missing. Total selection prioritizes grand/paid totals and excludes subtotal labels. Representative supermarket-receipt evaluation and measurable acceptance criteria remain open; no accuracy claim is made without sample receipts. This concerns receipt-entry OCR; scanned statement-PDF OCR is tracked separately under OW-002. |
 
-OW-012 first implementation slice: uncertain or incomplete reads now retry with a locally upscaled grayscale/high-contrast image, and labelled totals tolerate common O/0 and I/1 OCR substitutions. Representative supermarket-receipt accuracy evaluation and measurable criteria remain open; the existing row's “not yet started” refers to that evaluation work.
+OW-012 follow-up: after the upscaled grayscale/high-contrast retry, incomplete reads also receive a Tesseract single-column segmentation pass. Total extraction gives priority to grand totals and paid totals and no longer treats a subtotal as the final amount. Suggestions remain reviewable and never save a transaction. Representative supermarket-receipt accuracy evaluation and measurable criteria remain open.
 
 ## Confirmed defects and risks
 

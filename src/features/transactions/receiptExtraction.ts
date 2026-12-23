@@ -5,7 +5,7 @@ export interface ReceiptSuggestions {
 }
 
 const RECEIPT_TERMS = /\b(rece[i1l]pt|invo[i1l]ce|subt[o0]tal|cash[i1l]er|t[i1l]ll|mpesa|m-pesa|thank y[o0]u|payment received|tax invoice)\b/i;
-const LABELLED_TOTAL = /\b(?:grand\s+t[o0]tal|t[o0]tal\s+paid|amount\s+paid|t[o0]tal|amount\s+due)\b[^\d]{0,20}(?:kes|kshs?)?\s*([\dOoIl|,]+(?:\.[\dOoIl|]{1,2})?)/gi;
+const LABELLED_TOTAL = /\b(grand\s+t[o0]ta[l1i|]|t[o0]ta[l1i|]\s+pa[i1l|]d|amount\s+pa[i1l|]d|t[o0]ta[l1i|]|amount\s+due)\b[^\d]{0,20}(?:kes|kshs?)?\s*([\dOoIl|,]+(?:\.[\dOoIl|]{1,2})?)/gi;
 const ISO_DATE = /\b(20\d{2})[-/](\d{1,2})[-/](\d{1,2})\b/;
 const DAY_FIRST_DATE = /\b(\d{1,2})[/-](\d{1,2})[/-](20\d{2})\b/;
 
@@ -47,8 +47,15 @@ export function extractReceiptSuggestions(text: string): ReceiptSuggestions | nu
     line.length >= 2 && line.length <= 80 && !/^\d+[\s./-]/.test(line) && !RECEIPT_TERMS.test(line) && !/\b(?:date|time|vat|pin|cashier|receipt|invoice|subtotal|total|amount|tax)\b/i.test(line),
   ) ?? null;
 
-  const totals = [...text.matchAll(LABELLED_TOTAL)].map((match) => normalizeAmount(match[1])).filter((value): value is string => value !== null);
-  const amount = totals.length ? totals[totals.length - 1] : null;
+  const totals = [...text.matchAll(LABELLED_TOTAL)]
+    .map((match) => {
+      const label = match[1].toLowerCase();
+      const priority = label.includes("grand") ? 5 : /pa[i1l|]d/.test(label) ? 4 : /t[o0]ta[l1i|]/.test(label) ? 3 : 2;
+      return { amount: normalizeAmount(match[2]), priority, index: match.index ?? 0 };
+    })
+    .filter((item): item is { amount: string; priority: number; index: number } => item.amount !== null)
+    .sort((left, right) => right.priority - left.priority || right.index - left.index);
+  const amount = totals[0]?.amount ?? null;
 
   return { merchant, amount, date: extractDate(text) };
 }

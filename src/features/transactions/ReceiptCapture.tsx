@@ -75,7 +75,7 @@ export default function ReceiptCapture({ disabled = false, onApply }: ReceiptCap
     setProgress(0);
     let worker: ReceiptOcrWorker | undefined;
     try {
-      const { createWorker } = await import("tesseract.js");
+      const { createWorker, PSM } = await import("tesseract.js");
       worker = await createWorker("eng", 1, {
         workerPath: ocrAsset("worker.min.js"),
         workerBlobURL: false,
@@ -98,6 +98,17 @@ export default function ReceiptCapture({ disabled = false, onApply }: ReceiptCap
         if (suggestionScore(retrySuggestions, retry.data.confidence) > suggestionScore(extracted, confidence)) {
           extracted = retrySuggestions;
           confidence = retry.data.confidence;
+        }
+        if (!extracted?.amount || !extracted.merchant || !extracted.date) {
+          setMessage("Checking the receipt as a single-column layout…");
+          setProgress(0);
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN, preserve_interword_spaces: "1" });
+          const columnRetry = await worker.recognize(enhanced);
+          const columnSuggestions = extractReceiptSuggestions(columnRetry.data.text);
+          if (suggestionScore(columnSuggestions, columnRetry.data.confidence) > suggestionScore(extracted, confidence)) {
+            extracted = columnSuggestions;
+            confidence = columnRetry.data.confidence;
+          }
         }
         setMessage("");
       }
