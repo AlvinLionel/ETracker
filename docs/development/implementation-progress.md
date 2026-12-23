@@ -23,7 +23,7 @@ The owner reports that local OCR misread characters on a supermarket receipt. Re
 
 ### Additional queued work — Complete QR-based device sync
 
-The current Sync page is a local metadata/count preview only. It does not require or implement the approved PC-hosted temporary pairing session joined by scanning a QR code from Android, and it does not exchange records. Finish the page and deliver the complete reviewed sync workflow in [the sync design](../offline-device-sync-design.md), including authenticated local transport, first-pair inventory review, durable change tracking, conflict resolution, validated per-device atomic application, retry/recovery, and Android/desktop verification. Track as OW-013; the work has not started.
+The first QR pairing slice is now implemented: desktop displays a time-limited invitation QR code, Android scans it with the native camera plugin, and the existing certificate-pinned transport returns a read-only inventory-count preview. The Android scanner is gated by an Android-only `allow-scan` capability. `cargo check --offline --manifest-path src-tauri/Cargo.toml` and the frontend production build pass on the desktop target. Android plugin compilation and physical QR/pairing verification remain open. The full sync workflow in [the sync design](../offline-device-sync-design.md) remains outstanding: authenticated record transport, first-pair record matching, durable change tracking, conflict resolution, validated per-device atomic application, and retry/recovery. Track as OW-013; do not describe inventory preview as financial synchronization.
 
 ## Current milestone update — 22 December 2026
 

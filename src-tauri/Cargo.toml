@@ -59,6 +59,7 @@ keyring = { version = "4.2", default-features = false, features = ["v1"] }
 [target.'cfg(target_os = "android")'.dependencies]
 android-native-keyring-store = "1"
 keyring-core = "1"
+tauri-plugin-barcode-scanner = "2.5.3"
 
 [dev-dependencies]
 

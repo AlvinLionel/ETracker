@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "mobile-capability",
+  "description": "Android-only permissions for the QR pairing scanner.",
+  "windows": ["main"],
+  "platforms": ["android"],
+  "permissions": ["barcode-scanner:allow-scan"]
+}

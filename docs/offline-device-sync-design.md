@@ -1,11 +1,11 @@
 # ETracker — Offline Device Sync Design
 
-**Status:** Technical design complete; read-only local inventory preview implemented; pairing transport, change journal, conflict review, and financial-record sync remain unimplemented
+**Status:** Desktop temporary QR invitation, Android QR scanning, certificate-pinned pairing, and read-only inventory preview implemented; durable change journal, conflict review, and financial-record sync remain unimplemented
 **Date:** 8 December 2026
 
 ## 1. Purpose and status
 
-This document is the implementation baseline for device-to-device synchronization. The app currently exposes a local, metadata-only inventory preview and a protocol-version constant. It does not connect to another device or transmit data. Pairing, transport, change journaling, merge review, and financial-record synchronization remain unimplemented; transport and cryptography still require implementation security review.
+This document is the implementation baseline for device-to-device synchronization. The app now supports a PC-hosted, three-minute pairing session, a temporary QR invitation scanned by the Android app, certificate fingerprint pinning, a challenge-response proof, and a read-only exchange of metadata counts. No financial record details are transmitted or changed. Durable change journaling, first-pair record matching, conflict review, and financial-record synchronization remain unimplemented; the pairing transport and cryptography require a dedicated security review before the feature can be considered complete.
 
 The goal is to let one user's Android phone and Windows or Linux desktop exchange changes directly when the devices are nearby, without a cloud account or hosted sync service. ETracker must remain useful offline whether or not the user ever synchronizes.
 
@@ -16,6 +16,7 @@ The goal is to let one user's Android phone and Windows or Linux desktop exchang
 - The PC hosts a short-lived sync session; the phone joins by scanning a temporary QR code.
 - Both devices must be connected to the same existing local Wi-Fi network. Hotspot-hosted and Wi-Fi Direct sessions are out of scope for the first release. Networks that isolate wireless clients may prevent sync and are unsupported.
 - The exact networking and cryptographic protocols remain to be selected and reviewed.
+- The current metadata-preview transport uses temporary TLS with the QR invitation's certificate fingerprint and an HMAC challenge-response proof. This implementation is a provisional first slice and still requires security review; it does not implement the reviewed financial change protocol below.
 - Synchronization is bidirectional: each device can send its own additions, edits, and deletions during a session.
 - The first pairing compares existing histories. ETracker previews possible record matches; the user confirms matches, and unmatched records remain distinct.
 - Conflicts are reviewed before applying changes. The interface should take inspiration from Git's review-and-resolve workflow, but use financial-domain fields and validation rather than text merging.
