@@ -19,6 +19,7 @@ describe("SubscriptionsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add subscription" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("create_subscription", expect.objectContaining({ request: expect.objectContaining({ name: "Music", amount_minor: 999 }) })));
     expect(mocks.invoke).not.toHaveBeenCalledWith("create_transaction", expect.anything());
+    expect(document.activeElement).toBe(document.getElementById("all-subscriptions"));
   });
   it("saves and projects a custom subscription interval", async () => {
     render(<SubscriptionsPage />);

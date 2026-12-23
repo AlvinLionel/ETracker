@@ -88,6 +88,9 @@ describe("AnalyticsPage", () => {
     invoke.mockImplementation((command: string) => command === "list_saved_analytics_reports" ? Promise.resolve([]) : command === "get_analytics_category_transactions" ? Promise.resolve({ items: [transaction], total: 1 }) : Promise.resolve(sample));
     render(<AnalyticsPage />);
 
+    const categoryList = await screen.findByText(/Browse categories/);
+    expect(categoryList.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(categoryList);
     fireEvent.click(await screen.findByRole("button", { name: "View transactions for Food (expense)" }));
 
     expect(await screen.findByText("Market")).toBeInTheDocument();

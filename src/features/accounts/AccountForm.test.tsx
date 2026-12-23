@@ -89,7 +89,7 @@ describe("AccountForm", () => {
       target: { value: "1250.50" },
     });
     fireEvent.change(
-      screen.getByLabelText(/Opening balance date and time/),
+      screen.getByLabelText(/Opening date and time/),
       {
         target: { value: "2026-11-05T10:30" },
       },

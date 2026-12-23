@@ -191,7 +191,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
 
                                 <div>
                                     <label htmlFor="opening-balance-date" className={labelClassName}>
-                                        Opening balance date and time
+                                        Opening date and time
                                     </label>
                                     <input id="opening-balance-date" type="datetime-local" value={openingBalanceDate}
                                         onChange={(event) =>

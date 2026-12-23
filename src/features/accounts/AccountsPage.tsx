@@ -10,6 +10,7 @@ import { useAccounts } from "./hooks/useAccounts";
 import type { Account, AccountType, CreateAccountInput, UpdateAccountInput } from "./types";
 import { serializeCsv } from "../analytics/csv";
 import { saveTextFile } from "../../shared/saveTextFile";
+import { focusAndScrollTo } from "../../shared/focusAndScrollTo";
 
 type AccountImportDraft = { row: number; name: string; account_type: AccountType; account_type_detail: string | null; institution_name: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
 function parseAccountAmount(value: string): number | null {
@@ -79,6 +80,13 @@ export default function AccountsPage() {
     const [portfolioExportError, setPortfolioExportError] = useState("");
     const [portfolioExportMessage, setPortfolioExportMessage] = useState("");
     const [portfolioExportBusy, setPortfolioExportBusy] = useState(false);
+    const [focusAccountId, setFocusAccountId] = useState("");
+
+    useEffect(() => {
+        if (!focusAccountId || !accounts.some((account) => account.id === focusAccountId)) return;
+        focusAndScrollTo(`account-${focusAccountId}`);
+        setFocusAccountId("");
+    }, [accounts, focusAccountId]);
 
     useEffect(() => {
         let active = true;
@@ -117,8 +125,11 @@ export default function AccountsPage() {
     }
 
     async function handleCreateAccount(request: CreateAccountInput) {
-        await create(request);
+        const account = await create(request);
         setIsCreateFormOpen(false);
+        setShowArchived(false);
+        setSelectedAccountId(account.id);
+        setFocusAccountId(account.id);
     }
 
     async function handleUpdateAccount(request: UpdateAccountInput) {
@@ -126,6 +137,8 @@ export default function AccountsPage() {
 
         await update(editingAccount.id, request);
         setEditingAccount(null);
+        setSelectedAccountId(editingAccount.id);
+        setFocusAccountId(editingAccount.id);
     }
 
     async function handleOpenArchiveDialog(account: Account) {
@@ -257,11 +270,13 @@ export default function AccountsPage() {
         if (!selected.length) { setAccountImportError("Select at least one valid account row to import."); return; }
         setIsImportingAccounts(true); setAccountImportError(""); setAccountImportMessage("");
         let created = 0;
+        let firstCreatedAccountId = "";
         const failed: string[] = [];
         for (const row of selected) {
             try {
                 const amount = row.opening_balance ? parseAccountAmount(row.opening_balance) : 0;
-                await create({ name: row.name, account_type: row.account_type, account_type_detail: row.account_type_detail, institution_name: row.institution_name || null, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
+                const account = await create({ name: row.name, account_type: row.account_type, account_type_detail: row.account_type_detail, institution_name: row.institution_name || null, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
+                if (!firstCreatedAccountId) firstCreatedAccountId = account.id;
                 created += 1;
                 setAccountImportRows((current) => current.map((item) => item.row === row.row ? { ...item, selected: false, created: true, issue: "Imported" } : item));
             } catch (reason) {
@@ -272,6 +287,10 @@ export default function AccountsPage() {
         }
         setIsImportingAccounts(false);
         setAccountImportMessage(`${created} account${created === 1 ? "" : "s"} imported${failed.length ? `; ${failed.length} need attention` : ""}.`);
+        if (firstCreatedAccountId) {
+            setSelectedAccountId(firstCreatedAccountId);
+            setFocusAccountId(firstCreatedAccountId);
+        }
         if (failed.length) setAccountImportError(failed.join(" "));
     }
 
@@ -490,7 +509,7 @@ export default function AccountsPage() {
                                             if (!grouped.length) return null;
                                             return <section key={type} className="workspace-panel overflow-hidden rounded-lg">
                                                 <div className="flex items-center bg-slate-50 px-4 py-3"><h3 className="text-sm font-semibold uppercase tracking-[0.08em]">{type === "mobile_money" ? "Mobile money & wallets" : type === "bank" ? "Core commercial banking" : type === "cash" ? "Cash accounts" : "Other accounts"}</h3></div>
-                                                <div className="divide-y divide-slate-100">{grouped.map((account) => <div key={account.id} className={`workspace-row flex flex-wrap items-center justify-between gap-4 px-4 py-4 ${selectedAccountId === account.id ? "bg-violet-50/70" : ""}`}>
+                                                <div className="divide-y divide-slate-100">{grouped.map((account) => <div id={`account-${account.id}`} tabIndex={-1} key={account.id} className={`workspace-row flex flex-wrap items-center justify-between gap-4 px-4 py-4 ${selectedAccountId === account.id ? "bg-violet-50/70" : ""}`}>
                                                     <button type="button" onClick={() => setSelectedAccountId(account.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                                                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-violet-50 text-violet-800">{type === "mobile_money" ? "M" : type === "bank" ? "B" : type === "cash" ? "C" : "A"}</span>
                                                         <span className="min-w-0"><strong className="block truncate text-base">{account.name}</strong><span className="workspace-muted block truncate font-mono text-xs">{accountTypeLabel(account)}{account.institution_name ? ` · ${account.institution_name}` : ""}</span></span>

@@ -23,6 +23,11 @@ These items were reported during mobile use and are tracked here until implement
 | UXR-011 | Categories / suggestions | Let a user add a suggested identifying phrase to an existing category. Once a transaction is categorized, it must no longer contribute to suggestions under another phrase. | Existing-category assignment and uncategorized-only suggestion regression implemented; frontend and Rust tests added |
 | UXR-012 | Analytics | Let users open the transactions that contribute to a category total. | Paginated category transaction read path and drilldown implemented; frontend and Rust tests added |
 | UXR-013 | Budgeting | Review and improve the end-to-end budgeting flow, preserving the independence of templates, monthly plans, and posted actuals. | Three-step copy and distinct template/month shortcuts implemented; further usability review pending |
+| UXR-014 | Budgeting | Keep budget-plan import secondary and collapsed until requested. | Native disclosure is collapsed by default; focused UI test passes |
+| UXR-015 | Accounts / currency | Choose an account currency and define how non-KES amounts are handled throughout the app. | Currency processing policy and supported dropdown choices pending user confirmation; see ADR-023 |
+| UXR-016 | Cross-screen workflows | After a successful create/save action, bring the resulting record or plan into view and keyboard focus. | Focus/scroll feedback added for account, category, budget, savings-goal, subscription, and transaction workflows; focused UI tests pass |
+| UXR-017 | Savings | Remove the local compound-yield estimator without affecting savings records or monthly allocation suggestions. | Estimator UI and local calculation removed; existing savings data and allocation suggestions preserved; focused UI test passes |
+| UXR-018 | Categories / Analytics | Collapse category collections by default, remove an applied suggestion immediately, and use clear phrase-assignment action text. | Category and analytics lists use collapsed native disclosures; successful phrase assignment dismisses the suggestion and uses explicit button copy; focused UI tests pass |
 
 ## Confirmed defects and risks
 

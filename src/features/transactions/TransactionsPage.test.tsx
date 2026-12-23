@@ -32,6 +32,7 @@ describe("TransactionsPage",()=>{
   fireEvent.change(screen.getByLabelText("Amount",{selector:"input"}),{target:{value:"12.50"}});
   fireEvent.click(screen.getByRole("button",{name:"Save transaction"}));
   await waitFor(()=>expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({amount_minor:1250,allocations:[]})));
+  expect(document.activeElement).toBe(document.getElementById("ledger-journal"));
  });
  it("saves a distinct refund linked to the selected expense",async()=>{
   render(<TransactionsPage/>);fireEvent.click(screen.getByRole("button",{name:"New transaction"}));await screen.findByRole("option",{name:"Main (KES)"});

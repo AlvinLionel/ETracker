@@ -120,6 +120,7 @@ describe("AccountsPage", () => {
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("create_account", expect.anything()));
     expect(await screen.findByRole("status")).toHaveTextContent("1 account imported");
     expect(invoke.mock.calls.filter(([command]) => command === "create_account")).toHaveLength(1);
+    expect(document.activeElement).toBe(document.getElementById("account-new-1"));
   });
 
   it("reports a per-row creation failure without marking the account imported", async () => {

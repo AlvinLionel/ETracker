@@ -28,6 +28,9 @@ describe("CategoriesPage", () => {
 
   it("creates a category that can be used to review spending", async () => {
     render(<CategoriesPage />);
+    const activeCategories = await screen.findByText(/Active categories/);
+    expect(activeCategories.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(activeCategories);
     expect(await screen.findByText("Food")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Category name"), { target: { value: "Travel" } });
     fireEvent.change(screen.getByLabelText("Identifying phrases"), { target: { value: "bus, taxi" } });
@@ -36,6 +39,7 @@ describe("CategoriesPage", () => {
     expect(invoke).toHaveBeenCalledWith("save_import_category_rule", { categoryId: "travel", categoryName: "Travel", categoryType: "expense", matchTexts: ["bus", "taxi"] });
     expect(await screen.findByRole("status")).toHaveTextContent("Categorized 2 matching existing uncategorized imported transactions across all accounts.");
     expect(await screen.findByText("Travel")).toBeInTheDocument();
+    expect(document.activeElement).toBe(document.getElementById("active-category-section"));
   });
 
   it("creates an emergency category that is included with expense categories", async () => {
@@ -74,6 +78,7 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    fireEvent.click(await screen.findByText(/Active categories/));
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Display name for Food"), { target: { value: "Groceries" } });
     fireEvent.change(screen.getByLabelText("Category type for Food"), { target: { value: "income" } });
@@ -92,14 +97,18 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    const suggestedCategories = await screen.findByText(/Suggested categories/);
+    expect(suggestedCategories.closest("details")).not.toHaveAttribute("open");
+    fireEvent.click(suggestedCategories);
     expect(await screen.findByText(/appears in 3 uncategorized imported transactions/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review transactions" }));
     const review = await screen.findByRole("region", { name: "Transactions for green valley hotel" });
     expect(review).toHaveTextContent("Payment at Green Valley Hotel");
     expect(review).toHaveTextContent("2026-11-01 · Main");
     expect(review).toHaveTextContent("KES 12.50");
-    fireEvent.click(screen.getByRole("button", { name: "Add category & categorize matches" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create suggested category & categorize matches" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel", categoryId: null }));
+    expect(await screen.findByText(/No suggestions yet/)).toBeInTheDocument();
   });
 
   it("offers to update a matching existing category and add the suggested phrase", async () => {
@@ -111,10 +120,12 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    fireEvent.click(await screen.findByText(/Suggested categories/));
     expect(await screen.findByText(/It will be added as an identifying phrase to Bundles/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add phrase to Bundles" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add phrase to existing category" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "bundle", categoryId: "bundles" }));
     expect(await screen.findByRole("status")).toHaveTextContent("Updated “Bundles” with “bundle”");
+    expect(await screen.findByText(/No suggestions yet/)).toBeInTheDocument();
   });
 
   it("lets a suggested phrase be added to a different existing category", async () => {
@@ -129,10 +140,11 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    fireEvent.click(await screen.findByText(/Suggested categories/));
 
     const categorySelect = await screen.findByLabelText("Existing category for green valley hotel");
     fireEvent.change(categorySelect, { target: { value: "travel" } });
-    fireEvent.click(screen.getByRole("button", { name: "Add phrase to Travel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add phrase to existing category" }));
 
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("apply_import_category_suggestion", { categoryType: "expense", matchText: "green valley hotel", categoryId: "travel" }));
   });
@@ -145,7 +157,9 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    fireEvent.click(await screen.findByText(/Active categories/));
     expect(await screen.findByText("Friends")).toBeInTheDocument();
+    fireEvent.click(await screen.findByText(/Suggested categories/));
     expect(screen.queryByText(/appears in 3 uncategorized imported transactions/)).not.toBeInTheDocument();
   });
 
@@ -160,6 +174,7 @@ describe("CategoriesPage", () => {
       return Promise.resolve(undefined);
     });
     render(<CategoriesPage />);
+    fireEvent.click(await screen.findByText(/Active categories/));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     fireEvent.click(await screen.findByRole("button", { name: "Archive instead" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("archive_category", { id: "food" }));

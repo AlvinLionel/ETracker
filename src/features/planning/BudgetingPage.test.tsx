@@ -47,6 +47,15 @@ describe("BudgetingPage", () => {
     expect(screen.getByRole("button", { name: "Create monthly plan" })).toBeInTheDocument();
   });
 
+  it("keeps budget-plan import collapsed until requested", async () => {
+    render(<BudgetingPage />);
+    const summary = await screen.findByText("Import a budget plan");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(screen.getByLabelText("Budget plan file")).not.toBeVisible();
+    fireEvent.click(summary);
+    expect(screen.getByLabelText("Budget plan file")).toBeInTheDocument();
+  });
+
   it("saves the selected monthly plan as a CSV file", async () => {
     render(<BudgetingPage />);
     expect(await screen.findByText("Food", { selector: "td" })).toBeInTheDocument();
@@ -65,6 +74,7 @@ describe("BudgetingPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create monthly budget" }));
     await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("create_budget_period", { templateId: "template", month: "2026-12" }));
     expect(await screen.findByRole("status")).toHaveTextContent("independent plan");
+    expect(document.activeElement).toBe(document.getElementById("budget-period-review"));
   });
 
   it("edits a monthly snapshot independently", async () => {
@@ -86,6 +96,7 @@ describe("BudgetingPage", () => {
 
   it("loads CSV budget rows into the template editor for review before saving", async () => {
     render(<BudgetingPage />);
+    fireEvent.click(await screen.findByText("Import a budget plan"));
     const file = new File(["Category,Planned Amount,Type\nFood,250.00,expense"], "November plan.csv", { type: "text/csv" });
     fireEvent.change(await screen.findByLabelText("Budget plan file"), { target: { files: [file] } });
     expect(await screen.findByRole("status")).toHaveTextContent("1 plan items loaded for review");

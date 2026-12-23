@@ -229,14 +229,16 @@ export default function AnalyticsPage() {
           <h2 className="font-semibold">Category breakdown</h2>
           <p className="mb-4 mt-1 text-xs text-slate-500">Expense mix by allocated amount · {currency}. Select a category to inspect its transactions.</p>
           <ExpenseCategoryDonut categories={data.category_breakdown} currency={currency} />
-          <ul className="mt-4 divide-y border-y border-[var(--workspace-line)]">
+          <details className="mt-4">
+            <summary className="cursor-pointer py-2 text-sm font-semibold">Browse categories · {data.category_breakdown.length}</summary>
+            <ul className="divide-y border-y border-[var(--workspace-line)]">
             {data.category_breakdown.map((item, index) => <li key={`${item.category_id}-${item.transaction_type}-${index}`}>
               <button type="button" aria-label={`View transactions for ${item.name} (${item.transaction_type})`} onClick={() => openCategoryTransactions(item)} aria-expanded={selectedCategory?.category_id === item.category_id && selectedCategory?.transaction_type === item.transaction_type} className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:bg-[var(--workspace-subtle-surface)]">
                 <span>{item.name}<span className="workspace-muted ml-2 text-xs capitalize">{item.transaction_type}</span></span>
                 <span className="flex items-center gap-2"><strong>{money(item.amount_minor, currency)}</strong><span className="workspace-accent text-xs">View</span></span>
               </button>
             </li>)}
-          </ul>
+            </ul>
           {selectedCategory && <section aria-label={`Transactions for ${selectedCategory.name}`} className="mt-4 rounded-lg border border-[var(--workspace-line)] bg-[var(--workspace-subtle-surface)] p-3">
             <div className="flex items-center justify-between gap-3"><h3 className="text-sm font-semibold">Transactions for {selectedCategory.name}</h3><button type="button" onClick={closeCategoryTransactions} className="text-xs font-medium underline">Close</button></div>
             {categoryTransactionsBusy && categoryTransactions.length === 0 && <p role="status" className="workspace-muted mt-3 text-sm">Loading category transactions…</p>}
@@ -251,6 +253,7 @@ export default function AnalyticsPage() {
             {!categoryTransactionsBusy && !categoryTransactionsError && categoryTransactions.length === 0 && <p className="workspace-muted mt-3 text-sm">No transactions match this category in the selected report range.</p>}
             {categoryTransactions.length < categoryTransactionsTotal && <button type="button" disabled={categoryTransactionsBusy} onClick={() => void loadCategoryTransactions(selectedCategory, categoryTransactionsOffset)} className="mt-3 rounded-md border border-[var(--workspace-line)] px-3 py-1.5 text-sm font-medium disabled:opacity-50">{categoryTransactionsBusy ? "Loading…" : `Load more (${categoryTransactionsTotal - categoryTransactions.length} remaining)`}</button>}
           </section>}
+          </details>
         </section>
         <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="text-lg font-semibold">Cash flow by account</h2><p className="mb-4 mt-1 text-xs text-slate-500">Posted income, gross expenses and refunds · {currency}</p><AccountActivityChart accounts={data.account_comparison} currency={currency} /></section>
         <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold">Repeated expense descriptions</h2><p className="mb-4 mt-1 text-xs text-slate-500">Same description appears at least three times · {currency}</p>{data.recurring_expenses.length ? <div className="space-y-3">{data.recurring_expenses.map((item) => <div key={item.name} className="flex justify-between gap-3 text-sm"><span>{item.name}</span><strong>{money(item.amount_minor,currency)}</strong></div>)}</div> : <EmptyState className="rounded-lg bg-[var(--workspace-subtle-surface)] p-4">No repeated descriptions found in this range.</EmptyState>}</section>

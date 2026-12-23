@@ -17,7 +17,22 @@ describe("SavingsPage", () => {
     mocks.accounts.mockResolvedValue([]);
     mocks.invoke.mockImplementation(async (command: string) => command === "list_savings_goals" ? [{ id: "goal", name: "Emergency fund", target_amount_minor: 100000, contributed_minor: 12500, currency_code: "KES", target_date: null, status: "active", account_id: null }] : command === "list_eligible_savings_transfers" ? [] : "created");
   });
+  it("does not show the yield estimator while preserving savings tracking", async () => {
+    render(<SavingsPage />);
+    expect(await screen.findByRole("heading", { name: "Emergency fund" })).toBeInTheDocument();
+    expect(screen.queryByText("Compound yield estimator")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Configure allocation engine" }));
+    expect(screen.getByLabelText("Monthly allocation amount")).toBeInTheDocument();
+  });
   it("shows saved progress", async () => { render(<SavingsPage />); expect(await screen.findByText(/\/ KES/)).toBeInTheDocument(); });
+  it("focuses the goal portfolio after creating a goal", async () => {
+    render(<SavingsPage />);
+    fireEvent.change(await screen.findByLabelText("Goal name"), { target: { value: "Travel" } });
+    fireEvent.change(screen.getByLabelText("Target amount (KES)"), { target: { value: "250.00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save goal" }));
+    await waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("create_savings_goal", expect.objectContaining({ request: expect.objectContaining({ name: "Travel", target_amount_minor: 25000 }) })));
+    expect(document.activeElement).toBe(document.getElementById("goal-portfolio"));
+  });
   it("saves the savings ledger as a CSV file", async () => {
     mocks.invoke.mockImplementation(async (command: string) => command === "list_savings_goals" ? [{ id: "goal", name: "Emergency fund", target_amount_minor: 100000, contributed_minor: 12500, currency_code: "KES", target_date: null, status: "active", account_id: null }] : command === "list_savings_contributions" ? [] : command === "list_eligible_savings_transfers" ? [] : "created");
     render(<SavingsPage />);

@@ -46,7 +46,7 @@ This document records the behavior implied by the nine design screens that does 
 ### Savings
 
 - Add allocation rules and execution history for automatic skims, payroll sweeps, and transfer-triggered allocation. Existing transfer linking only records an already-posted transfer.
-- Define supported account yield/rate, compounding, tax, and maturity calculations before displaying yield estimators or projected goal dates beyond the currently stored target date.
+- The savings-page yield estimator was removed because it lacked an account-backed rate and compounding model. Define supported yield/rate, tax, and maturity calculations before considering any future yield estimator or projected goal dates beyond the currently stored target date.
 - Savings contribution ledger and CSV export are implemented for manual contributions and linked transfers.
 
 ### Analytics

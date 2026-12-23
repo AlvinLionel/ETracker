@@ -1470,6 +1470,20 @@ For cross-device identity, use a dedicated immutable sync ID mapped to each devi
 
 See the [offline device sync design](../offline-device-sync-design.md). ADR-022 supersedes ADR-008's cloud-sync readiness direction for this planned capability; cloud synchronization is not part of this decision.
 
+### ADR-023 — Account currency selection and conversion semantics
+
+**Status:** Pending user confirmation
+
+**Date:** 22 December 2026
+
+**Related documents:** DOC-002, DOC-004, DOC-005
+
+**Context:** Account creation currently defaults to and validates KES. Enabling other account currencies affects ledger totals, imports, analytics, budgets, savings, and forecasts. No exchange-rate provider or historical-rate persistence policy is currently defined.
+
+**Decision:** Pending. The user must choose whether non-KES values remain in their native currency with totals kept separate, or are converted to KES. If conversion is selected, the exchange-rate source, historical-versus-current rate semantics, rate provenance/timestamp, and offline behavior must be agreed before implementation. Supported currency choices for dropdown fields also require confirmation.
+
+**Provisional recommendation:** Preserve entered amounts and account balances in native currency and keep cross-currency totals separate. Do not silently convert financial records using a potentially stale or unavailable rate. This is a recommendation, not an approved decision.
+
 ## 10. Current Decision Status Summary
 
 | Category | Status |
@@ -1477,6 +1491,7 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 | Personal-first, local-first product direction | Approved |
 | Windows desktop initial target | Approved |
 | KES initial currency | Approved |
+| Account currency selection and non-KES processing | Pending user confirmation (`ADR-023`) |
 | Offline core functionality | Approved |
 | No live M-Pesa/bank APIs in v1 | Approved |
 | Manual and imported transactions | Approved |

@@ -3,7 +3,7 @@
 **Document ID:** DOC-005  
 **Version:** 0.3  
 **Status:** Revised Draft  
-**Last Updated:** 4 November 2026
+**Last Updated:** 22 December 2026
 
 ---
 
@@ -106,7 +106,7 @@ Theme changes must apply consistently across all screens and visual components.
 
 ### 2.4.1 Current Implementation Note
 
-The app shell and all feature screens share warm neutral light surfaces, restrained purple selection states, and charcoal/navy dark surfaces through shared CSS tokens. The large app background uses a low-contrast 32px accounting grid in both themes; panels and controls retain clean solid surfaces. Statement imports lead the Finance navigation and explain that imported statements are the primary source for historical spending, with manual entry for cash or missing activity. Budgeting presents monthly plans in an editable, row-numbered finance worksheet. Analytics includes responsive SVG monthly grouped bars and an expense-category donut with exact accessible data tables. Common panel, neutral text, border, and status color utilities resolve through shared tokens, including legacy feature pages. Desktop E2E verifies account creation, transaction entry/edit/audit, transfer and fee, void, reversal, CSV statement staging through finalization, theme choice and encrypted backup/restore in Edge. Detailed layout, accessibility and installer/backup workflows still need desktop review; preserve existing business behavior during continued redesign.
+The app shell and all feature screens share warm neutral light surfaces, restrained purple selection states, and charcoal/navy dark surfaces through shared CSS tokens. The large app background uses a low-contrast 32px accounting grid in both themes; panels and controls retain clean solid surfaces. Statement imports lead the Finance navigation and explain that imported statements are the primary source for historical spending, with manual entry for cash or missing activity. Budgeting presents monthly plans in an editable, row-numbered finance worksheet; its external-plan import is a secondary section collapsed by default. Category collections and the analytics category list also use collapsed disclosures while the analytics chart remains visible. Successful record and plan creation moves keyboard focus and scroll position to the resulting list or review area. Analytics includes responsive SVG monthly grouped bars and an expense-category donut with exact accessible data tables. Common panel, neutral text, border, and status color utilities resolve through shared tokens, including legacy feature pages. Desktop E2E verifies account creation, transaction entry/edit/audit, transfer and fee, void, reversal, CSV statement staging through finalization, theme choice and encrypted backup/restore in Edge. Detailed layout, accessibility and installer/backup workflows still need desktop review; preserve existing business behavior during continued redesign.
 
 ### 2.5 Colour Semantics
 
