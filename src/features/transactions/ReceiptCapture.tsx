@@ -13,6 +13,43 @@ function ocrAsset(path: string): string {
   return new URL(`/ocr/${path}`, window.location.href).toString();
 }
 
+async function makeHighContrastReceipt(file: File): Promise<HTMLCanvasElement> {
+  const bitmap = await createImageBitmap(file);
+  const targetWidth = Math.min(2400, Math.max(bitmap.width, 1600));
+  const scale = targetWidth / bitmap.width;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) {
+    bitmap.close();
+    throw new Error("Receipt image could not be prepared.");
+  }
+
+  context.fillStyle = "white";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let index = 0; index < image.data.length; index += 4) {
+    const gray = image.data[index] * 0.299 + image.data[index + 1] * 0.587 + image.data[index + 2] * 0.114;
+    const contrast = Math.max(0, Math.min(255, (gray - 128) * 1.45 + 128));
+    image.data[index] = contrast;
+    image.data[index + 1] = contrast;
+    image.data[index + 2] = contrast;
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+function suggestionScore(suggestions: ReceiptSuggestions | null, confidence: number): number {
+  if (!suggestions) return 0;
+  return Number(Boolean(suggestions.merchant)) * 20 + Number(Boolean(suggestions.amount)) * 50 + Number(Boolean(suggestions.date)) * 20 + Math.max(0, confidence) / 100;
+}
+
 export default function ReceiptCapture({ disabled = false, onApply }: ReceiptCaptureProps) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -50,7 +87,20 @@ export default function ReceiptCapture({ disabled = false, onApply }: ReceiptCap
         },
       });
       const result = await worker.recognize(file);
-      const extracted = extractReceiptSuggestions(result.data.text);
+      let extracted = extractReceiptSuggestions(result.data.text);
+      let confidence = result.data.confidence;
+      if (confidence < 92 || !extracted?.merchant || !extracted.amount || !extracted.date) {
+        setMessage("Improving receipt readability locally…");
+        setProgress(0);
+        const enhanced = await makeHighContrastReceipt(file);
+        const retry = await worker.recognize(enhanced);
+        const retrySuggestions = extractReceiptSuggestions(retry.data.text);
+        if (suggestionScore(retrySuggestions, retry.data.confidence) > suggestionScore(extracted, confidence)) {
+          extracted = retrySuggestions;
+          confidence = retry.data.confidence;
+        }
+        setMessage("");
+      }
       if (!extracted) {
         setMessage("This image did not look like a receipt. You can still enter the transaction manually.");
         return;

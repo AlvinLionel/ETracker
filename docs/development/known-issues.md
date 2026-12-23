@@ -36,6 +36,8 @@ These items were reported during mobile use and are tracked here until implement
 |---|---|---|---|
 | OW-012 | Receipt OCR quality | A supermarket receipt tested by the owner was not recognized accurately; characters in the receipt were misread. Improve local receipt OCR for merchant, clearly labelled total, and unambiguous date suggestions. Evaluate against representative receipt images and retain user review before any transaction is saved. | Reproduce and establish a representative evaluation set and measurable acceptance criteria; inspect preprocessing/recognition options and improve as needed. Not yet started. This concerns receipt-entry OCR; scanned statement-PDF OCR is tracked separately under OW-002. |
 
+OW-012 first implementation slice: uncertain or incomplete reads now retry with a locally upscaled grayscale/high-contrast image, and labelled totals tolerate common O/0 and I/1 OCR substitutions. Representative supermarket-receipt accuracy evaluation and measurable criteria remain open; the existing row's “not yet started” refers to that evaluation work.
+
 ## Confirmed defects and risks
 
 | ID | Area | Finding and impact | Evidence / next action | Status |
