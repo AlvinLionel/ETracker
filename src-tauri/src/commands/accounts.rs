@@ -5,6 +5,7 @@ use crate::{
     },
     infrastructure::database::Database,
     persistence::accounts::SqliteAccountRepository,
+    persistence::preferences::SqlitePreferencesRepository,
 };
 
 use serde::{Deserialize, Serialize};
@@ -48,6 +49,7 @@ pub struct CreateAccountRequest {
     pub account_type_detail: Option<String>,
     pub institution_name: Option<String>,
     pub notes: Option<String>,
+    pub currency_code: Option<String>,
     pub opening_balance: Option<OpeningBalanceRequest>,
 }
 
@@ -116,8 +118,17 @@ pub fn create_account(
         request.notes,
     )
     .map_err(map_validation_error)?
+    .with_currency_code(request.currency_code.unwrap_or_else(|| "KES".to_string()))
+    .map_err(map_validation_error)?
     .with_account_type_detail(request.account_type_detail)
     .map_err(map_validation_error)?;
+    let preferences = SqlitePreferencesRepository::new(state.inner()).get()?;
+    if !preferences
+        .supported_currencies
+        .contains(&account.currency_code)
+    {
+        return Err("Select a currency enabled in Accounts settings.".into());
+    }
 
     if let Some(opening_balance) = request.opening_balance {
         let opening_balance =

@@ -11,6 +11,7 @@ describe("AccountForm", () => {
     render(
       <AccountForm
         isSubmitting={false}
+        supportedCurrencies={["KES", "USD"]}
         onSubmit={onSubmit}
         onCancel={vi.fn()}
       />,
@@ -29,6 +30,7 @@ describe("AccountForm", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Personal M-Pesa",
       account_type: "mobile_money",
+      currency_code: "KES",
       account_type_detail: null,
       institution_name: "Safaricom",
       notes: null,
@@ -43,6 +45,7 @@ describe("AccountForm", () => {
     render(
       <AccountForm
         isSubmitting={false}
+        supportedCurrencies={["KES", "USD"]}
         onSubmit={onSubmit}
         onCancel={vi.fn()}
       />,
@@ -71,6 +74,7 @@ describe("AccountForm", () => {
     render(
       <AccountForm
         isSubmitting={false}
+        supportedCurrencies={["KES", "USD"]}
         onSubmit={onSubmit}
         onCancel={vi.fn()}
       />,
@@ -99,6 +103,7 @@ describe("AccountForm", () => {
     expect(onSubmit).toHaveBeenCalledWith({
       name: "Equity Personal",
       account_type: "bank",
+      currency_code: "KES",
       account_type_detail: null,
       institution_name: "Equity Bank",
       notes: null,
@@ -112,7 +117,7 @@ describe("AccountForm", () => {
   it("keeps the form open on backdrop interaction and requires a custom type for Other", async () => {
     const onCancel = vi.fn();
     const onSubmit = vi.fn().mockResolvedValue(undefined);
-    render(<AccountForm isSubmitting={false} onSubmit={onSubmit} onCancel={onCancel} />);
+    render(<AccountForm supportedCurrencies={["KES", "USD"]} isSubmitting={false} onSubmit={onSubmit} onCancel={onCancel} />);
 
     fireEvent.mouseDown(screen.getByRole("dialog").parentElement!);
     expect(onCancel).not.toHaveBeenCalled();
@@ -130,5 +135,16 @@ describe("AccountForm", () => {
       account_type: "other",
       account_type_detail: "Investment account",
     }));
+  });
+
+  it("sends the selected account currency and labels opening balance accordingly", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<AccountForm supportedCurrencies={["KES", "USD"]} isSubmitting={false} onSubmit={onSubmit} onCancel={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/Account name/), { target: { value: "US wallet" } });
+    fireEvent.change(screen.getByLabelText("Account currency"), { target: { value: "USD" } });
+    expect(screen.getByText("Amount (USD)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Amount (USD)"), { target: { value: "12.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ currency_code: "USD", opening_balance: expect.objectContaining({ amount_minor: 1250 }) }));
   });
 });

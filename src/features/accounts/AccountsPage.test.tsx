@@ -35,8 +35,17 @@ describe("AccountsPage", () => {
     invoke.mockImplementation((command: string) => {
       if (command === "list_active_accounts") return Promise.resolve([activeAccount]);
       if (command === "list_archived_accounts") return Promise.resolve([archivedAccount]);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       return Promise.resolve(0);
     });
+  });
+
+  it("saves the supported currency selection before offering it for account creation", async () => {
+    render(<AccountsPage />);
+    fireEvent.click(await screen.findByLabelText("Support USD"));
+    fireEvent.click(screen.getByRole("button", { name: "Save supported currencies" }));
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith("set_user_preferences", { preferences: expect.objectContaining({ supported_currencies: ["KES", "USD"] }) }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Supported currencies saved");
   });
 
   it("switches between active and archived accounts with an accessible toggle state", async () => {
@@ -59,6 +68,7 @@ describe("AccountsPage", () => {
       if (command === "list_active_accounts") return Promise.resolve([activeAccount, foreignAccount]);
       if (command === "list_archived_accounts") return Promise.resolve([]);
       if (command === "get_account_balance") return Promise.resolve(args?.id === "active-1" ? 12500 : 9000000);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       return Promise.resolve(0);
     });
 
@@ -76,6 +86,7 @@ describe("AccountsPage", () => {
       if (command === "list_active_accounts") return Promise.resolve([activeAccount, foreignAccount]);
       if (command === "list_archived_accounts") return Promise.resolve([]);
       if (command === "get_account_balance") return Promise.resolve(args?.id === "active-1" ? 12500 : 9000000);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       return Promise.resolve(0);
     });
     render(<AccountsPage />);
@@ -91,6 +102,7 @@ describe("AccountsPage", () => {
     invoke.mockImplementation((command: string, args?: { request?: Record<string, unknown> }) => {
       if (command === "list_active_accounts") return Promise.resolve([activeAccount]);
       if (command === "list_archived_accounts") return Promise.resolve([archivedAccount]);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       if (command === "csv_rows") return Promise.resolve([
         ["Account Name", "Account Number", "Type", "Institution", "Opening Balance", "Opening Date", "Currency"],
         ["Everyday account", "123456789012", "bank", "Example Bank", "", "", "KES"],
@@ -99,7 +111,7 @@ describe("AccountsPage", () => {
       ]);
       if (command === "create_account") {
         expect(args?.request).toEqual({
-          name: "Travel wallet", account_type: "mobile_money", account_type_detail: null, institution_name: "M-Pesa", notes: null,
+          name: "Travel wallet", account_type: "mobile_money", account_type_detail: null, institution_name: "M-Pesa", currency_code: "KES", notes: null,
           opening_balance: { amount_minor: 1250, occurred_at: "2026-11-01T00:00:00Z" },
         });
         expect(JSON.stringify(args?.request)).not.toContain("987654321098");
@@ -114,11 +126,11 @@ describe("AccountsPage", () => {
     fireEvent.change(screen.getByLabelText("Account list file"), { target: { files: [file] } });
 
     expect(await screen.findByText(/already exists or appears earlier/)).toBeInTheDocument();
-    expect(screen.getByText(/Currency USD is unsupported/)).toBeInTheDocument();
+    expect(screen.getByText(/Currency USD is not enabled/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Create selected accounts" }));
 
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("create_account", expect.anything()));
-    expect(await screen.findByRole("status")).toHaveTextContent("1 account imported");
+    expect(await screen.findByText("1 account imported.")).toBeInTheDocument();
     expect(invoke.mock.calls.filter(([command]) => command === "create_account")).toHaveLength(1);
     expect(document.activeElement).toBe(document.getElementById("account-new-1"));
   });
@@ -127,6 +139,7 @@ describe("AccountsPage", () => {
     invoke.mockImplementation((command: string) => {
       if (command === "list_active_accounts") return Promise.resolve([]);
       if (command === "list_archived_accounts") return Promise.resolve([]);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       if (command === "csv_rows") return Promise.resolve([["Account Name", "Type"], ["Offline account", "bank"]]);
       if (command === "create_account") return Promise.reject(new Error("Database unavailable"));
       return Promise.resolve(undefined);
@@ -136,7 +149,7 @@ describe("AccountsPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Create selected accounts" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Row 2: Database unavailable");
-    expect(screen.getByRole("status")).toHaveTextContent("0 accounts imported; 1 need attention");
+    expect(screen.getByText("0 accounts imported; 1 need attention.")).toBeInTheDocument();
     expect(screen.getByText("Database unavailable")).toBeInTheDocument();
   });
 
@@ -154,6 +167,7 @@ describe("AccountsPage", () => {
     invoke.mockImplementation((command: string) => {
       if (command === "list_active_accounts") return Promise.resolve([]);
       if (command === "list_archived_accounts") return Promise.resolve([]);
+      if (command === "get_user_preferences") return Promise.resolve({ subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] });
       if (command === "xlsx_sheet_names") return Promise.resolve(["Accounts", "Notes"]);
       if (command === "xlsx_rows") return Promise.resolve([["Account Name", "Type"], ["Mobile wallet", "mobile money"]]);
       return Promise.resolve(undefined);

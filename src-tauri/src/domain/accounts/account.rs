@@ -111,11 +111,20 @@ impl NewAccount {
     }
 
     pub fn validate_currency(currency_code: &str) -> Result<(), AccountValidationError> {
-        if currency_code != "KES" {
+        if !["KES", "USD", "EUR", "GBP", "UGX", "TZS", "RWF", "ZAR"].contains(&currency_code) {
             return Err(AccountValidationError::UnsupportedCurrency);
         }
 
         Ok(())
+    }
+
+    pub fn with_currency_code(
+        mut self,
+        currency_code: String,
+    ) -> Result<Self, AccountValidationError> {
+        Self::validate_currency(&currency_code)?;
+        self.currency_code = currency_code;
+        Ok(self)
     }
 
     pub fn with_account_type_detail(
@@ -254,5 +263,15 @@ mod tests {
                 .as_deref(),
             Some("Investment account")
         );
+    }
+
+    #[test]
+    fn accepts_only_curated_account_currencies() {
+        let account = NewAccount::new("Dollar wallet".into(), AccountType::Cash, None, None)
+            .unwrap()
+            .with_currency_code("USD".into())
+            .unwrap();
+        assert_eq!(account.currency_code, "USD");
+        assert!(NewAccount::validate_currency("CAD").is_err());
     }
 }

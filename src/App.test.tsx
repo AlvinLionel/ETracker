@@ -6,7 +6,15 @@ import App from "./App";
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: vi.fn((command: string) => Promise.resolve(
     command === "get_user_preferences"
-      ? { theme: "system" }
+      ? {
+        subscription_reminders_enabled: true,
+        subscription_reminder_days: 7,
+        android_subscription_notifications_enabled: false,
+        theme: "system",
+        grid_opacity: 5,
+        row_density: "standard",
+        supported_currencies: ["KES"],
+      }
       : command === "search_transactions"
         ? { items: [], total: 0 }
         : [],

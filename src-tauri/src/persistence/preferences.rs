@@ -2,6 +2,8 @@ use crate::infrastructure::database::Database;
 use rusqlite::{OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
+const SUPPORTED_CURRENCY_CODES: &[&str] = &["KES", "USD", "EUR", "GBP", "UGX", "TZS", "RWF", "ZAR"];
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct UserPreferences {
     pub subscription_reminders_enabled: bool,
@@ -10,6 +12,24 @@ pub struct UserPreferences {
     pub theme: String,
     pub grid_opacity: u8,
     pub row_density: String,
+    pub supported_currencies: Vec<String>,
+}
+
+fn validate_supported_currencies(currencies: &[String]) -> Result<(), String> {
+    if currencies.is_empty()
+        || !currencies.iter().any(|currency| currency == "KES")
+        || currencies
+            .iter()
+            .any(|currency| !SUPPORTED_CURRENCY_CODES.contains(&currency.as_str()))
+        || currencies
+            .iter()
+            .collect::<std::collections::HashSet<_>>()
+            .len()
+            != currencies.len()
+    {
+        return Err("Select KES and only unique currencies from the supported list.".into());
+    }
+    Ok(())
 }
 
 pub struct SqlitePreferencesRepository<'a> {
@@ -66,6 +86,17 @@ impl<'a> SqlitePreferencesRepository<'a> {
             .optional()
             .map_err(|e| e.to_string())?
             .unwrap_or_else(|| "standard".into());
+        let supported_currencies: Vec<String> = connection
+            .query_row(
+                "SELECT preference_value FROM user_preferences WHERE preference_key='supported_currencies'",
+                [],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()
+            .map_err(|e| e.to_string())?
+            .map(|value| serde_json::from_str(&value).map_err(|_| "Stored supported currencies are invalid"))
+            .transpose()?
+            .unwrap_or_else(|| vec!["KES".to_string()]);
         if !["system", "light", "dark"].contains(&theme.as_str()) {
             return Err("Stored theme preference is invalid.".into());
         }
@@ -75,6 +106,7 @@ impl<'a> SqlitePreferencesRepository<'a> {
         if !["compact", "standard", "comfortable"].contains(&row_density.as_str()) {
             return Err("Stored row density is invalid.".into());
         }
+        validate_supported_currencies(&supported_currencies)?;
         Ok(UserPreferences {
             subscription_reminders_enabled: enabled
                 .parse()
@@ -88,6 +120,7 @@ impl<'a> SqlitePreferencesRepository<'a> {
             theme,
             grid_opacity,
             row_density,
+            supported_currencies,
         })
     }
 
@@ -104,6 +137,7 @@ impl<'a> SqlitePreferencesRepository<'a> {
         if !["compact", "standard", "comfortable"].contains(&preferences.row_density.as_str()) {
             return Err("Row density must be compact, standard, or comfortable.".into());
         }
+        validate_supported_currencies(&preferences.supported_currencies)?;
         let mut connection = self
             .database
             .connection()
@@ -128,12 +162,18 @@ impl<'a> SqlitePreferencesRepository<'a> {
             ("theme", preferences.theme.clone()),
             ("grid_opacity", preferences.grid_opacity.to_string()),
             ("row_density", preferences.row_density.clone()),
+            (
+                "supported_currencies",
+                serde_json::to_string(&preferences.supported_currencies)
+                    .map_err(|e| e.to_string())?,
+            ),
         ] {
             transaction.execute(
                 "INSERT INTO user_preferences(preference_key,preference_value,updated_at) VALUES (?1,?2,CURRENT_TIMESTAMP) ON CONFLICT(preference_key) DO UPDATE SET preference_value=excluded.preference_value,updated_at=CURRENT_TIMESTAMP",
                 params![key, value],
             ).map_err(|e| e.to_string())?;
         }
+
         transaction.commit().map_err(|e| e.to_string())
     }
 }
@@ -155,7 +195,8 @@ mod tests {
                 android_subscription_notifications_enabled: false,
                 theme: "system".into(),
                 grid_opacity: 5,
-                row_density: "standard".into()
+                row_density: "standard".into(),
+                supported_currencies: vec!["KES".into()]
             }
         );
         assert!(
@@ -166,7 +207,8 @@ mod tests {
                     android_subscription_notifications_enabled: false,
                     theme: "dark".into(),
                     grid_opacity: 5,
-                    row_density: "standard".into()
+                    row_density: "standard".into(),
+                    supported_currencies: vec!["KES".into()]
                 })
                 .is_err()
         );
@@ -177,6 +219,7 @@ mod tests {
             theme: "dark".into(),
             grid_opacity: 11,
             row_density: "compact".into(),
+            supported_currencies: vec!["KES".into(), "USD".into()],
         };
         repository.set(&updated).unwrap();
         assert_eq!(repository.get().unwrap(), updated);
@@ -184,6 +227,26 @@ mod tests {
             repository
                 .set(&UserPreferences {
                     grid_opacity: 13,
+                    ..updated.clone()
+                })
+                .is_err()
+        );
+        assert_eq!(
+            repository.get().unwrap().supported_currencies,
+            vec!["KES", "USD"]
+        );
+        assert!(
+            repository
+                .set(&UserPreferences {
+                    supported_currencies: vec!["USD".into()],
+                    ..updated.clone()
+                })
+                .is_err()
+        );
+        assert!(
+            repository
+                .set(&UserPreferences {
+                    supported_currencies: vec!["KES".into(), "KES".into()],
                     ..updated.clone()
                 })
                 .is_err()

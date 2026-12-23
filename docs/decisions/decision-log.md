@@ -1472,17 +1472,17 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 
 ### ADR-023 — Account currency selection and conversion semantics
 
-**Status:** Pending user confirmation
+**Status:** Supported-currency selection approved; conversion semantics deferred
 
 **Date:** 22 December 2026
 
 **Related documents:** DOC-002, DOC-004, DOC-005
 
-**Context:** Account creation currently defaults to and validates KES. Enabling other account currencies affects ledger totals, imports, analytics, budgets, savings, and forecasts. No exchange-rate provider or historical-rate persistence policy is currently defined.
+**Context:** Account creation previously defaulted to and validated KES. Other currencies need to be selectable while preserving accurate native ledger amounts. Consolidated KES reporting would require a reliable exchange-rate source and historical-rate persistence policy, neither of which is currently defined.
 
-**Decision:** Pending. The user must choose whether non-KES values remain in their native currency with totals kept separate, or are converted to KES. If conversion is selected, the exchange-rate source, historical-versus-current rate semantics, rate provenance/timestamp, and offline behavior must be agreed before implementation. Supported currency choices for dropdown fields also require confirmation.
+**Decision:** Accounts exposes a curated currency list (KES, USD, EUR, GBP, UGX, TZS, RWF, ZAR); KES is required and enabled by default. Users can save which currencies are available for new accounts. Account creation and account-list import dropdown/review use the saved selection, and subscription currency selection uses the same supported set. Ledger values stay in their account's native currency. Existing accounts and saved records are not rewritten when a currency is deselected.
 
-**Provisional recommendation:** Preserve entered amounts and account balances in native currency and keep cross-currency totals separate. Do not silently convert financial records using a potentially stale or unavailable rate. This is a recommendation, not an approved decision.
+**Deferred decision:** Do not convert non-KES amounts into KES for dashboard, analytics, or forecast common-ground totals yet. Those screens continue using their existing currency-specific calculations and must not imply an exchange-rate conversion. Before implementing consolidated KES amounts, define the rate source, historical-versus-current rate semantics, rate provenance/timestamp, precision/rounding, and offline/stale-rate behavior. This cross-cutting decision is intentionally deferred until a reliable solution is selected.
 
 ## 10. Current Decision Status Summary
 

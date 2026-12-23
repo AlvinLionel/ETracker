@@ -21,6 +21,7 @@ export interface OpeningBalanceInput {
 export interface CreateAccountInput {
   name: string;
   account_type: AccountType;
+  currency_code?: string;
   account_type_detail?: string | null;
   institution_name?: string | null;
   notes?: string | null;

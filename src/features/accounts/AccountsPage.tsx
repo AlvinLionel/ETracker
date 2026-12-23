@@ -11,8 +11,10 @@ import type { Account, AccountType, CreateAccountInput, UpdateAccountInput } fro
 import { serializeCsv } from "../analytics/csv";
 import { saveTextFile } from "../../shared/saveTextFile";
 import { focusAndScrollTo } from "../../shared/focusAndScrollTo";
+import { CURRENCY_OPTIONS, DEFAULT_SUPPORTED_CURRENCIES } from "../../shared/currencies";
 
-type AccountImportDraft = { row: number; name: string; account_type: AccountType; account_type_detail: string | null; institution_name: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
+type AccountImportDraft = { row: number; name: string; account_type: AccountType; account_type_detail: string | null; institution_name: string; currency_code: string; opening_balance: string; balance_date: string; selected: boolean; issue: string; created: boolean };
+type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable"; supported_currencies: string[] };
 function parseAccountAmount(value: string): number | null {
     const normalized = value.trim().replace(/[,$\s]/g, "").replace(/^[A-Za-z]{3}/, "");
     if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) return null;
@@ -81,6 +83,20 @@ export default function AccountsPage() {
     const [portfolioExportMessage, setPortfolioExportMessage] = useState("");
     const [portfolioExportBusy, setPortfolioExportBusy] = useState(false);
     const [focusAccountId, setFocusAccountId] = useState("");
+    const [preferences, setPreferences] = useState<Preferences | null>(null);
+    const [currencySelection, setCurrencySelection] = useState<string[]>(DEFAULT_SUPPORTED_CURRENCIES);
+    const [preferencesError, setPreferencesError] = useState("");
+    const [preferencesMessage, setPreferencesMessage] = useState("");
+    const [savingCurrencies, setSavingCurrencies] = useState(false);
+
+    useEffect(() => {
+        invoke<Preferences>("get_user_preferences")
+            .then((saved) => {
+                setPreferences(saved);
+                setCurrencySelection(saved.supported_currencies);
+            })
+            .catch(() => setPreferencesError("Currency preferences could not be loaded. New accounts will remain KES-only until preferences are available."));
+    }, []);
 
     useEffect(() => {
         if (!focusAccountId || !accounts.some((account) => account.id === focusAccountId)) return;
@@ -130,6 +146,26 @@ export default function AccountsPage() {
         setShowArchived(false);
         setSelectedAccountId(account.id);
         setFocusAccountId(account.id);
+    }
+
+    async function saveSupportedCurrencies() {
+        if (!preferences || !currencySelection.includes("KES")) {
+            setPreferencesError("Keep KES enabled as the base currency.");
+            return;
+        }
+        setSavingCurrencies(true);
+        setPreferencesError("");
+        setPreferencesMessage("");
+        try {
+            const updated = { ...preferences, supported_currencies: currencySelection };
+            await invoke("set_user_preferences", { preferences: updated });
+            setPreferences(updated);
+            setPreferencesMessage("Supported currencies saved. Existing accounts and amounts are unchanged.");
+        } catch {
+            setPreferencesError("Supported currencies could not be saved. Please try again.");
+        } finally {
+            setSavingCurrencies(false);
+        }
     }
 
     async function handleUpdateAccount(request: UpdateAccountInput) {
@@ -222,8 +258,9 @@ export default function AccountsPage() {
             if (!name && !opening_balance) return [];
             let issue = !name ? "Account name is missing." : "";
             if (!issue && account_type === "other" && !account_type_detail) issue = "Specify the account type for this Other account.";
-            const currency = currencyIndex < 0 ? "KES" : row[currencyIndex]?.trim().toUpperCase() ?? "";
-            if (!issue && currency && !["KES", "KSH", "KSHS"].includes(currency)) issue = `Currency ${currency} is unsupported; new accounts use KES.`;
+            const rawCurrency = currencyIndex < 0 ? "KES" : row[currencyIndex]?.trim().toUpperCase() || "KES";
+            const currency_code = ["KSH", "KSHS"].includes(rawCurrency) ? "KES" : rawCurrency;
+            if (!issue && !currencySelection.includes(currency_code)) issue = `Currency ${currency_code} is not enabled in Supported currencies.`;
             if (!issue && opening_balance) {
                 const amount = parseAccountAmount(opening_balance);
                 if (amount === null) issue = "Opening balance must be a non-negative amount with at most two decimal places.";
@@ -233,7 +270,7 @@ export default function AccountsPage() {
             const duplicate = Boolean(name && seen.has(key));
             if (!issue && duplicate) issue = "An account with this name and institution already exists or appears earlier in this file; review it in Accounts instead.";
             if (name) seen.add(key);
-            return [{ row: index + 2, name, account_type, account_type_detail, institution_name, opening_balance, balance_date, selected: !issue, issue, created: false }];
+            return [{ row: index + 2, name, account_type, account_type_detail, institution_name, currency_code, opening_balance, balance_date, selected: !issue, issue, created: false }];
         });
         if (!imported.length) throw new Error("No account rows were found in this file.");
         setAccountImportRows(imported);
@@ -275,7 +312,7 @@ export default function AccountsPage() {
         for (const row of selected) {
             try {
                 const amount = row.opening_balance ? parseAccountAmount(row.opening_balance) : 0;
-                const account = await create({ name: row.name, account_type: row.account_type, account_type_detail: row.account_type_detail, institution_name: row.institution_name || null, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
+                const account = await create({ name: row.name, account_type: row.account_type, account_type_detail: row.account_type_detail, institution_name: row.institution_name || null, currency_code: row.currency_code, notes: null, opening_balance: amount && amount > 0 ? { amount_minor: amount, occurred_at: `${row.balance_date}T00:00:00Z` } : null });
                 if (!firstCreatedAccountId) firstCreatedAccountId = account.id;
                 created += 1;
                 setAccountImportRows((current) => current.map((item) => item.row === row.row ? { ...item, selected: false, created: true, issue: "Imported" } : item));
@@ -319,6 +356,24 @@ export default function AccountsPage() {
             </div>
             {portfolioExportError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{portfolioExportError}</p>}
             {portfolioExportMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{portfolioExportMessage}</p>}
+            {preferencesError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-sm text-rose-800">{preferencesError}</p>}
+            {preferencesMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{preferencesMessage}</p>}
+
+            <section className="workspace-panel rounded-xl p-5">
+                <h2 className="font-semibold">Supported currencies</h2>
+                <p className="workspace-muted mt-1 text-sm">Choose which currencies are available when creating accounts. Existing accounts retain their currency. KES is required as the base currency; balances are not automatically converted.</p>
+                {preferences ? <>
+                    <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+                        {CURRENCY_OPTIONS.map(({ code, name }) => <label key={code} className="flex items-center gap-2 text-sm">
+                            <input aria-label={`Support ${code}`} type="checkbox" checked={currencySelection.includes(code)} disabled={code === "KES"} onChange={(event) => setCurrencySelection((current) => event.target.checked ? [...current, code] : current.filter((item) => item !== code))} />
+                            <span>{name} ({code})</span>
+                        </label>)}
+                    </div>
+                    <button type="button" disabled={savingCurrencies || currencySelection.length === preferences.supported_currencies.length && currencySelection.every((currency) => preferences.supported_currencies.includes(currency))} onClick={() => void saveSupportedCurrencies()} className="mt-4 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium disabled:opacity-50">
+                        {savingCurrencies ? "Saving currencies…" : "Save supported currencies"}
+                    </button>
+                </> : <p role="status" className="mt-3 text-sm text-slate-500">Loading currency preferences…</p>}
+            </section>
 
             {!showArchived && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <MetricCard label="Total portfolio assets" value={formatMoney(portfolioBalanceMinor, portfolioCurrency)} detail="KES accounts only; other currencies shown per account" />
@@ -334,7 +389,7 @@ export default function AccountsPage() {
                     <div>
                         <h2 className="font-semibold">Import an account list</h2>
                         <p className="workspace-muted mt-1 text-sm">
-                            Review CSV or Excel account details before importing. New accounts use KES.
+                            Review CSV or Excel account details before importing. Currency must be enabled above.
                             Account numbers are never retained; exact name and institution duplicates are skipped.
                         </p>
                     </div>
@@ -383,7 +438,8 @@ export default function AccountsPage() {
                                             <th className="p-2">Account</th>
                                             <th className="p-2">Type</th>
                                             <th className="p-2">Institution</th>
-                                            <th className="p-2 text-right">Opening balance · KES</th>
+                                            <th className="p-2">Currency</th>
+                                            <th className="p-2 text-right">Opening balance</th>
                                             <th className="p-2">Balance date</th>
                                             <th className="p-2">Review</th>
                                         </tr>
@@ -403,6 +459,7 @@ export default function AccountsPage() {
                                                 <td className="p-2">{row.name || "—"}</td>
                                                 <td className="p-2">{row.account_type_detail || accountTypeLabels[row.account_type]}</td>
                                                 <td className="p-2">{row.institution_name || "—"}</td>
+                                                <td className="p-2">{row.currency_code}</td>
                                                 <td className="p-2 text-right">{row.opening_balance || "—"}</td>
                                                 <td className="p-2">{row.balance_date || "—"}</td>
                                                 <td className="p-2">{row.issue || "Ready"}</td>
@@ -528,7 +585,7 @@ export default function AccountsPage() {
                             )}
 
             {isCreateFormOpen && (
-                <AccountForm isSubmitting={isMutating} error={error} onSubmit={handleCreateAccount} onCancel={() => setIsCreateFormOpen(false)} />
+                <AccountForm supportedCurrencies={preferences?.supported_currencies ?? DEFAULT_SUPPORTED_CURRENCIES} isSubmitting={isMutating} error={error} onSubmit={handleCreateAccount} onCancel={() => setIsCreateFormOpen(false)} />
             )}
 
             {editingAccount && (

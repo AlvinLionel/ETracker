@@ -15,11 +15,11 @@ import {
 } from "../../shared/androidSubscriptionNotifications";
 import { Bell, ExternalLink, FileText, HardDrive, Palette } from "lucide-react";
 
-type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable" };
+type Preferences = { subscription_reminders_enabled: boolean; subscription_reminder_days: number; android_subscription_notifications_enabled: boolean; theme: "system" | "light" | "dark"; grid_opacity: number; row_density: "compact" | "standard" | "comfortable"; supported_currencies: string[] };
 type Subscription = { id: string; name: string; amount_minor: number; currency_code: string; frequency: string; next_due_date: string; status: string };
 type DiagnosticReport = { app_version: string; operating_system: string; architecture: string; sqlite_version: string; schema_version: number; latest_supported_schema_version: number; database_integrity: "passed" | "issues_found"; foreign_key_check: "passed" | "issues_found"; diagnostic_retention_days: number; recent_events: { event_code: string; occurred_at: string }[] };
 const money = (minor: number, currency: string) => formatCurrency(minor, currency, { maximumFractionDigits: 2 });
-const defaultPreferences: Preferences = { subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard" };
+const defaultPreferences: Preferences = { subscription_reminders_enabled: true, subscription_reminder_days: 7, android_subscription_notifications_enabled: false, theme: "system", grid_opacity: 5, row_density: "standard", supported_currencies: ["KES"] };
 const settingsSections = [
   { label: "Appearance", target: "Appearance", icon: Palette },
   { label: "Reminders", target: "Subscription reminders", icon: Bell },

@@ -54,7 +54,8 @@ pub fn reset_all_user_data(database: &Database, app_data_dir: &Path) -> Result<(
                      ('android_subscription_notifications_enabled','false'),
                      ('theme','system'),
                      ('grid_opacity','5'),
-                     ('row_density','standard')",
+                     ('row_density','standard'),
+                     ('supported_currencies','[\"KES\"]')",
                 )
                 .map_err(|error| format!("Default settings could not be restored: {error}"))?;
             if has_sequence_table {
@@ -190,6 +191,7 @@ mod tests {
                 theme: "system".into(),
                 grid_opacity: 5,
                 row_density: "standard".into(),
+                supported_currencies: vec!["KES".into()],
             }
         );
         assert_eq!(attachment_count, 0);

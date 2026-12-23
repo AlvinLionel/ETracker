@@ -4,6 +4,7 @@ import type { AccountType, CreateAccountInput } from "./types";
 
 interface AccountFormProps {
     isSubmitting: boolean;
+    supportedCurrencies: string[];
     error?: string | null;
     onSubmit: (request: CreateAccountInput) => Promise<void>;
     onCancel: () => void;
@@ -34,9 +35,10 @@ function currentLocalDateTime(): string {
     return now.toISOString().slice(0, 16);
 }
 
-function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormProps) {
+function AccountForm({ isSubmitting, supportedCurrencies, error, onSubmit, onCancel }: AccountFormProps) {
     const [name, setName] = useState("");
     const [accountType, setAccountType] = useState<AccountType>("mobile_money");
+    const [currencyCode, setCurrencyCode] = useState(supportedCurrencies[0] ?? "KES");
     const [accountTypeDetail, setAccountTypeDetail] = useState("");
     const [institutionName, setInstitutionName] = useState("");
     const [notes, setNotes] = useState("");
@@ -93,6 +95,7 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
             await onSubmit({
                 name: trimmedName,
                 account_type: accountType,
+                currency_code: currencyCode,
                 account_type_detail: accountType === "other" ? accountTypeDetail.trim() : null,
                 institution_name: institutionName.trim() || null,
                 notes: notes.trim() || null,
@@ -168,18 +171,25 @@ function AccountForm({ isSubmitting, error, onSubmit, onCancel }: AccountFormPro
                             <input id="institution-name" maxLength={100} value={institutionName} onChange={(event) => setInstitutionName(event.target.value)} placeholder="e.g. Safaricom, Equity Bank" className={inputClassName} />
                         </div>
 
+                        <div>
+                            <label htmlFor="account-currency" className={labelClassName}>Account currency</label>
+                            <select id="account-currency" value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value)} className={inputClassName}>
+                                {supportedCurrencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
+                            </select>
+                        </div>
+
                         <div className="border-t border-slate-200 pt-5">
                             <h4 className="text-sm font-semibold text-slate-800">
                                 Opening balance
                             </h4>
                             <p className="mt-1 text-xs leading-5 text-slate-500">
-                                Optional. This records the starting balance in your ledger. Its date affects account history and reports; it defaults to now.
+                                Optional. This records the starting balance in {currencyCode}. Its date affects account history and reports; it defaults to now.
                             </p>
 
                             <div className="mt-4 grid gap-4 sm:grid-cols-2">
                                 <div>
                                     <label htmlFor="opening-balance" className={labelClassName}>
-                                        Amount (KES)
+                                        Amount ({currencyCode})
                                     </label>
                                     <input id="opening-balance" type="number" min="0.01" step="0.01" inputMode="decimal" value={openingBalance}
                                         onChange={(event) =>
