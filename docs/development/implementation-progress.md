@@ -31,6 +31,12 @@ Receipt OCR now retries low-confidence or incomplete reads using a locally upsca
 
 Statement imports now surface reviewable cross-account transfer candidates when finalized expense and income records have the same amount and currency and dates within three days. Explicit confirmation atomically voids the two ordinary ledger transactions with audit history and creates one canonical transfer, preserving the original statement records. Category-rule matching handles punctuation variants without partial-word matches and uses the retained statement description if a posted transaction description is blank. Account opening-balance dates remain available because they determine history and report timing, but now default to the local current date and time.
 
+## Current milestone update — 23 December 2026
+
+Settings and Accounts follow-up: supported currencies now use a collapsed-by-default section with a dropdown for adding currencies and a list for removing them; Diagnostics navigates to the support report section; and appearance changes in Settings synchronize with the sidebar theme shortcut. The production frontend build passed. Changes were committed as `8ef5867`.
+
+Android follow-up: the native Kotlin source set, including the system-bar inset bridge, compiled successfully with Gradle task `:app:compileArm64DebugKotlin`. A full Tauri x86_64 debug APK build reached Rust cross-compilation but could not download the uncached `tauri-plugin-barcode-scanner 2.5.3` dependency because crates.io was unreachable. No new APK was produced, so physical/emulator verification of the safe-area layout, receipt picker, QR scanner, and navigation remains open under UXR-019 and OW-013.
+
 ## Mobile and workflow refinement — 22 December 2026
 
 The owner-reported mobile and workflow requests are tracked as UXR-001–018 in [known issues](known-issues.md), with responsive and interaction expectations in the [UI/UX specification](../05-ui-ux-specification.md). The requested UI changes are implemented; mobile-only reports still require device/emulator verification before closure.

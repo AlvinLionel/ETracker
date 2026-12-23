@@ -15,7 +15,7 @@ ETracker is a personal-first, local-first financial management application inten
 
 Windows was the initial release target. Current releases also target Linux desktop and ARM64 Android; core financial functionality operates locally, with financial records controlled by the user.
 
-The application is available for Windows and Linux desktops and Android. A future, user-initiated local device-sync capability is approved as a product direction; no sync is implemented in current releases, and cloud hosting is not part of that direction.
+The application is available for Windows and Linux desktops and Android. User-initiated local sync is an approved direction; the initial desktop QR invitation, Android QR scanning, and metadata-only pairing preview are implemented, while financial-record synchronization remains unfinished. Cloud hosting is not part of that direction.
 
 ETracker is intended to be more than an expense tracker. It will provide an integrated environment for managing accounts, recording financial activity, importing statements, planning budgets, tracking savings, monitoring recurring obligations, analysing financial patterns and evaluating financial forecasts.
 
@@ -470,7 +470,7 @@ The current project is based on the following assumptions:
 - Users must be able to correct uncertain extracted information.
 - Core financial management must remain available offline.
 - Optional AI services require explicit user consent.
-- Future manual local device synchronization is an approved direction, not an implemented release capability.
+- User-initiated local device synchronization is an approved direction. QR pairing and metadata preview are implemented; reviewed financial-record sync remains unfinished.
 
 ## 16. Historical Project Status Snapshot
 

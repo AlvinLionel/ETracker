@@ -15,6 +15,11 @@ The release APK targets Android 7.0 (API 24) and newer and ARM64 devices. GitHub
 
 ## Implemented in this checkpoint
 
+### Follow-up verification — 23 December 2026
+
+- The Android Kotlin source set, including the native WindowInsets bridge, compiles successfully with `:app:compileArm64DebugKotlin` using the local Gradle cache.
+- A full x86_64 debug APK build was attempted through the Tauri Android build command. Frontend compilation succeeded, but Rust Android cross-compilation stopped because `tauri-plugin-barcode-scanner 2.5.3` was not cached and network access to crates.io was unavailable. No updated APK was produced or installed; system-bar, picker, and QR flows remain unverified on-device.
+
 - Generated the Android Studio/Gradle project using the existing Tauri application identifier.
 - Added Android-native secure keyring support for the random SQLCipher database key. The Android keyring stores the secret in app-private SharedPreferences encrypted with a key held by Android Keystore. Key creation and retrieval fail closed. Linux continues using Secret Service; Windows continues using DPAPI.
 - Added an opt-in Android-only setting for scheduled subscription reminders. The preference is separate from the existing in-app reminder setting and defaults off. Notification text is generic and does not expose subscription names or amounts; reminders are scheduled for the local morning before a due date (or the due-date morning when that time has passed). Subscription changes, settings saves, restore, and reset reconcile the pending schedule.
