@@ -1,21 +1,23 @@
-# Design Implementation: Backend Gaps
+# Design Implementation Status and Deferred Work
 
-This document records the behavior implied by the nine design screens that does not currently have a matching persisted backend operation. Existing screens should continue to use their current Tauri commands and real database results. Numbers, institutions, transaction counts, audit hashes, yields, alerts, and customer names shown in the PNG designs are presentation examples, not seed data.
+**Last reviewed:** 23 December 2026
+
+This document tracks the nine original design screens against implemented behavior and deferred capabilities. It is a design-gap register, not the authoritative release-status report; see [known issues](development/known-issues.md) for current limitations and verification gates. Existing screens should use their current Tauri commands and real database results. Numbers, institutions, transaction counts, audit hashes, yields, alerts, and customer names in the PNG designs are presentation examples, not seed data.
 
 ## Already Backed By The Application
 
 - **Dashboard:** `get_dashboard_summary` and `get_analytics_summary` provide balances, posted activity, accounts, budgets, savings progress, subscriptions, historical chart data, and a count of statement workspaces awaiting review with reconciliation discrepancies.
-- **Accounts:** account create, update, archive, reactivate, balance lookup, and account-list import are implemented.
+- **Accounts:** account create, update, archive, reactivate, balance lookup, and account-list import are implemented. Users can enable curated currencies in Accounts settings; account creation and import-review currency choices use the saved set. Values remain in native currency.
 - **Transaction journal:** transaction create, edit, transfer, void, reversal, allocation, attachment, audit history, account filtering, and date filtering are implemented.
 - **Imports:** CSV/XLS/XLSX/PDF staging, review, duplicate/revision handling, finalization, and audit logs are implemented. Upload validation checks supported extensions and binary signatures, mapped transaction date/amount evidence in spreadsheets, and statement cues plus transaction evidence in extracted PDFs before creating a workspace. Budget plans, account lists, unrelated documents and unsupported formats are rejected. Provider-specific normalization remains open pending verified samples. Optional statement-batch reconciliation (DB-043) is exposed in the import review workspace; users can enter opening and closing balances, inspect the expected closing balance and difference, and retry after correcting staged rows. A discrepancy prevents finalization in both the UI and persistence layer. Missing statement balances are recorded as unavailable and do not block import.
 - **Budgeting:** reusable templates, monthly periods, planned items, actual totals, and CSV/XLSX plan import are implemented.
 - **Savings:** goals, manual contributions, eligible incoming-transfer linking, and goal status changes are implemented.
 - **Analytics:** filtered summaries, trends, category breakdown, account comparisons, budget performance, savings progress, recurring expenses, and unusual expenses are implemented.
 - **Forecasting:** local forecast snapshots, schedule configuration, and month evaluation are implemented. The current model is documented by its returned assumptions and limitations.
-- **Settings:** theme and subscription reminder preferences, encrypted backup/restore, and privacy-safe diagnostics are implemented. Subscription operating-system notifications are opt-in on Android; desktop reminders remain in-app.
+- **Settings:** theme, grid opacity, row density, subscription reminders, encrypted backup/restore, and privacy-safe diagnostics are implemented. Subscription operating-system notifications are opt-in on Android; desktop reminders remain in-app.
 - **Exports:** filtered journal, analytics report, monthly budget worksheet, savings contribution ledger, and active account portfolio CSV exports are implemented. Named Analytics filter sets can be saved and reopened. PDF/print output remains open.
 
-## Backend Work Needed
+## Deferred Capabilities and Verification Work
 
 ### Shared Workspace
 
@@ -34,7 +36,7 @@ This document records the behavior implied by the nine design screens that does 
 
 ### Transaction Journal
 
-- Transaction search now supports free text/reference, status and flow filters, account/date filters, and bounded server-side pagination. Selectable batch reconciliation and dedicated split-edit workflows remain unimplemented.
+- Transaction search supports free text/reference, status and flow filters, account/date filters, and bounded server-side pagination. Transaction creation and editing both support category allocations and split amounts. Statement-batch balance reconciliation is available in Imports, not as a journal action; further table interaction and accessibility review remains.
 - Filtered transaction CSV export is implemented with a 10,000-row safety cap. An audit-integrity/hash snapshot service remains unimplemented.
 
 ### Budgeting
@@ -61,7 +63,7 @@ This document records the behavior implied by the nine design screens that does 
 
 ### Settings
 
-- Persisted preferences now include theme, grid opacity, row density, and a separate Android subscription-notification opt-in. Primary/reporting currencies, fiscal-year start, accounting method, backup schedule, vault sync, and notification delivery beyond Android subscription reminders remain open. Desktop reminders are shown only while the app is open; statement-import reminder cadence is undecided.
+- Persisted preferences include theme, grid opacity, row density, and a separate Android subscription-notification opt-in. Supported account currencies are managed from Accounts and govern account creation, account-list import, and subscription currency choices. Conversion of non-KES values into common KES reporting totals is deferred under ADR-023 until exchange-rate source and offline behavior are defined. The fiscal-year start is fixed to January 1, and accounting method remains cash-basis for the initial release. Automated backup scheduling and vault sync are not implemented. Desktop reminders are shown only while the app is open; statement-import reminder cadence is undecided.
 - A local backup command exists, but automated scheduled backups need a lifecycle-safe scheduler and retention policy. The design's hardware keystore, SQLCipher state, and sync status must be sourced from actual platform capabilities before display.
 
 ## Implementation Rule

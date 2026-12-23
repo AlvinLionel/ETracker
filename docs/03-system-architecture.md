@@ -3,7 +3,7 @@
 **Document ID:** DOC-003  
 **Version:** 0.2  
 **Status:** Revised Draft  
-**Last Updated:** 4 November 2026
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -31,14 +31,14 @@ The architecture must:
 8. Provide maintainable and testable modular components.
 9. Support reliable backup and recovery.
 10. Avoid unnecessary platform dependencies.
-11. Accommodate future Linux compatibility.
+11. Support Windows/Linux desktop and ARM64 Android while isolating platform-specific services.
 12. Leave a clear architectural path toward optional local device synchronization without requiring a cloud service.
 
 ### 1.3 Architectural Style
 
 ETracker will initially use a **local-first modular monolithic architecture**.
 
-The application will be delivered as one desktop application with internally separated modules and responsibilities.
+The application is delivered as one Tauri application for desktop and Android, with internally separated modules and responsibilities.
 
 It will not initially use a distributed microservices architecture.
 
@@ -50,7 +50,7 @@ This approach provides clear separation of concerns without introducing the oper
 
 ### 2.1 System Overview
 
-ETracker consists of a desktop application that manages local financial data and optionally communicates with external services when explicitly required.
+ETracker consists of Windows/Linux desktop and ARM64 Android applications that manage local financial data and use external services only when explicitly required by an optional feature.
 
 The initial system context is:
 
@@ -61,7 +61,7 @@ The initial system context is:
                     |
                     v
 +--------------------------------------+
-|          ETracker Desktop App        |
+|      ETracker Desktop + Android      |
 |                                      |
 |  +--------------------------------+  |
 |  |       Presentation Layer       |  |
@@ -81,7 +81,7 @@ The initial system context is:
 |                  |                   |
 |  +--------------------------------+  |
 |  |       Local Data Storage       |  |
-|  | SQLite + Managed Files         |  |
+|  | SQLCipher SQLite + Files       |  |
 |  +--------------------------------+  |
 +--------------------------------------+
                     |
@@ -90,8 +90,8 @@ The initial system context is:
           +---------+----------+
           |                    |
           v                    v
-    External AI          Future Cloud
-    Integration          Synchronization
+    Optional AI          Future Local
+    Service              Network Sync
 ```
 
 Core financial operations must not depend on optional external services.
@@ -200,41 +200,41 @@ Infrastructure implementations should be accessed through defined interfaces whe
 
 The persistence layer provides local storage for authoritative financial records and supporting application data.
 
-Primary technologies:
+Current storage technology:
 
-- SQLite for structured data.
+- SQLCipher-encrypted SQLite for structured data.
 - Application-managed file storage for attachments and source documents.
 
 The Rust backend will manage authoritative database access.
 
-The frontend must not directly manipulate the SQLite database.
+The frontend must not directly manipulate the SQLCipher-encrypted SQLite database.
 
 ---
 
-## 4. Desktop Application Architecture
+## 4. Application Shell Architecture
 
-### 4.1 Desktop Framework
+### 4.1 Application Framework
 
-**Provisional technology: Tauri 2.**
+**Implemented technology: Tauri 2.**
 
-Tauri provides the desktop application shell and communication boundary between the web-based frontend and the native backend.
+Tauri provides the desktop/Android application shell and communication boundary between the web-based frontend and the native backend.
 
-Expected responsibilities:
+Responsibilities include:
 
 - Desktop window management.
 - Frontend asset delivery.
 - Native command invocation.
 - File and operating-system integration.
 - Application packaging.
-- Desktop lifecycle management.
+- Desktop and Android lifecycle management.
 
-Tauri selection remains provisional pending compatibility and dependency verification.
+Tauri 2 is the selected and implemented desktop/mobile shell. Packaging and runtime behavior remain subject to platform-specific release verification.
 
 ### 4.2 Frontend
 
-**Provisional technology: React with TypeScript.**
+**Implemented technology: React with TypeScript.**
 
-The frontend will provide the application's desktop user interface.
+The frontend provides the shared desktop and Android user interface.
 
 Its responsibilities include:
 - Dashboard.
@@ -253,7 +253,7 @@ The frontend should use typed interfaces when communicating with the backend.
 
 ### 4.3 Backend
 
-**Provisional technology: Rust.**
+**Implemented technology: Rust.**
 
 Rust will manage authoritative financial processing and local data operations.
 
@@ -908,9 +908,9 @@ The core forecasting capability must not depend on external AI.
 
 ## 10. Local Data Storage Architecture
 
-### 10.1 SQLite Database
+### 10.1 SQLCipher Database
 
-SQLite is the provisional primary database.
+The primary database is SQLite protected by SQLCipher and managed by the Rust backend. Its random encryption key is protected by Windows DPAPI, Linux Secret Service, or Android Keystore. Startup fails closed when the platform key cannot be safely retrieved.
 
 It stores structured application information, including:
 - Accounts.
@@ -970,12 +970,13 @@ Database operations must be mediated through application services and domain val
 
 Financial records are sensitive and must be protected.
 
-The application should:
+The application:
 - Restrict access through appropriate operating-system and application mechanisms.
 - Avoid unnecessary external data transmission.
 - Minimize sensitive information in logs.
 - Protect backup files.
-- Evaluate database and attachment encryption.
+- Encrypt the database with SQLCipher using a platform-protected key.
+- Encrypt attachment bytes with AES-GCM and exported backups with passphrase-based authenticated encryption.
 
 ### 11.2 External Integrations
 
@@ -1080,7 +1081,7 @@ The application should not silently continue when authoritative financial data c
 
 ### 14.1 Initial Platform
 
-Windows desktop is the initial supported target.
+Windows desktop was the initial target. Current release builds also target Linux x64 desktop and ARM64 Android.
 
 ### 14.2 Cross-Platform Design
 
@@ -1090,7 +1091,7 @@ Core domain and financial logic must remain platform-independent.
 
 Platform-specific functionality should be isolated behind appropriate infrastructure interfaces.
 
-Linux compatibility should be evaluated during dependency selection and development.
+Linux package builds and release checks are implemented. Native Linux installation, keyring, dialog, and updater verification remain release gates; see [known issues](development/known-issues.md).
 
 ### 14.3 Future Local Device Synchronization
 
@@ -1117,20 +1118,19 @@ Local records must remain usable offline.
 
 ---
 
-## 15. Proposed Technology Stack
+## 15. Implemented Technology Stack
 
-The current proposed stack is:
+The current stack is:
 
 | Layer | Technology | Status |
 |---|---|---|
-| Desktop framework | Tauri 2 | Provisional |
-| Frontend | React | Provisional |
-| Frontend language | TypeScript | Provisional |
-| Backend | Rust | Provisional |
-| Database | SQLite | Provisional |
-| Styling | Tailwind CSS | Provisional |
-| Database access | Rust-managed database layer | Provisional |
-| Attachment storage | Local application-managed files | Approved direction |
+| Application framework | Tauri 2 | Implemented |
+| Frontend | React with TypeScript | Implemented |
+| Backend | Rust | Implemented |
+| Database | SQLite protected by SQLCipher | Implemented |
+| Styling | Tailwind CSS | Implemented |
+| Database access | Rust-managed database layer | Implemented |
+| Attachment storage | Locally managed, AES-GCM-encrypted files | Implemented |
 
 ### 15.1 Technology Selection Criteria
 
@@ -1245,7 +1245,7 @@ Material architecture changes must be assessed against:
 
 ---
 
-## 19. Current Architecture Status
+## 19. Historical Architecture Status Snapshot
 
 As of 4 November 2026:
 

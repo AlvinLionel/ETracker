@@ -3,7 +3,7 @@
 **Document ID:** DOC-005  
 **Version:** 0.3  
 **Status:** Revised Draft  
-**Last Updated:** 22 December 2026
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -397,11 +397,11 @@ Each transaction’s Documents action opens a compact attachment panel. Users ca
 
 ### 7.1 Purpose
 
-The imports workspace is the primary way to build historical spending records from account statements. It manages statement uploads, extraction, direction and duplicate checks, optional correction, reusable category rules and one-step posting. The user sees the number of eligible and excluded rows and confirms before eligible transactions are added. Statement balance reconciliation is not part of this workflow. Manual transaction entry remains available for cash activity and items missing from statements.
+The imports workspace is the primary way to build historical spending records from account statements. It manages statement uploads, extraction, direction and duplicate checks, optional correction, reusable category rules, optional statement-balance reconciliation and one-step posting. The user sees the number of eligible and excluded rows and confirms before eligible transactions are added. When a statement includes opening and closing balances, a discrepancy blocks finalization until corrected and rechecked; if balance evidence is absent, reconciliation is recorded as unavailable. Manual transaction entry remains available for cash activity and items missing from statements.
 
 Accepted statement files are CSV, Excel workbooks (.xls and .xlsx), and PDF. The UI recognizes common date, amount, money-in, money-out and description headers and preselects likely fields; users can change the mapping. Money-in rows become income and money-out rows become expenses. Signed amounts use their sign; an unsigned generic amount without direction evidence stays uncertain rather than being guessed. Excel users choose a worksheet and header row. Formula-derived values in mapped date or amount cells require correction before they can be imported. Each uploaded file is saved as its own named workspace, preserving the source filename.
 
-Spreadsheet headings that look like a budget plan or account list are identified and blocked from the transaction workflow so planned amounts or account balances cannot be posted as spending. Budget plans can be loaded from CSV or Excel into the budget-template editor for review and correction before saving. Account lists can be loaded from CSV or Excel in Accounts; name, type, institution and optional KES opening balance are reviewed before creation. Account numbers are ignored, duplicate name/institution pairs are excluded, and non-KES rows are rejected. Bank and mobile-money statements use generic field mapping; institution-specific normalization still depends on verified sample files.
+Spreadsheet headings that look like a budget plan or account list are identified and blocked from the transaction workflow so planned amounts or account balances cannot be posted as spending. Budget plans can be loaded from CSV or Excel into the budget-template editor for review and correction before saving. Account lists can be loaded from CSV or Excel in Accounts; name, type, institution, enabled currency and optional opening balance in that currency are reviewed before creation. Account numbers are ignored, duplicate name/institution pairs are excluded, and rows using currencies not enabled in Accounts settings are rejected. Bank and mobile-money statements use generic field mapping; institution-specific normalization still depends on verified sample files.
 
 Each saved workspace provides access to its original uploaded file for 90 days after the latest workspace activity. The application removes expired source bytes at startup while retaining the financial records and import history.
 
@@ -572,6 +572,7 @@ Editing a template must not silently change existing budget periods.
 ### 8.4 Monthly Budget Editing
 
 Users should be able to edit the selected month's plan independently.
+Users can add and remove plan rows, but the editor must retain at least one item because an empty plan cannot be saved.
 
 The screen should support:
 - Income planning.
@@ -674,7 +675,7 @@ A projected subscription payment must not be counted as an actual expense.
 
 ### 11.1 Purpose
 
-The analytics screen presents historical financial patterns and comparisons. The implemented views show ordinary income, gross expenses and refunds as separate totals and monthly trends, plus net spending calculated as gross expenses less refunds. Monthly net cash flow includes refund inflows; budget actual expenses remain gross. Trends use grouped monthly bars, and expense composition uses a donut chart; both provide exact underlying values accessibly. Category breakdowns, account comparisons, repeated expense descriptions, review-only unusual-spending signals, budget performance, savings progress and CSV export are also available. Linked refunds inherit proportional category allocations from the original expense. A temporary what-if simulator changes assumed income/expenses for the selected period without writing financial records. Date, account and category filters apply to report data; reports use the applicable currency automatically rather than exposing a currency chooser. Internal transfers and voided or reversed activity are excluded. Users should be able to open the transactions behind a category total (UXR-012).
+The analytics screen presents historical financial patterns and comparisons. The implemented views show ordinary income, gross expenses and refunds as separate totals and monthly trends, plus net spending calculated as gross expenses less refunds. Monthly net cash flow includes refund inflows; budget actual expenses remain gross. Trends use grouped monthly bars, and expense composition uses a donut chart; both provide exact underlying values accessibly. Category breakdowns, account comparisons, repeated expense descriptions, review-only unusual-spending signals, budget performance, savings progress and CSV export are also available. Linked refunds inherit proportional category allocations from the original expense. A temporary what-if simulator changes assumed income/expenses for the selected period without writing financial records. Date, account and category filters apply to report data; reports use the applicable currency automatically rather than exposing a currency chooser. Internal transfers and voided or reversed activity are excluded. Users can open the transactions behind a category total; results are paginated (UXR-012).
 
 ### 11.2 Analytical Views
 
@@ -946,11 +947,13 @@ Approved verification target: [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/)
 
 ## 18. Responsive Layout and Mobile Usability
 
-ETracker is designed desktop-first but must keep its navigation and usable workspace within the application viewport on phones and narrow windows.
+ETracker uses desktop-first layouts with responsive behavior; navigation and the usable workspace must remain within the application viewport on phones and narrow windows.
 
 Requirements:
 - Respect mobile safe areas so app controls do not overlap the operating-system status or navigation bars.
 - Keep compact navigation visible when a feature's content scrolls or when a section control moves to content.
+- Preserve workspace size and navigation after actions open or dismiss a native file picker, dialog, form, or on-screen keyboard; attaching a receipt must not collapse the transaction screen.
+- At narrow phone sizes, keep primary actions reachable without forcing the usable workspace into a tiny nested scroll area. Verify portrait, landscape, and keyboard-open layouts on Android.
 - Keep settings section navigation and configuration content usable without clipping or collapsing the workspace.
 - Put Analytics and Forecasting before Budgeting, Savings, and Subscriptions in compact mobile navigation.
 - Avoid horizontal overflow at supported window sizes; keep essential financial information visible and data tables usable.
@@ -961,7 +964,7 @@ Requirements:
 - Allow users to review the transactions behind an analytics category total and assign a suggested identifying phrase to an existing category.
 - Revisit the budgeting journey while keeping templates, period plans, and posted actuals distinct.
 
-Future Linux support should not require a fundamentally different interface.
+Linux is a supported desktop target and should use the shared interface without platform-specific duplication where practical.
 
 ---
 
@@ -1028,7 +1031,7 @@ This table records the original design baseline; use current [known issues](deve
 
 ---
 
-## 22. Current UI/UX Status
+## 22. Historical UI/UX Status Snapshot
 
 As of 4 November 2026:
 

@@ -1,7 +1,7 @@
 # Android development checkpoint
 
-**Status:** Signed ARM64 release APK published with v0.2.2 and available through the website; physical ARM64 device checks remain
-**Updated:** 7 December 2026
+**Status:** Signed Android release APK published with v0.2.3 and available through the website; physical ARM64 device checks remain
+**Updated:** 23 December 2026
 
 ## Scope and architecture
 
@@ -21,6 +21,8 @@ The release APK targets Android 7.0 (API 24) and newer and ARM64 devices. GitHub
 - Kept the existing SQLCipher and attachment encryption model. Data remains on-device; no sync service was added.
 
 ## Build environment and command
+
+> The commands and SDK/NDK paths in this section record one Windows development host as of December 2026. They are host-specific troubleshooting notes, not general prerequisites; use the hosted release workflow as the source for current release-package verification.
 
 Install Android Studio's Android SDK Platform, Android SDK Command-line Tools, Platform Tools, and NDK. Set `JAVA_HOME` to Android Studio's `jbr`, and `ANDROID_HOME` / `ANDROID_SDK_ROOT` to the installed SDK. Tauri's Android targets were initialized with `tauri android init --skip-targets-install --ci`; Rust Android targets must also be installed for the chosen device architecture.
 
@@ -83,6 +85,8 @@ This produced `src-tauri/gen/android/app/build/outputs/apk/arm64/debug/app-arm64
 
 ## Emulator checkpoint and resume
 
+> Historical, host-specific verification notes from December 2026. The AVD name, drive paths, and emulator state describe one development machine and are not general setup requirements.
+
 An isolated Android 37 x86_64 AVD named `ETracker_API_37` was created at `D:\AndroidAVD\avd\ETracker_API_37.avd` (set `ANDROID_AVD_HOME` to `D:\AndroidAVD\avd` to find it). It booted successfully to Android 17 with ABI `x86_64`, then was shut down cleanly to pause work. The existing `Medium_Phone_API_37.0` AVD was left untouched because its data partition does not fit on the available C: drive.
 
 The x86_64 Rust build and APK assembly are now complete. Rust 1.100.1, NDK 30.0.16248370, MSYS2 Perl/Make and the Rust `x86_64-linux-android` target were restored. The Rust library builds successfully with `C:\msys64\usr\bin` and the NDK clang/`llvm-ar` wrappers on `PATH`.
@@ -93,10 +97,14 @@ The emulator cold boot, ADB authorization and x86_64 APK installation are verifi
 
 ## Verified and still open
 
+### Next mobile stability milestone
+
+UXR-019 tracks an owner-reported layout failure in which the app can cover Android system bars and some actions—especially transaction receipt upload—can collapse or drastically shrink the workspace and make in-app navigation disappear. Existing safe-area and responsive-navigation implementation does not close this report. Reproduce the flow on an Android device or emulator, then verify the viewport and navigation after native picker/dialog dismissal, form actions, scrolling, and keyboard open/close in portrait and landscape. Capture device/Android version and pass/fail notes here; see the full acceptance criteria in [implementation progress](implementation-progress.md#next-milestone--mobile-layout-and-interaction-stability).
+
 - [x] Frontend TypeScript and production bundle build as part of the Android build workflow.
 - [x] Rust library cross-compiles for `aarch64-linux-android`, including SQLCipher, app logic, plugins, and `android-native-keyring-store`.
 - [x] Rust library cross-compiles for `x86_64-linux-android`.
-- [x] Desktop Rust regression suite passes: `cargo test --locked --manifest-path src-tauri/Cargo.toml` (121 tests).
+- [x] Desktop Rust regression suite passes: `cargo test --locked --manifest-path src-tauri/Cargo.toml` (134 tests at the latest recorded run; see [implementation progress](implementation-progress.md)).
 - [x] ARM64 and x86_64 debug APKs assembled with Gradle; package metadata and debug signatures verified.
 - [x] ADB authorization, cold install, first-run startup and process-restart persistence verified on the `ETracker_API_37` x86_64 emulator.
 - [x] Fixed Android keyring startup: the app registers the native Android SharedPreferences/Keystore store directly through `keyring-core` instead of the unsupported desktop-oriented keyring `v1` initializer.
@@ -105,11 +113,11 @@ The emulator cold boot, ADB authorization and x86_64 APK installation are verifi
 - [ ] Build and exercise the notification permission prompt, scheduling, delivery while the app is closed, and reboot restoration on an Android device/emulator.
 - [x] Offline app launch verified with emulator Wi-Fi and mobile data disabled.
 - [ ] Exercise native file picker/import, backup/restore and attachment opening end-to-end on Android; the repository and native URI support are implemented, but emulator WebView automation remains incomplete.
-- [ ] Review mobile layout and navigation; current screens were primarily designed for desktop widths. Compact navigation, 639/1023 px CSS breakpoints and horizontally scrollable tables are present, but no physical-device visual audit is complete.
+- [ ] Complete the Android screen-by-screen visual and navigation audit. Compact navigation, safe-area handling, responsive breakpoints and horizontally scrollable tables are implemented, but physical-device visual verification is incomplete.
 - [x] Direct GitHub Releases APK distribution selected and configured. The hosted release workflow built the signed ARM64 APK and verified its release assets; it uploads to a draft which must be published before public downloads work.
 - [ ] Verify signed release APK installation and upgrade on a physical ARM64 Android device; emulator/debug verification does not replace this check.
 - Android is not currently distributed through Google Play or Android App Bundles. Updates are manual APK installs; the desktop Tauri updater does not manage Android updates.
-- [ ] Implement synchronization separately after the technical design and security review. Never synchronize by copying the encrypted SQLite database between devices.
+- [ ] Implement the complete QR-based sync workflow with the PC-hosted temporary session and Android QR scan, then verify pairing, inventory review, conflict handling, transfer, retry and recovery on supported devices. The current Sync page only shows local metadata/counts and does not enforce pairing or exchange records (OW-013). Never synchronize by copying the encrypted SQLite database between devices.
 
 For sync implementation, Android should keep QR scanning, temporary TCP/TLS client behavior, inventory exchange, preview/resolve UI, and network interruption handling in native/Rust application code or an appropriately reviewed Tauri bridge. The webview CSP must remain restrictive. Android-specific verification must include foreground/background interruption, QR and camera permissions, network connectivity, SQLCipher/keyring availability, and physical-device retry after a one-sided commit.
 

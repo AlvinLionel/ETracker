@@ -2,8 +2,8 @@
 
 **Document ID:** DOC-006  
 **Version:** 0.2  
-**Status:** Revised Draft — Pre-Implementation  
-**Last Updated:** 4 November 2026
+**Status:** Revised working baseline — implementation complete for core workflows; release verification in progress
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -1159,9 +1159,9 @@ This table records the original QA planning baseline; current execution status i
 | QA-001 | Final automated testing framework selection | Selected: Vitest, React Testing Library, Rust test framework and rustfmt |
 | QA-002 | Desktop end-to-end testing approach | Implemented: Selenium WebDriver with tauri-driver and Edge |
 | QA-003 | Performance benchmarks and targets | Pending representative benchmarks |
-| QA-004 | Test coverage targets | Pending implementation planning |
-| QA-005 | Test dataset structure | Pending implementation planning |
-| QA-006 | CI pipeline configuration | Implemented in `.github/workflows/ci.yml`; first hosted run still needs observation |
+| QA-004 | Test coverage targets | Feature-scoped frontend and Rust tests are maintained; no overall numeric coverage threshold is set |
+| QA-005 | Test dataset structure | Synthetic fixtures and E2E data are in use; representative performance benchmark dataset remains to be documented |
+| QA-006 | CI pipeline configuration | Hosted Windows/Linux CI and Windows/Linux/Android release packaging have passed; native and manual release gates remain |
 | QA-007 | Defect tracking method | Pending workflow selection |
 | QA-008 | Accessibility testing tools | Pending evaluation |
 | QA-009 | Release acceptance thresholds | Defined conceptually; detailed thresholds pending |
@@ -1187,7 +1187,7 @@ Snapshot as of 8 November 2026; it is not the current test execution report. See
 | Test tools | Vitest, React Testing Library, Rust test framework, rustfmt and Selenium/tauri-driver/Edge |
 | Automated tests | 74 frontend and 76 Rust tests pass locally |
 | Test fixtures | Encrypted PDF fixture and scoped inline CSV/workbook fixtures |
-| CI pipeline | Windows workflow configured; first hosted run pending |
+| CI pipeline | At this historical snapshot, the first Windows hosted run was pending; hosted Windows/Linux CI and release packaging have since passed |
 | Test execution records | Local results recorded in implementation progress |
 | Acceptance testing | Not performed |
 

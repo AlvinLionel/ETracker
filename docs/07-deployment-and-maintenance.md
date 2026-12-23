@@ -3,7 +3,7 @@
 **Document ID:** DOC-007  
 **Version:** 0.3
 **Status:** Implemented baseline — preview release verification in progress
-**Last Updated:** 13 November 2026
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -68,7 +68,7 @@ The implemented technology direction is:
 | Database | SQLCipher (SQLite-compatible) |
 | Styling | Tailwind CSS |
 
-The frontend is React with TypeScript and the backend is Rust. The database is SQLCipher. Windows protects its key with current-user DPAPI; Linux stores it in the user's Secret Service keyring (such as GNOME Keyring or KWallet). Linux startup fails closed when that keyring is unavailable. Linux packages and hosted verification are being added; installation and runtime checks on a Linux desktop remain outstanding.
+The frontend is React with TypeScript and the backend is Rust. The database is SQLCipher. Windows protects its key with current-user DPAPI; Linux stores its key in the user's Secret Service keyring (such as GNOME Keyring or KWallet). Linux startup fails closed when that keyring is unavailable. Hosted Linux package builds and release checks have passed; installation and runtime checks on a native Linux desktop remain outstanding.
 
 ### 2.2 Local-First Operation
 
@@ -149,7 +149,7 @@ Build configuration must prevent accidental use of test settings in production r
 
 ### 4.1 Packaging
 
-The tagged release workflow builds Windows x64 MSI and NSIS installers, Linux x64 `.deb` and AppImage packages, and a signed Android ARM64 APK. It verifies that the release tag matches the npm, Cargo, and Tauri versions, and checks the draft assets and updater manifest before the draft is considered complete. Linux and Android assets are attached independently, so an Android build failure does not prevent Linux packages from being retained and attached. A pushed `vMAJOR.MINOR.PATCH` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). Manual dispatch can select a branch for source and an existing draft tag as the asset destination; the workflow builds the selected branch's event commit, not the release tag's source, and replaces that draft's assets. The website's Android download lookup sees only the latest published release, not drafts. The `Recover v0.2.1 Linux release assets` workflow runs when its workflow file is pushed to `main` and can also be started manually. It attaches the retained Linux artifact to the published v0.2.1 release without replacing existing assets. After a Linux update installs, ETracker asks the user to close and reopen the app. Linux update installation remains unverified on a Linux desktop.
+The tagged release workflow builds Windows x64 MSI and NSIS installers, Linux x64 `.deb` and AppImage packages, and a signed Android APK. It verifies that the release tag matches the npm, Cargo, and Tauri versions, and checks draft assets and the updater manifest before the draft is considered complete. Linux and Android assets are attached independently, so an Android build failure does not prevent Linux packages from being retained and attached. A pushed `vMAJOR.MINOR.PATCH` tag creates a draft GitHub release; an owner must review and publish it before installed applications can discover it (`DB-042`). Manual dispatch can select a branch for source and an existing draft tag as the asset destination; the workflow builds the selected branch's event commit, not the release tag's source, and replaces that draft's assets. The website's download lookup sees only the latest published release, not drafts. The latest published release as checked on 23 December 2026 is v0.2.3. After a Linux update installs, ETracker asks the user to close and reopen the app. Linux update installation remains unverified on a Linux desktop.
 
 ### 4.2 Installation Requirements
 
@@ -589,17 +589,9 @@ Builds should be identifiable by:
 
 ### 12.2 Continuous Integration
 
-A Windows CI workflow at `.github/workflows/ci.yml` automates checks on pushes and pull requests.
+A Windows and Linux CI workflow at `.github/workflows/ci.yml` automates checks on pushes and pull requests.
 
-Configured checks:
-1. Dependency installation.
-2. Formatting verification.
-3. Static analysis.
-4. Frontend tests.
-5. Rust tests.
-6. Database integration tests.
-7. Build verification.
-8. Relevant security checks (not yet included in the workflow).
+Configured checks include dependency installation, Rust formatting, frontend tests and production build, Rust tests, and Linux updater-manifest and package verification. Dedicated static-analysis and security-scanning jobs are not currently configured.
 
 ### 12.3 Build Artifacts
 
@@ -735,7 +727,7 @@ The README should remain a concise entry point, while detailed technical informa
 
 ### 16.1 Linux Compatibility
 
-Linux builds use Ubuntu 22.04 as the compatibility baseline and produce `.deb` and AppImage packages. A local Ubuntu 24.04 WSL build has verified Rust tests, frontend tests, the Tauri binary and both package formats; hosted Ubuntu 22.04 CI and release artifacts still need verification. The SQLCipher key is stored in Secret Service rather than in a plaintext sidecar file. Linux users need a Secret Service provider, commonly supplied by GNOME Keyring or KWallet; ETracker must not create or open its encrypted database when the keyring cannot safely supply the key. Clean-profile installation, desktop keyring and native-dialog behavior, updater behavior and other distribution checks remain release gates.
+Linux builds use Ubuntu 22.04 as the compatibility baseline and produce `.deb` and AppImage packages. Hosted Ubuntu 22.04 CI and release workflows have built and checked both package formats; local Ubuntu 24.04 WSL verification has also exercised package creation and startup with a test Secret Service keyring. The SQLCipher key is stored in Secret Service rather than in a plaintext sidecar file. Linux users need a Secret Service provider, commonly supplied by GNOME Keyring or KWallet; ETracker must not create or open its encrypted database when the keyring cannot safely supply the key. Clean-profile installation, native desktop keyring and dialog behavior, updater installation and other distribution checks remain release gates.
 
 Platform-specific installation, storage and integration concerns must be isolated where practical.
 
@@ -769,7 +761,7 @@ The exact synchronization architecture must be designed and approved separately 
 | DM-001 | Supported Windows versions | Approved: x64 Windows 11 editions in Microsoft's supported lifecycle; clean-profile verification pending (`ADR-019`) |
 | DM-002 | Installer format | x64 MSI (primary) and NSIS (alternative); current preview installers are unsigned and may trigger Windows trust warnings (`DB-036`, `ADR-021`) |
 | DM-003 | Code signing and installer trust | Paid Authenticode signing deferred for the current non-commercial preview; reassess before broader distribution (`ADR-021`) |
-| DM-004 | Update and distribution mechanism | Implemented: signed startup checks, user-confirmed installs, and draft GitHub releases; secrets, hosted release and install/upgrade checks remain (`DB-042`) |
+| DM-004 | Update and distribution mechanism | Implemented: signed startup checks, user-confirmed installs, and draft GitHub releases; latest published release is v0.2.3. Native install/upgrade checks remain (`DB-042`) |
 | DM-005 | Backup format and retention | Approved: manual encrypted exports, user-managed retention (`DB-030`) |
 | DM-006 | Backup encryption | Approved: passphrase-based authenticated encryption (`DB-030`) |
 | DM-007 | Database migration framework | Implemented with versioned SQLite migrations; rollback after page-copy failure remains unguaranteed |
@@ -780,36 +772,34 @@ The exact synchronization architecture must be designed and approved separately 
 
 ---
 
-## 18. Current Deployment and Maintenance Status
+## 18. Deployment and Maintenance Status Snapshot
 
-As of 8 November 2026:
+As of 23 December 2026:
 
 | Area | Status |
 |---|---|
 | Local-first deployment direction | Approved |
 | Windows desktop as initial platform | Approved |
-| Provisional technology stack | Identified |
+| Technology stack | Tauri 2, React, TypeScript, Rust and SQLCipher implemented |
 | Environment separation | Defined |
-| Installation workflow | Defined |
-| Database migration strategy | Defined conceptually |
+| Installation workflow | Windows, Linux and Android release packages are built; manual install and upgrade verification remains |
+| Database migration strategy | Versioned migrations implemented and tested |
 | Update safety requirements | Defined |
-| Backup and recovery direction | Approved |
-| Logging and diagnostics requirements | Defined |
+| Backup and recovery | Implemented with automated tests; manual desktop verification remains |
+| Logging and diagnostics | Implemented with allowlisted events and 30-day retention |
 | Security maintenance requirements | Defined |
-| Release management approach | Defined |
+| Release management | Draft release workflow and asset verification implemented |
 | Semantic versioning | Approved for 0.x preview tags (`DB-036`) |
-| CI strategy | Defined conceptually |
+| CI strategy | Hosted Windows/Linux checks and release packaging implemented |
 | Maintenance categories | Defined |
-| Linux x64 build and package workflow | Configured for hosted CI; Linux desktop installation and runtime verification pending |
+| Linux x64 build and package workflow | Hosted CI and release packaging pass; native Linux desktop installation and runtime verification pending |
 | Manual local device synchronization | Approved future direction and technical baseline; implementation and security review pending |
 | x64 MSI and NSIS installer packages | Built; manual install/upgrade verification pending |
-| Database migrations | Implemented and tested |
-| Encrypted backup and restoration | Implemented and automated tests pass; manual desktop verification pending |
-| CI pipeline | Hosted Windows and Linux jobs run formatting, frontend tests/build and Rust tests; the Windows/Linux/Android release packaging and asset verification have also passed in a hosted run |
-| First preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
+| CI pipeline | Hosted Windows and Linux jobs pass formatting, frontend tests/build and Rust tests; Windows/Linux/Android release packaging and asset verification have passed |
+| Historical first preview packages | OCR-era packages rebuilt locally on 8 November 2026: MSI 10.96 MiB, NSIS 9.88 MiB. They predate transaction attachments and are not current for distribution; hashes are in `RELEASE_NOTES.md`; artifacts are not committed |
 | Installer workflow | Windows installers are built without Authenticode signing; the workflow still requires Android signing secrets for a release APK |
 | Installation on this development profile | Not attempted because this machine already has data under the production app identifier; avoid replacing the existing local profile |
-| Latest release | The v0.2.2 Windows/Linux/Android release workflow and asset verification passed, and the release is published. Physical Android ARM64 installation/upgrade and other clean-profile checks remain |
+| Latest published release | v0.2.3, published 7 December 2026. Physical Android ARM64 installation/upgrade and other clean-profile checks remain |
 
 ---
 

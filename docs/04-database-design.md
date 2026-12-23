@@ -3,7 +3,7 @@
 **Document ID:** DOC-004  
 **Version:** 0.2  
 **Status:** Revised Draft  
-**Last Updated:** 13 November 2026
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -61,7 +61,7 @@ The proposed approach is integer storage in the currency's smallest supported un
 
 For KES, amounts will normally be represented in cents where required.
 
-The initial release accepts new planning and forecast records in KES only. Existing rows carrying another currency code must be preserved and handled in their own currency context; no foreign-exchange conversion or cross-currency summation is performed.
+New budget, savings-goal, and forecast records use KES. Accounts may use a currency enabled in Accounts settings, and subscriptions may use the supported currency set. Account and subscription amounts remain in native currency; existing rows carrying another currency code are preserved in their own currency context. No foreign-exchange conversion or cross-currency summation is performed.
 
 ### 2.2 Separation of Concerns
 
@@ -505,6 +505,8 @@ Logs must not expose unnecessary sensitive financial information.
 ### 7.5 Physical schema status
 
 Migrations `0002_import_staging.sql` through `0006_import_revisions.sql` implement persistent batches, staged records, import logs, reconciliation, staged category allocations, source-file retention and revised-statement links/resolutions. Migration `0015_refund_audit_events.sql` extends the audit action set without dropping prior history. Original uploaded bytes are stored locally in SQLite with a computed SHA-256 hash; users can download the retained source from the workspace. Source bytes expire after 90 days without batch activity and expired blobs are removed on application startup. Staged rows remain separate from ledger entries. Generic mapped CSV and XLSX paths use user-selected date, amount and optional description columns, a selected positive-amount direction, and ISO-date or RFC 3339 date formats. The XLSX path allows worksheet and header-row selection and retains worksheet row references. Formula-derived mapped date or amount cells are held invalid for manual correction because cached formula results may be stale. Selectable PDF text is extracted as page/line review records. Image-only pages are rendered locally and processed with the bundled English Tesseract.js model; both paths remain uncertain review text with no inferred financial fields. PDF OCR is capped at 200 pages and extracted text at 100 MiB. Invalid and uncertain records remain staged, corrections and explicit duplicate-review decisions are logged, and reviewed imports are atomically posted with linked records, category allocations and transaction audit entries. Current duplicate detection conservatively flags exact account/date/type/amount matches as probable candidates; it does not auto-skip. Users may enter statement opening and closing balances; the system compares the closing balance with the opening balance plus staged signed movements, records the outcome and blocks finalization on discrepancies. Revised imports can select a finalized batch from the same account, compare exact matches, unique same-reference/same-financial-field/same-description candidates and classify unmatched or competing rows as additions, removals, modifications or ambiguous. Every changed candidate requires an explicit keep-original, use-revised or compatible-merge choice before finalization; modified merges are limited to unchanged date, amount, type and category allocations, allowing a revised description to fill an empty previous description. Use-revised creates linked reversals for posted imported originals and posts the revised rows atomically; previously voided/reversed originals are not reversed again. Previously edited originals are flagged for review. Provider-specific parsing remains outstanding. Source-format metadata does not imply provider parser support.
+
+Migrations 0013–0025 extend the model with persisted preferences and themes, refund audit events, import-batch discard, transaction attachments, saved analytics reports, flexible categories and subscription terms, savings withdrawals, diagnostic events, import category rules, account type details, Android subscription notifications, and imported transfer matching.
 
 Migration `0007_financial_planning.sql` adds reusable budget templates and period snapshots, planned items, savings goals/contributions, subscriptions and subscription change history. Migration `0008_savings_account_links.sql` optionally links a savings goal to an account. Migration `0009_subscription_payments.sql` links an existing posted expense transaction to a subscription at most once. Linking does not create a second ledger transaction; voided and reversed linked expenses are excluded from subscription actual-payment totals. Budget periods copy item values from templates, so later template edits cannot silently change prior periods. Actual amounts are queried from posted income and expense transactions and categorized allocations for the period and budget currency; reversed and voided entries are excluded. Actual savings use manual contributions or linked incoming transfers, and actual unallocated funds are calculated separately. Planned income, expenses and savings remain separate values; plan edits never write ledger transactions. Active categories and item types are validated when templates are created or period items are edited. One category can occur only once per item type in a given template or period so category actuals are not double-counted in the display. Manual savings contributions are planning records only and do not create account entries. For goals linked to an account, an incoming posted transfer may be linked once as a savings contribution; the existing transfer remains the account movement and reversed/voided transfers are excluded. A matching transfer cannot also be recorded as a separate manual contribution. Subscription term/status changes are stored as before/after history, and subscription projections do not create financial transactions.
 
@@ -1181,11 +1183,11 @@ This table reflects the initial database-design baseline. Several topics have si
 
 ---
 
-## 21. Current Database Design Status
+## 21. Historical Database Design Snapshot
 
 As of 4 November 2026:
 
-> Historical design snapshot. The current schema is defined by the migrations; implementation decisions and remaining verification work are tracked in the [decision log](decisions/decision-log.md) and [known issues](development/known-issues.md).
+> Historical design snapshot as of 4 November 2026. Its status table is not a current migration inventory; the source currently includes migrations through 0025. Current implementation decisions and remaining verification work are tracked in the [decision log](decisions/decision-log.md) and [known issues](development/known-issues.md).
 
 | Area | Status |
 |---|---|

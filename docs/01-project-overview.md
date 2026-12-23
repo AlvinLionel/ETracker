@@ -3,7 +3,9 @@
 **Document ID:** DOC-001  
 **Version:** 0.2  
 **Status:** Revised Draft  
-**Last Updated:** 4 November 2026
+**Last Updated:** 23 December 2026
+
+> This is the requirements baseline, not a feature-completion report. Requirements below may exceed the current preview; see [implementation progress](development/implementation-progress.md) and [known issues](development/known-issues.md) for current behavior and verification gaps.
 
 ---
 
@@ -11,7 +13,7 @@
 
 ETracker is a personal-first, local-first financial management application intended to help individuals understand, organize, monitor and manage their finances.
 
-The initial release will be a desktop application, targeting Windows first. Its core financial functionality must operate fully offline, with financial records stored locally and controlled by the user.
+Windows was the initial release target. Current releases also target Linux desktop and ARM64 Android; core financial functionality operates locally, with financial records controlled by the user.
 
 The application is available for Windows and Linux desktops and Android. A future, user-initiated local device-sync capability is approved as a product direction; no sync is implemented in current releases, and cloud hosting is not part of that direction.
 
@@ -193,7 +195,7 @@ Projected payments must not be treated as actual expenses or account deductions.
 
 - Local financial forecasting.
 - Predicted income, expenses, balances and savings.
-- Forecast assumptions and confidence information.
+- Forecast assumptions and model limitations; probability or confidence intervals only when supported by a validated model.
 - Scheduled and on-demand forecast generation.
 - Immutable forecast snapshots.
 - Evaluation against actual financial activity.
@@ -222,7 +224,7 @@ Reminder schedules and notification preferences must be configurable.
 
 - Application preferences.
 - Theme selection.
-- Currency configuration.
+- A curated supported-currency set for account creation and subscription choices.
 - Notification preferences.
 - Import settings.
 - Forecast preferences and AI consent.
@@ -249,11 +251,11 @@ These capabilities may be evaluated in future project phases.
 
 ### 6.3 Future Architectural Direction
 
-Although the initial application is desktop-first and local-first, its design should avoid unnecessary restrictions that would prevent future development.
+The initial release targeted Windows desktop. Current releases also build for Linux desktop and ARM64 Android; the design should avoid unnecessary platform-specific restrictions.
 
 Future capabilities may include:
 
-- Additional desktop platforms.
+- Additional desktop platforms beyond Windows and Linux.
 - Manual, bidirectional synchronization between a user's Android phone and desktop over local Wi-Fi, without a cloud service.
 - Device identity and authentication.
 - Change tracking and conflict resolution.
@@ -286,9 +288,9 @@ Imported and manually recorded information must coexist without creating duplica
 
 ### 7.3 Initial Currency
 
-Kenyan Shillings (KES) will be the initial currency.
+KES remains the currency for new budget, savings-goal, and forecast records. Accounts and subscriptions can use currencies enabled from the curated supported-currency set. Amounts remain in native currency; foreign-exchange conversion and cross-currency totals are not implemented.
 
-The financial data model should avoid unnecessary assumptions that permanently restrict the application to one currency. Any future multi-currency support will require explicit exchange-rate and conversion rules.
+The financial data model should avoid assumptions that prevent further currency support. Any future conversion or consolidated cross-currency reporting requires explicit exchange-rate, provenance, rounding, and offline/staleness rules.
 
 ## 8. Core Financial Principles
 
@@ -350,29 +352,29 @@ The application should:
 - Minimize sensitive information in application logs.
 - Preserve audit history for financially significant operations.
 - Provide dependable backup and recovery mechanisms.
-- Evaluate database and attachment encryption.
+- Encrypt the local database with SQLCipher using a platform-protected key, encrypt attachment bytes with AES-GCM, and protect exported backups with a user passphrase.
 - Require explicit consent for external AI processing.
 - Keep external integrations isolated from core financial processing.
 
-Detailed security mechanisms will be finalized during technical design.
+Installation, key recovery, backup restoration, and platform-specific security behavior still require release verification.
 
-## 11. Proposed Technology Direction
+## 11. Implemented Technology Direction
 
-The current architectural direction is a local-first modular desktop application.
+The current architecture is a local-first modular application for Windows/Linux desktop and ARM64 Android.
 
-The provisional technology stack is:
+The implemented technology stack is:
 
-| Component | Proposed technology |
+| Component | Current implementation |
 |---|---|
 | Desktop framework | Tauri 2 |
 | Frontend | React |
 | Frontend language | TypeScript |
 | Backend | Rust |
-| Local database | SQLite |
+| Local database | SQLite with SQLCipher encryption |
 | Styling | Tailwind CSS |
 | Database management | Rust-managed database layer |
 
-This stack remains provisional pending dependency, library, platform compatibility and implementation suitability verification.
+Platform-specific packaging and runtime verification remain tracked in [known issues](development/known-issues.md).
 
 Technology decisions should prioritize:
 - Financial correctness.
@@ -384,7 +386,7 @@ Technology decisions should prioritize:
 - Suitable ecosystem support.
 - Long-term extensibility.
 
-PDF.js is used for local text extraction and rendering; Tesseract.js with the bundled English model is used for offline OCR on image-only PDF pages. OCR output remains uncertain and requires user review. Spreadsheet parsers are selected for CSV and Excel imports. A local table-aware parser stages dated rows from the supported M-PESA PDF layout; normalization for additional provider-specific formats remains deferred.
+PDF.js is used for local text extraction and rendering; Tesseract.js with the bundled English model is used for offline OCR on image-only statement PDF pages. OCR output remains uncertain and requires user review. Expense entry also provides local OCR suggestions from receipt images, but a supermarket-receipt trial misread characters; representative receipt accuracy evaluation and improvement remain open (OW-012). Spreadsheet parsers are selected for CSV and Excel imports. A local table-aware parser stages dated rows from the supported M-PESA PDF layout; normalization for additional provider-specific formats remains deferred.
 
 ## 12. Development Approach
 
@@ -450,15 +452,15 @@ ETracker will be considered successful when the initial release can:
 11. Generate explainable local forecasts and evaluate them against actual results.
 12. Operate its core financial functions fully offline.
 13. Protect financial information through dependable local storage, auditability, backup and recovery.
-14. Provide a clear, usable desktop experience.
-15. Maintain an architecture that does not unnecessarily prevent future Linux support and local device synchronization.
+14. Provide a clear, usable desktop and Android experience.
+15. Support Windows/Linux desktop and ARM64 Android while preserving an architecture for future local device synchronization.
 
 ## 15. Assumptions and Constraints
 
 The current project is based on the following assumptions:
 
-- The first release targets Windows desktop.
-- Kenyan Shillings are the initial currency.
+- Windows desktop was the initial release target; current release builds also target Linux desktop and ARM64 Android.
+- KES is required and enabled by default. Accounts and subscriptions may use other enabled currencies; budget, savings-goal, and forecast records remain KES-based.
 - M-Pesa is an important initial financial data source.
 - Bank statements are an additional financial data source.
 - Cash transactions are less frequent but must be supported.
@@ -470,11 +472,11 @@ The current project is based on the following assumptions:
 - Optional AI services require explicit user consent.
 - Future manual local device synchronization is an approved direction, not an implemented release capability.
 
-## 16. Current Project Status
+## 16. Historical Project Status Snapshot
 
 As of 4 November 2026:
 
-> Historical project snapshot. The application is now implemented as a Windows preview; see [implementation progress](development/implementation-progress.md) and [known issues and release gates](development/known-issues.md) for current status.
+> Historical snapshot only. The application has since expanded beyond the Windows preview; see [implementation progress](development/implementation-progress.md) and [known issues and release gates](development/known-issues.md) for current status.
 
 | Area | Status |
 |---|---|
@@ -490,7 +492,7 @@ As of 4 November 2026:
 | Testing execution | Not started |
 | Deployment | Not started |
 
-The project is currently in its design and documentation refinement phase.
+At the time of this snapshot, the project was in its design and documentation refinement phase.
 
 ---
 

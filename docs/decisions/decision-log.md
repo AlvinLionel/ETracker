@@ -94,6 +94,9 @@ Windows desktop will be the initial supported platform.
 
 Linux support remains a future compatibility objective, not an initial release commitment.
 
+#### Current status
+Windows was the initial platform. Current release builds also target Linux x64 desktop and ARM64 Android; native Linux and physical Android verification remain open.
+
 ---
 
 ### ADR-004 — Initial financial currency: KES
@@ -112,6 +115,9 @@ Kenyan Shillings (KES) will be the initial currency used by ETracker.
 - Initial financial displays and calculations use KES.
 - Monetary values must be stored and calculated precisely.
 - The architecture should avoid unnecessarily preventing future multi-currency support.
+
+#### Current status
+ADR-023 later approved native-currency account and subscription values from a curated supported set. New budget, savings-goal, and forecast records remain KES-based, with no foreign-exchange conversion or cross-currency summation.
 
 ---
 
@@ -176,6 +182,9 @@ The application should be designed with future Linux compatibility in mind.
 - Avoid unnecessary platform-specific dependencies.
 - Evaluate platform-specific functionality before adopting it.
 - Linux deployment is not part of the initial release commitment.
+
+#### Current status
+Linux x64 package builds and release checks are now implemented. Native Linux installation, keyring, dialog, and updater verification remain open; this record preserves the original platform decision.
 
 ---
 
@@ -242,7 +251,7 @@ ETracker will follow a local-first modular monolith architecture with clear doma
 - Avoid premature microservices.
 - Maintain boundaries between presentation, application, domain and infrastructure concerns.
 
-The exact technology implementation remains provisional.
+The technology implementation is now recorded in section 7 and DOC-003; those choices are implemented rather than provisional.
 
 ---
 
@@ -705,7 +714,7 @@ Use locally bundled PDF.js in the app frontend for page-level selectable text ex
 **Related documents:** DOC-002, DOC-004, DOC-005, DOC-006
 
 #### Context
-Refunds are represented as tagged positive ledger inflows, and the initial release is KES-only. Reports must communicate their effect without misclassifying them or changing the approved ledger representation.
+Refunds are represented as tagged positive ledger inflows. Account and subscription currencies may vary, while planning and forecasting records remain KES-only in v1. Reports must communicate refund effects without misclassifying them or changing the approved ledger representation.
 
 #### Decision
 - Preserve refunds as tagged income inflows with optional original-expense linkage; do not add a separate financial transaction type.
@@ -717,7 +726,7 @@ Refunds are represented as tagged positive ledger inflows, and the initial relea
 #### Rationale and implications
 - Keeps the ledger and audit trail intact while making refund effects visible.
 - Leaves linked refunds’ original category attribution available for separate refund analysis without changing gross budget actuals.
-- Maintains compatibility with existing currency codes without expanding KES-only v1 or rewriting stored data.
+- Maintains compatibility with existing currency codes without expanding KES-only v1 planning or rewriting stored data.
 
 ### DB-033 — Audit linked refund lifecycle on the original expense
 
@@ -1139,105 +1148,18 @@ The interface will use consistent colour semantics:
 
 ---
 
-## 7. Provisional Technology and Implementation Directions
+## 7. Technology Decisions and Implementation Status
 
-The following are the current preferred technical choices. They are **not yet final approved technology decisions** because the required environment, dependency, library and implementation evaluations have not been completed.
+These entries began as proposals. Their technology choices are now implemented and are no longer provisional; remaining packaging and platform verification is tracked in [known issues](../development/known-issues.md) and [deployment and maintenance](../07-deployment-and-maintenance.md).
 
-### PROV-001 — Desktop application framework
-
-**Status:** Provisional
-
-**Current direction:** Tauri 2.
-
-**Reason:** A lightweight desktop application framework that can support a web-based frontend and native backend capabilities.
-
-**Pending validation:**
-- Windows development and packaging.
-- Linux portability.
-- Plugin and dependency compatibility.
-- Security and permission model.
-- Long-term maintenance considerations.
-
----
-
-### PROV-002 — Frontend framework
-
-**Status:** Provisional
-
-**Current direction:** React with TypeScript.
-
-**Reason:** A structured component-based interface with strong typing and a mature ecosystem.
-
-**Pending validation:**
-- Integration with Tauri.
-- Frontend testing approach.
-- State management needs.
-- UI component and charting library choices.
-
----
-
-### PROV-003 — Backend language
-
-**Status:** Provisional
-
-**Current direction:** Rust.
-
-**Reason:** Native application capabilities, strong type safety and suitability for local financial processing.
-
-**Pending validation:**
-- Application architecture.
-- Database access libraries.
-- Document processing integrations.
-- Error handling and testing conventions.
-
----
-
-### PROV-004 — Local database
-
-**Status:** Provisional
-
-**Current direction:** SQLite.
-
-**Reason:** A mature embedded relational database suitable for a local-first desktop application.
-
-**Pending validation:**
-- Database access approach.
-- Migration tooling.
-- Transaction and concurrency requirements.
-- Backup and recovery strategy.
-- Future synchronization implications.
-
----
-
-### PROV-005 — Styling framework
-
-**Status:** Provisional
-
-**Current direction:** Tailwind CSS.
-
-**Reason:** Utility-based styling and consistent design implementation.
-
-**Pending validation:**
-- Compatibility with the chosen frontend setup.
-- Theme implementation.
-- Design token conventions.
-- Accessibility and maintainability.
-
----
-
-### PROV-006 — Rust-managed database access
-
-**Status:** Provisional
-
-**Current direction:** Database operations will be managed through the Rust backend rather than allowing unrestricted direct database access from the frontend.
-
-**Reason:** Keep persistence responsibilities controlled and maintain a clear application boundary.
-
-**Pending validation:**
-- Exact command and service boundaries.
-- Query and migration libraries.
-- Error propagation.
-- Transaction handling.
+| ID | Component | Implemented choice | Status |
+|---|---|---|---|
+| PROV-001 | Application framework | Tauri 2 for Windows/Linux desktop and Android | Implemented |
+| PROV-002 | Frontend | React with TypeScript | Implemented |
+| PROV-003 | Backend | Rust | Implemented |
+| PROV-004 | Database | SQLite protected by SQLCipher | Implemented |
+| PROV-005 | Styling | Tailwind CSS | Implemented |
+| PROV-006 | Database access | Rust-managed persistence; the frontend does not access the database directly | Implemented |
 
 ---
 
@@ -1249,23 +1171,22 @@ The following matters require additional research, technical validation or expli
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
-| PEND-001 | Final physical SQLite schema and relationships | High | DOC-004 |
 | PEND-002 | Institution-specific statement normalization | High | DOC-004 |
 
 ### 8.2 User interface and experience
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
-| PEND-009 | Final colour palette and contrast validation | Medium | DOC-005 |
-| PEND-010 | Typography and spacing system | Medium | DOC-005 |
-| PEND-011 | Main navigation structure and final wireframes | High | DOC-005 |
-| PEND-014 | Detailed table interactions and presentation | Medium | DOC-005 |
+| PEND-009 | Contrast audit and any required palette adjustments | Medium | DOC-005 |
+| PEND-010 | Page-level typography and spacing consistency review | Medium | DOC-005 |
+| PEND-011 | Final wireframes for remaining interactions; core navigation is implemented | High | DOC-005 |
+| PEND-014 | Table interaction and accessibility review | Medium | DOC-005 |
 | PEND-015 | Notification presentation and interaction | Medium | DOC-005 |
-| PEND-016 | Responsive behaviour specifications beyond the adopted accessibility target | Medium | DOC-005 |
+| PEND-016 | Cross-platform responsive and device verification beyond the adopted accessibility target | Medium | DOC-005 |
 
 ### 8.3 Testing and quality assurance
 
-`PEND-017` and `PEND-018` were resolved on 8 November 2026. The repository uses Vitest and React Testing Library, Rust's test framework and rustfmt, with Selenium WebDriver, tauri-driver and Microsoft Edge for Windows desktop E2E. `.github/workflows/ci.yml` runs formatting, frontend tests/build and Rust tests on Windows for pushes and pull requests. The workflow is configured but its first hosted GitHub run has not yet been observed; installer, native desktop and accessibility checks remain outside CI.
+`PEND-017` and `PEND-018` were resolved on 8 November 2026. The repository uses Vitest and React Testing Library, Rust's test framework and rustfmt, with Selenium WebDriver, tauri-driver and Microsoft Edge for Windows desktop E2E. `.github/workflows/ci.yml` runs formatting, frontend tests/build and Rust tests on Windows and Linux for pushes and pull requests; hosted Windows/Linux CI and Windows/Linux/Android release packaging have passed. Installer, native desktop, mobile-device and accessibility checks remain outside CI.
 
 | ID | Pending decision | Priority | Related document |
 |---|---|---|---|
@@ -1281,6 +1202,8 @@ The following matters require additional research, technical validation or expli
 | PEND-031 | Secure storage and handling of optional AI credentials | High | DOC-003, DOC-007 |
 
 `PEND-004` was resolved by `DB-043`. `PEND-016`'s accessibility target was resolved by `UX-013`; responsive layout verification remains. `PEND-021` and `PEND-023` were resolved by `ADR-019` and `ADR-020`; implementation and release verification remain.
+
+`PEND-001` is closed as a finalization question: the physical schema is implemented through versioned migrations and will continue to evolve through migrations. The current migration inventory is maintained in DOC-004.
 
 ---
 
@@ -1496,13 +1419,13 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 | Offline core functionality | Approved |
 | No live M-Pesa/bank APIs in v1 | Approved |
 | Manual and imported transactions | Approved |
-| Future Linux compatibility direction | Approved |
+| Linux x64 build and release packaging | Implemented; native desktop verification remains |
 | Manual local device synchronization | Approved product direction and technical baseline; implementation and security review pending (`ADR-022`) |
 | Optional AI with explicit consent | Approved |
 | Modular monolith architecture | Approved |
 | WCAG 2.2 Level AA accessibility target | Approved; audit pending |
 | Performance budgets and benchmark workload | Approved; measurement pending |
-| Statement-batch reconciliation as v1 scope | Approved; import UI gap remains |
+| Statement-batch reconciliation as v1 scope | Implemented in Imports; discrepancies block finalization |
 | Explicit opt-in receipt retention | Approved |
 | Windows 11 x64 support baseline | Approved |
 | Authenticode signing for Windows installers | Deferred for current non-commercial preview releases (`ADR-021`) |
@@ -1513,10 +1436,10 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 | Subscription projection separation | Approved |
 | Three reminder categories | Approved |
 | Light, dark and system themes | Approved direction |
-| Tauri 2, React, TypeScript, Rust and SQLite | Provisional |
-| Exact physical database schema | Pending |
+| Tauri 2, React, TypeScript, Rust and SQLCipher-backed SQLite | Implemented |
+| Physical database schema | Implemented through versioned migrations; continues to evolve |
 | Import libraries and institution-specific processing | Pending |
-| Final UI design and component libraries | Pending |
+| Final UI/accessibility review | Pending; current interface and shared styling are implemented |
 | Testing toolchain | Selected: Vitest, React Testing Library, Rust test framework and rustfmt; Selenium/tauri-driver/Edge for desktop E2E |
 | Installer, backup, encryption and update policies | Core policies approved; installer signing deferred for current preview releases, other release secrets and verification remain |
 
@@ -1526,4 +1449,4 @@ See the [offline device sync design](../offline-device-sync-design.md). ADR-022 
 
 **Document status:** Active  
 **Version:** 0.1  
-**Last updated:** 8 December 2026
+**Last updated:** 23 December 2026

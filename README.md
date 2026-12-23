@@ -12,6 +12,8 @@ Built with a local-first approach, ETracker is designed to keep core financial f
 
 ETracker is a local-first personal finance workspace. It supports accounts, transaction entry and audit history, receipt/document attachments, transfers, statement imports with review and optional balance reconciliation, editable monthly budget plans, savings and subscriptions, analytics, forecasts, encrypted backup and recovery, and system/light/dark themes. An unresolved statement-balance difference blocks import finalization; statements without balance information can still be imported with reconciliation marked unavailable. CSV, Excel and PDF statements can be staged locally; password-protected PDFs can be unlocked in the import workspace, and image-only pages use bundled offline English OCR. Imported PDF rows remain uncertain until reviewed. A table-aware PDF parser detects transaction rows and amount columns for the supported M-PESA statement layout; other provider formats still require review or mapping.
 
+Accounts can use currencies enabled from a curated list in Accounts settings. Account amounts remain in their native currency; ETracker does not currently convert non-KES balances into consolidated KES totals.
+
 Planning includes custom subscription intervals (1–365 days, weeks, months or years) and emergency expense categories. Transfers are created from the transaction form, with transfer-only account and fee fields. Forecasts can be saved as budget templates or exported as CSV. Savings allocation suggestions are previews only: they do not move money or create ledger entries. The month selector sets the month for a new budget; it is not a global date filter.
 
 Savings withdrawals are recorded as expense transactions against a goal's linked account and reduce the goal balance. Voiding or reversing a withdrawal restores the tracked goal balance. The local database is encrypted with SQLCipher using a random key protected by the platform's secret store: Windows DPAPI, Linux Secret Service, or Android Keystore. Attachment files use AES-GCM. Encrypted, passphrase-protected backups are the recovery path if the device profile or local key is lost. Opening an attachment in an external app creates a temporary decrypted copy, removed at the next app start or through Settings. Physical erasure of old file-system blocks cannot be guaranteed.
@@ -20,7 +22,7 @@ The app also keeps a local, allowlisted diagnostics event history for up to 30 d
 
 ETracker is currently a preview. Release builds target Windows x64, Linux x64 and Android ARM64, but physical-device Android verification and some clean-install, upgrade and native file-flow checks remain open; see [Known Issues](docs/development/known-issues.md).
 
-Device sync is in early implementation. The current Sync screen shows local record counts only; pairing, network transfer, and cross-device changes are not available yet.
+Device sync is not available in current releases. The Sync screen shows local record counts only; pairing, network transfer, and cross-device changes are not implemented.
 
 ## Download released builds
 
@@ -30,7 +32,7 @@ The [ETracker website](https://alvinlionel.github.io/ETracker/) links to current
 - **Linux x64:** `.deb` or AppImage. See the [Linux installation guide](docs/linux-installation.md).
 - **Android ARM64:** signed APK for Android 7.0 (API 24) or newer. This is direct APK distribution, not Google Play. Download it on the device, open it from Downloads, and allow the browser or file manager to install apps from that source if Android prompts. Updates are manual APK installs, not through the desktop updater.
 
-The website resolves downloads from the latest **published** release, not drafts. As of 7 December 2026, v0.2.2 is published and its Android APK is available through the website.
+The website resolves downloads from the latest **published** release, not drafts. As checked on 23 December 2026, v0.2.3 is the latest published release and its Android APK is available through the website. The source tree is currently at v0.2.5; newer source versions are not downloadable until a release is published.
 
 ## Technology Stack
 

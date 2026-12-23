@@ -126,6 +126,8 @@ spacing:
   space-xl: 2rem
 ---
 
+> Design concept reference, not the current implementation specification. For current colors, typography, layout, and interaction behavior, see the [UI/UX specification](../../docs/05-ui-ux-specification.md).
+
 ## Brand & Style
 
 This design system blends contemporary minimalist software design with the disciplined architecture of classical accounting ledgers. Created for a high-performance desktop financial cockpit, the interface projects quiet authority, mathematical exactness, and calm analytical control.

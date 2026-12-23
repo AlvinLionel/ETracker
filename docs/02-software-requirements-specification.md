@@ -3,7 +3,7 @@
 **Document ID:** DOC-002  
 **Version:** 0.2  
 **Status:** Revised Working Draft  
-**Last Updated:** 4 November 2026  
+**Last Updated:** 23 December 2026
 
 ---
 
@@ -19,7 +19,7 @@ The SRS serves as the primary reference for determining what the application mus
 
 ### 1.2 Scope
 
-ETracker is a local-first desktop application for managing personal financial information across multiple accounts. Windows x64 is the primary release target; Linux x64 packages are available as an early preview and still require native-desktop verification.
+ETracker is a local-first personal finance application for Windows/Linux desktop and ARM64 Android. Windows x64 was the initial release target; Linux packages and signed Android release APKs are built and checked in hosted workflows. Native Linux and physical Android verification remain open.
 
 The application must support:
 - Financial account management.
@@ -38,7 +38,7 @@ The application must support:
 
 Core financial functionality must operate offline.
 
-Device synchronization is not part of current releases. The approved future direction is local peer synchronization; cloud sync is not planned. Linux support is currently an early preview rather than a release-verified platform.
+Device synchronization is not part of current releases. The approved future direction is local peer synchronization; cloud sync is not planned.
 
 ### 1.3 Intended Audience
 
@@ -79,17 +79,17 @@ This document is intended for:
 
 ### 2.1 Product Perspective
 
-ETracker is a standalone local-first desktop application.
+ETracker is a standalone local-first application for desktop and Android.
 
 The initial architecture is a modular application with:
-- A desktop presentation layer.
+- Desktop and Android presentation layers.
 - Application and domain logic.
 - Financial processing services.
 - A local relational database.
 - Local document and attachment storage.
 - Optional external integrations.
 
-The provisional technology direction is Tauri 2, React, TypeScript, Rust and SQLite. Technology selection remains subject to technical verification.
+The implemented technology stack is Tauri 2, React, TypeScript, Rust and SQLite with SQLCipher encryption. Current implementation and release verification status are tracked in the [implementation progress](development/implementation-progress.md) and [known issues](development/known-issues.md).
 
 ### 2.2 User Characteristics
 
@@ -108,18 +108,21 @@ The application should provide understandable financial information without requ
 
 ### 2.3 Operating Environment
 
-Initial target:
-- Windows x64 desktop release; Linux x64 early preview.
-- Local SQLite database.
+Supported release-build targets:
+- Windows x64 and Linux x64 desktop.
+- Android ARM64.
+- Local SQLCipher-encrypted SQLite database.
 - Local attachment storage.
 - Internet connection optional for core functionality.
+
+Hosted Linux and Android release checks pass; native Linux desktop and physical Android verification remain release gates.
 
 The architecture should avoid unnecessary operating-system dependencies and keep platform-specific behavior isolated for Windows, Linux, and Android.
 
 ### 2.4 System Constraints
 
 - Core financial functionality must work offline.
-- Initial currency is KES.
+- KES is required and enabled by default. Accounts and subscriptions may use currencies enabled in Accounts settings; amounts remain native and are not converted into consolidated KES totals.
 - No live M-Pesa or bank API integration in the initial release.
 - Financial calculations must use precise monetary representations.
 - Imported records must undergo validation before entering the authoritative ledger.
@@ -415,7 +418,7 @@ The priorities below are working classifications and may be refined through impl
 | FR-188 | Forecasts shall distinguish predicted income, expenses, balances and savings. | P1 |
 | FR-189 | The system shall support evaluation of forecasts against actual financial activity. | P1 |
 | FR-190 | The system shall record forecast evaluation results and relevant limitations. | P1 |
-| FR-191 | The system shall communicate relevant forecast assumptions and confidence information. | P1 |
+| FR-191 | The system shall communicate forecast assumptions and model limitations; confidence intervals may be shown only when supported by a validated model. | P1 |
 | FR-192 | Forecasting shall not automatically initiate financial transactions or modify authoritative financial records. | P0 |
 | FR-193 | Optional external AI-assisted analysis shall require explicit user consent. | P1 |
 | FR-194 | The application shall remain useful when external AI services are unavailable or disabled. | P0 |
@@ -578,7 +581,7 @@ The benchmark workload is 100,000 posted transactions, 20 accounts, and 10,000 s
 | NFR-036 | The application shall use modular and clearly separated responsibilities. |
 | NFR-037 | Financial domain logic shall remain separate from presentation concerns. |
 | NFR-038 | Platform-specific functionality shall be isolated where practical. |
-| NFR-039 | The architecture should accommodate future Linux compatibility. |
+| NFR-039 | The architecture shall support Windows/Linux desktop and ARM64 Android while isolating platform-specific functionality. |
 | NFR-040 | The architecture should accommodate future secure, user-initiated local device synchronization without making it a dependency for core offline functionality. |
 | NFR-041 | The system shall support controlled database schema evolution through migrations. |
 
@@ -818,8 +821,8 @@ Additional acceptance coverage shall be derived for backup and restoration, atta
 
 ### 10.1 Assumptions
 
-- The initial release targets Windows desktop.
-- KES is the initial currency.
+- Windows desktop was the initial release target; current release builds also target Linux x64 desktop and ARM64 Android.
+- KES is required and enabled by default. Accounts and subscriptions may use currencies enabled in Accounts settings; budget, savings-goal and forecast records remain KES-based.
 - M-Pesa statements are an important initial import source.
 - Bank statements are additional supported sources.
 - Cash transactions must be supported.
@@ -862,7 +865,7 @@ This list originated in the initial requirements baseline; check the current dec
 | ID | Open decision |
 |---|---|
 | OD-001 | Exact initial account types and account metadata |
-| OD-002 | Whether multi-currency support should be introduced in a later release and how exchange rates will be managed |
+| OD-002 | Account and subscription currency selection is resolved by ADR-023; exchange-rate conversion and consolidated cross-currency reporting remain deferred |
 | OD-003 | Final category and subcategory management rules |
 | OD-004 | Exact duplicate confidence thresholds and automatic handling boundaries |
 | OD-005 | Institution-specific normalization rules for imported statements |
@@ -870,16 +873,16 @@ This list originated in the initial requirements baseline; check the current dec
 | OD-007 | Detailed conflict resolution where revised statements disagree with manual corrections |
 | OD-008 | Staging retention, archival and cancellation policies |
 | OD-009 | Exact savings representation and reconciliation rules for manually recorded set-aside funds |
-| OD-010 | Detailed forecast models, evaluation metrics and confidence calculation |
+| OD-010 | Detailed forecast models and evaluation metrics; probabilistic confidence calculations are not currently provided |
 | OD-011 | Exact external AI provider, data handling and integration mechanism |
 | OD-012 | Attachment file limits and supported formats |
-| OD-013 | Final local data encryption and key-management approach — resolved by DB-039 |
+| OD-013 | Local data encryption and key management — resolved by DB-039 |
 | OD-014 | Exact backup retention and scheduling defaults |
-| OD-015 | Supported Windows versions and future Linux distribution targets |
+| OD-015 | Windows support baseline is approved by ADR-019; Linux desktop and ARM64 Android packages are implemented, with native platform verification pending |
 | OD-016 | Exact implementation library names, migration indexes, staging filenames and compatibility matrix follow-ups; product scope, conflict policy and authentication baseline are recorded in the [sync design](offline-device-sync-design.md) |
 | OD-017 | Final performance thresholds and representative workload sizes |
 
-These open decisions do not all block the current design phase. Their priority depends on the implementation area they affect.
+This table preserves the initial requirements decision register; entries marked resolved remain for traceability. Consult the decision log for current status.
 
 ---
 

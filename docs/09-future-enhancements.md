@@ -20,11 +20,13 @@ The backlog exists to ensure useful ideas are not lost while protecting the curr
 
 ### FE-001 — Smart Receipt Capture
 
-**Status:** Local OCR suggestions implemented; attachment and review gaps remain
+**Status:** Local OCR suggestions implemented; reported recognition-quality issue and attachment/review gaps remain
 
 Receipt images (JPEG/PNG, up to 10 MiB) can be read with local OCR during expense entry. ETracker offers a receipt-aware review suggestion for merchant, clearly labelled total, and unambiguous date. The user must apply suggestions and submit the normal transaction form; OCR never posts a transaction. Images are not retained automatically. Under approved decision DB-044, users may explicitly attach evidence to a saved transaction; attached images follow existing encrypted attachment and user-removal rules.
 
-Remaining work: streamline explicit attachment during transaction creation; add reviewed category and line-item/tax suggestions; and surface receipt-to-statement duplicate candidates for user review. Never automatically retain, suppress, merge, or post receipt-derived financial data. Suggestions must remain reviewable, use existing ledger validation, and avoid transmitting financial documents externally.
+Owner-reported quality issue: a supermarket receipt was not recognized accurately and characters were misread. Evaluate receipt OCR against representative supermarket receipts with known merchant, total, and date values; define measurable acceptance criteria; and assess image preprocessing and recognition improvements. This receipt-image issue is separate from scanned statement-PDF OCR (OW-002). Keep suggestions reviewable and transaction submission explicit.
+
+Remaining work: improve and verify recognition quality; streamline explicit attachment during transaction creation; add reviewed category and line-item/tax suggestions; and surface receipt-to-statement duplicate candidates for user review. Never automatically retain, suppress, merge, or post receipt-derived financial data. Suggestions must remain reviewable, use existing ledger validation, and avoid transmitting financial documents externally.
 
 ---
 
@@ -53,7 +55,7 @@ Proceed only after provider access, user consent, privacy and security requireme
 **Priority:** Low
 
 - Android supports opt-in operating-system subscription reminders; desktop reminders remain in-app. Statement-import reminder cadence and broader notification presentation are still open.
-- Complete a page-by-page interaction and export review, including archived-account and portfolio export actions.
+- Review page interactions and export behavior, including archived-account handling and the existing portfolio CSV export.
 - Complete responsive, keyboard, and screen-reader review on supported Windows layouts.
 
 ### FE-005 — Manual offline device synchronization
@@ -77,37 +79,38 @@ The initial scope includes accounts, categories, transactions and their edits/de
 - Review the transport and cryptographic protocol before implementation.
 - Current releases do not include device synchronization. See the [offline device sync design](offline-device-sync-design.md) for the approved scope, storage model, session protocol baseline, verification gates, and remaining implementation questions.
 
-### f005 - Require password/pin to access the application
+### FE-006 — Optional application lock
 
 **Status:** Proposed
 
-**Priority:** Low(Implement after the major achievements to avoid the extra unlock step during development and testing)
+**Priority:** Low
 
 #### Opportunity
 
-Introduce secrecy and passworrd protection for the application to limit access
+An additional app lock could help protect an unlocked ETracker session on a shared device.
 
 #### Concept
 
-The current application can be accessed by anyone with the user's machine. The application handles sensitive financial data that should not be accessible by anyone except the intended user
+Explore an optional PIN or platform-authenticated lock after inactivity or when resuming the app.
 
-#### Constraint
-Implement only after the major development and testing phase is complete so as to prevent an extra step on every opening of the app.
+#### Constraints
 
-### F006 - Auto-detect the user's OS from the website and highlight the appropriate download type
+Do not treat an app lock as a replacement for OS account security or encrypted storage. Define recovery, timeout behavior, platform support, and accessibility before implementation.
 
-**Status** Proposed
+### FE-007 — Platform-aware download guidance
 
-**Priority** Low
+**Status:** Proposed
+
+**Priority:** Low
 
 #### Opportunity
 
-The website automatically detects the OS the user is currently on and suggests the appropriate download type
+Visitors may not know which package is appropriate for their device.
 
 #### Concept
 
-The current system leaves the user to select the OS they want to install the application on, for linux users, they might not know whether .deb works for them or AppImage and end up downloading the wrong one.
+Explore using browser platform hints to highlight a likely download choice while keeping all supported platform options visible.
 
-#### Constaint
+#### Constraints
 
-Not a necessary implementation.
+Do not hide other packages or imply that browser detection guarantees device or package compatibility.
