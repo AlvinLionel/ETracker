@@ -24,7 +24,7 @@ The backlog exists to ensure useful ideas are not lost while protecting the curr
 
 Receipt images (JPEG/PNG, up to 10 MiB) can be read with local OCR during expense entry. ETracker offers a receipt-aware review suggestion for merchant, clearly labelled total, and unambiguous date. The user must apply suggestions and submit the normal transaction form; OCR never posts a transaction. Images are not retained automatically. Under approved decision DB-044, users may explicitly attach evidence to a saved transaction; attached images follow existing encrypted attachment and user-removal rules.
 
-Owner-reported quality issue: a supermarket receipt was not recognized accurately and characters were misread. The first improvement now retries uncertain/incomplete reads with local upscaling and contrast enhancement and tolerates common OCR character substitutions in totals. Evaluate against representative supermarket receipts with known merchant, total, and date values and define measurable acceptance criteria. This receipt-image issue is separate from scanned statement-PDF OCR (OW-002). Keep suggestions reviewable and transaction submission explicit.
+Owner-reported quality issue: a supermarket receipt was not recognized accurately and characters were misread. Uncertain/incomplete reads retry with local upscaling and contrast enhancement, then use a single-column segmentation pass when fields are still missing. Total extraction tolerates common character substitutions, prioritizes grand/paid totals, and excludes subtotal labels. Evaluate against representative supermarket receipts with known merchant, total, and date values and define measurable acceptance criteria. This receipt-image issue is separate from scanned statement-PDF OCR (OW-002). Keep suggestions reviewable and transaction submission explicit.
 
 Remaining work: validate and improve recognition quality against representative known-value receipts; streamline explicit attachment during transaction creation; add reviewed category and line-item/tax suggestions; and surface receipt-to-statement duplicate candidates for user review. Never automatically retain, suppress, merge, or post receipt-derived financial data. Suggestions must remain reviewable, use existing ledger validation, and avoid transmitting financial documents externally.
 
@@ -114,3 +114,28 @@ Explore using browser platform hints to highlight a likely download choice while
 #### Constraints
 
 Do not hide other packages or imply that browser detection guarantees device or package compatibility.
+
+### FE-008 — Android update availability and APK handoff
+
+**Status:** Proposed
+
+**Priority:** Medium
+
+#### Opportunity
+
+Android users currently install updates manually and may not know when a newer APK has been published.
+
+#### Concept
+
+Add an Android-specific update notice that checks the latest published GitHub release, compares its version with the installed app, and offers the published ARM64 APK when a newer version is available. The download action should hand off to Android's normal package installer so the user can review and confirm installation.
+
+The estimated effort is 1–2 focused working days for release detection, the notice, download handoff, and targeted tests/device verification. A native in-app APK download and installer handoff would be a larger follow-up, estimated at 2–4 days.
+
+#### Constraints
+
+- Do not use Tauri's desktop updater plugin on Android; explicitly separate the Android check from the supported desktop updater path.
+- Check published releases only, not drafts or prereleases. Compare release and installed versions reliably, and confirm an Android APK asset is present before offering it.
+- Allow only the required release-metadata request through the app's network policy. Do not embed credentials; handle offline use, API failures or rate limits, malformed metadata, and missing APKs without blocking app use.
+- Keep the Android package identifier and release signing key stable so Android can validate an update to an existing installation.
+- Android must remain responsible for installation confirmation. Do not promise silent installation or bypass Android's package-installer protections.
+- Test version comparisons, no-update and unavailable-release cases, and the update handoff on a supported Android device or emulator. Android APK distribution remains manual until this feature is implemented and verified.
