@@ -39,7 +39,7 @@ export default function AccountEditForm({ account, isSubmitting, error, onSubmit
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
             <div role="dialog" aria-modal="true" aria-labelledby="edit-account-title"
-                className="w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl"
+                className="workspace-dialog w-full max-w-xl rounded-2xl bg-white shadow-xl"
             >
                 <div className="border-b border-slate-200 px-6 py-5">
                     <h3 id="edit-account-title" className="text-lg font-semibold text-slate-900">Edit account</h3>

@@ -113,7 +113,7 @@ body {
 
 .app-shell :is(input, select, textarea, button) { font-family: inherit; }
 .app-shell :is(table, output, [class*="tabular-nums"]) { font-variant-numeric: tabular-nums lining-nums; }
-.app-shell main { min-width: 0; }
+.app-shell main { min-width: 0; scrollbar-gutter: stable; }
 .app-shell main > :is(section, div) { max-width: none; }
 .app-shell :is(.workspace-panel, [class~="rounded-xl"]) { border-radius: 0.5rem; }
 .app-shell :is(button, input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-radius: 0.25rem; }
@@ -125,7 +125,7 @@ body {
 .dashboard-metric-accent { border-top-color: var(--workspace-accent); }
 
 /* Native file controls should feel like part of the ledger, not browser defaults. */
-.app-shell input[type="file"] {
+.app-shell input[type="file"]:not(.sr-only):not(.statement-file-input) {
   width: 100%;
   max-width: 36rem;
   border: 1px solid var(--workspace-line);
@@ -136,7 +136,7 @@ body {
   cursor: pointer;
 }
 
-.app-shell input[type="file"]::file-selector-button {
+.app-shell input[type="file"]:not(.sr-only):not(.statement-file-input)::file-selector-button {
   margin-right: 0.75rem;
   border: 0;
   border-radius: 0.35rem;
@@ -149,7 +149,7 @@ body {
   transition: background-color 140ms ease, transform 140ms ease;
 }
 
-.app-shell input[type="file"]::file-selector-button:hover {
+.app-shell input[type="file"]:not(.sr-only):not(.statement-file-input)::file-selector-button:hover {
   background: var(--workspace-accent-soft);
 }
 
@@ -172,6 +172,13 @@ body {
 
 .workspace-error-panel {
   border-color: color-mix(in srgb, var(--workspace-negative) 32%, var(--workspace-line));
+}
+
+.workspace-dialog {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 :root[data-theme="dark"] .workspace-panel {

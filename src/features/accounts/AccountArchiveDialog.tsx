@@ -21,7 +21,7 @@ export default function AccountArchiveDialog({ account, balanceMinor, isLoading,
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4">
             <div role="dialog" aria-modal="true" aria-labelledby="archive-dialog-title"
-                className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+                className="workspace-dialog w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
             >
                 <h2 id="archive-dialog-title" className="text-lg font-semibold text-slate-900">Archive account</h2>
 

@@ -556,7 +556,7 @@ export default function ImportsPage({ navigate, initialBatchId, onInitialBatchOp
       </>}
     </section>}
     {pendingFinalization&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" onKeyDown={event=>{if(event.key==="Escape"&&!isFinalizing)setPendingFinalization(null);}}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="finalize-import-title" aria-describedby="finalize-import-description" className="w-full max-w-lg rounded-2xl border border-[var(--workspace-line)] bg-[var(--workspace-surface)] p-6 text-[var(--workspace-text)] shadow-2xl">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="finalize-import-title" aria-describedby="finalize-import-description" className="workspace-dialog w-full max-w-lg rounded-2xl border border-[var(--workspace-line)] bg-[var(--workspace-surface)] p-6 text-[var(--workspace-text)] shadow-2xl">
         <h2 id="finalize-import-title" className="text-xl font-semibold">{pendingFinalization.isRevision?"Apply revised statement?":"Ready to import?"}</h2>
         <p id="finalize-import-description" className="workspace-muted mt-2 text-sm leading-6">
           {pendingFinalization.isRevision

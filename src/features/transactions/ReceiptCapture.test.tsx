@@ -1,16 +1,34 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ReceiptCapture from "./ReceiptCapture";
 
-const mocks = vi.hoisted(() => ({ createWorker: vi.fn(), recognize: vi.fn(), terminate: vi.fn(), onApply: vi.fn() }));
-vi.mock("tesseract.js", () => ({ createWorker: mocks.createWorker }));
+const mocks = vi.hoisted(() => ({ createWorker: vi.fn(), recognize: vi.fn(), setParameters: vi.fn(), terminate: vi.fn(), onApply: vi.fn() }));
+vi.mock("tesseract.js", () => ({ createWorker: mocks.createWorker, PSM: { SINGLE_COLUMN: 4 } }));
 
 describe("ReceiptCapture", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.createWorker.mockResolvedValue({ recognize: mocks.recognize, terminate: mocks.terminate });
-    mocks.recognize.mockResolvedValue({ data: { text: "FRESH MART\nReceipt\nDate: 19/11/2026\nTOTAL KES 525.50" } });
+    mocks.createWorker.mockResolvedValue({ recognize: mocks.recognize, setParameters: mocks.setParameters, terminate: mocks.terminate });
+    mocks.recognize.mockResolvedValue({ data: { text: "FRESH MART\nReceipt\nDate: 19/11/2026\nTOTAL KES 525.50", confidence: 99 } });
+    mocks.setParameters.mockResolvedValue(undefined);
     mocks.terminate.mockResolvedValue(undefined);
+
+    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue({ width: 1, height: 1, close: vi.fn() }));
+    const context = {
+      fillStyle: "",
+      fillRect: vi.fn(),
+      imageSmoothingEnabled: false,
+      imageSmoothingQuality: "low",
+      drawImage: vi.fn(),
+      getImageData: vi.fn(() => ({ data: new Uint8ClampedArray(4) })),
+      putImageData: vi.fn(),
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(context as unknown as CanvasRenderingContext2D);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it("reads locally, lets the user review suggestions and does not submit a transaction", async () => {
@@ -35,7 +53,7 @@ describe("ReceiptCapture", () => {
   });
 
   it("returns to a usable manual-entry state when OCR finds no receipt fields", async () => {
-    mocks.recognize.mockResolvedValue({ data: { text: "Meeting agenda\n1. Welcome\n2. Discussion" } });
+    mocks.recognize.mockResolvedValue({ data: { text: "Meeting agenda\n1. Welcome\n2. Discussion", confidence: 99 } });
     render(<ReceiptCapture onApply={mocks.onApply} />);
     fireEvent.change(screen.getByLabelText("Receipt image"), { target: { files: [new File(["image"], "photo.png", { type: "image/png" })] } });
     await waitFor(() => expect(screen.getByText("This image did not look like a receipt. You can still enter the transaction manually.")).toBeInTheDocument());
