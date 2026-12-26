@@ -368,8 +368,9 @@ jobs:
           fi
           manifest_asset_id="$(jq -er '[.assets[] | select(.name == "latest.json")][0].id // empty' <<< "$release")"
           mkdir -p release-manifest
+          printf '%s\n' "$release" > release-manifest/release.json
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$manifest_asset_id" > release-manifest/latest.json
-          node scripts/merge-linux-updater-manifest.mjs release-manifest/latest.json linux-packages/deb linux-packages/appimage "$GITHUB_REPOSITORY" "$RELEASE_TAG"
+          node scripts/merge-linux-updater-manifest.mjs release-manifest/latest.json linux-packages/deb linux-packages/appimage "$GITHUB_REPOSITORY" "$RELEASE_TAG" release-manifest/release.json
           gh release upload "$RELEASE_TAG" release-manifest/latest.json --clobber --repo "$GITHUB_REPOSITORY"
 
   publish-android-package:
@@ -459,9 +460,10 @@ jobs:
           mkdir -p "$manifest_dir"
           manifest_asset_id="$(jq -er '[.assets[] | select(.name == "latest.json")][0].id // empty' <<< "$release")"
           gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$manifest_asset_id" > "$manifest_dir/latest.json"
-          jq -e '
+          jq -e --arg repository "$GITHUB_REPOSITORY" --arg tag "$RELEASE_TAG" '
             .platforms as $platforms |
             ([$platforms | keys[] | select(startswith("windows-x86_64"))] | length > 0) and
             ($platforms | has("linux-x86_64-deb")) and
-            ($platforms | has("linux-x86_64-appimage"))
+            ($platforms | has("linux-x86_64-appimage")) and
+            all($platforms[]; (.url | startswith("https://github.com/" + $repository + "/releases/download/" + $tag + "/")))
           ' "$manifest_dir/latest.json" >/dev/null

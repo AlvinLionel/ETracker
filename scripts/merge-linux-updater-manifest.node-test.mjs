@@ -20,10 +20,21 @@ async function createFixture() {
     version: "0.1.0",
     notes: "Release notes",
     pub_date: "2026-11-30T00:00:00Z",
-    platforms: { "windows-x86_64-nsis": { url: "https://example.test/setup.exe", signature: "windows-signature" } },
+    platforms: {
+      "windows-x86_64": { url: "https://api.github.com/repos/AlvinLionel/ETracker/releases/assets/101", signature: "windows-signature" },
+      "windows-x86_64-nsis": { url: "https://api.github.com/repos/AlvinLionel/ETracker/releases/assets/101", signature: "windows-signature" },
+      "windows-x86_64-msi": { url: "https://api.github.com/repos/AlvinLionel/ETracker/releases/assets/102", signature: "msi-signature" },
+    },
   };
   await writeFile(manifestPath, JSON.stringify(windowsManifest));
-  return { root, manifestPath, debDirectory, appImageDirectory, windowsManifest };
+  const releasePath = join(root, "release.json");
+  await writeFile(releasePath, JSON.stringify({
+    assets: [
+      { id: 101, name: "ETracker_0.1.0_x64-setup.exe" },
+      { id: 102, name: "ETracker_0.1.0_x64_en-US.msi" },
+    ],
+  }));
+  return { root, manifestPath, debDirectory, appImageDirectory, windowsManifest, releasePath };
 }
 
 test("merges signed Linux bundle targets without removing Windows release metadata", async () => {
@@ -35,11 +46,20 @@ test("merges signed Linux bundle targets without removing Windows release metada
       appImageDirectory: fixture.appImageDirectory,
       repository: "AlvinLionel/ETracker",
       tag: "v0.1.0",
+      releasePath: fixture.releasePath,
     });
 
     assert.equal(manifest.version, fixture.windowsManifest.version);
     assert.equal(manifest.notes, fixture.windowsManifest.notes);
-    assert.deepEqual(manifest.platforms["windows-x86_64-nsis"], fixture.windowsManifest.platforms["windows-x86_64-nsis"]);
+    assert.deepEqual(manifest.platforms["windows-x86_64"], {
+      url: "https://github.com/AlvinLionel/ETracker/releases/download/v0.1.0/ETracker_0.1.0_x64-setup.exe",
+      signature: "windows-signature",
+    });
+    assert.deepEqual(manifest.platforms["windows-x86_64-nsis"], manifest.platforms["windows-x86_64"]);
+    assert.deepEqual(manifest.platforms["windows-x86_64-msi"], {
+      url: "https://github.com/AlvinLionel/ETracker/releases/download/v0.1.0/ETracker_0.1.0_x64_en-US.msi",
+      signature: "msi-signature",
+    });
     assert.deepEqual(manifest.platforms["linux-x86_64-deb"], {
       url: "https://github.com/AlvinLionel/ETracker/releases/download/v0.1.0/etracker_0.1.0_amd64.deb",
       signature: "deb-signature",
@@ -49,6 +69,26 @@ test("merges signed Linux bundle targets without removing Windows release metada
       signature: "appimage-signature",
     });
     assert.deepEqual(JSON.parse(await readFile(fixture.manifestPath, "utf8")), manifest);
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true });
+  }
+});
+
+test("rejects Windows updater asset IDs missing from the release metadata", async () => {
+  const fixture = await createFixture();
+  try {
+    await writeFile(fixture.releasePath, JSON.stringify({ assets: [] }));
+    await assert.rejects(
+      mergeLinuxUpdaterManifest({
+        manifestPath: fixture.manifestPath,
+        debDirectory: fixture.debDirectory,
+        appImageDirectory: fixture.appImageDirectory,
+        repository: "AlvinLionel/ETracker",
+        tag: "v0.1.0",
+        releasePath: fixture.releasePath,
+      }),
+      /missing from the GitHub release metadata/,
+    );
   } finally {
     await rm(fixture.root, { recursive: true, force: true });
   }
@@ -65,6 +105,7 @@ test("rejects unsigned package artifacts", async () => {
         appImageDirectory: fixture.appImageDirectory,
         repository: "AlvinLionel/ETracker",
         tag: "v0.1.0",
+        releasePath: fixture.releasePath,
       }),
       /signature/,
     );

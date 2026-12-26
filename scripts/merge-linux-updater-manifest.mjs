@@ -26,6 +26,7 @@ export async function mergeLinuxUpdaterManifest({
   appImageDirectory,
   repository,
   tag,
+  releasePath,
 }) {
   if (!/^[^/]+\/[^/]+$/.test(repository)) throw new Error("The GitHub repository name is invalid.");
   if (!tag || tag.includes("/")) throw new Error("The release tag is invalid.");
@@ -37,12 +38,31 @@ export async function mergeLinuxUpdaterManifest({
   if (!Object.keys(manifest.platforms).some((platform) => platform.startsWith("windows-x86_64"))) {
     throw new Error("The Windows updater manifest does not contain a Windows x64 entry.");
   }
+  const release = JSON.parse(await readFile(releasePath, "utf8"));
+  if (!Array.isArray(release.assets)) {
+    throw new Error("The GitHub release metadata does not contain its assets.");
+  }
 
   const [deb, appImage] = await Promise.all([
     findSignedArtifact(debDirectory, ".deb"),
     findSignedArtifact(appImageDirectory, ".AppImage"),
   ]);
   const releaseBase = `https://github.com/${repository}/releases/download/${encodeURIComponent(tag)}`;
+  const apiAssetPrefix = `https://api.github.com/repos/${repository}/releases/assets/`;
+  const assetsById = new Map(
+    release.assets
+      .filter((asset) => Number.isInteger(asset.id) && typeof asset.name === "string")
+      .map((asset) => [String(asset.id), asset.name]),
+  );
+  for (const platform of Object.values(manifest.platforms)) {
+    if (typeof platform.url !== "string" || !platform.url.startsWith(apiAssetPrefix)) continue;
+    const assetId = platform.url.slice(apiAssetPrefix.length);
+    const assetName = assetsById.get(assetId);
+    if (!/^\d+$/.test(assetId) || !assetName) {
+      throw new Error(`The Windows updater asset ${assetId} is missing from the GitHub release metadata.`);
+    }
+    platform.url = `${releaseBase}/${encodeURIComponent(assetName)}`;
+  }
   manifest.platforms["linux-x86_64-deb"] = {
     url: `${releaseBase}/${encodeURIComponent(basename(deb.artifact))}`,
     signature: deb.signature,
@@ -57,9 +77,9 @@ export async function mergeLinuxUpdaterManifest({
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  const [manifestPath, debDirectory, appImageDirectory, repository, tag] = process.argv.slice(2);
-  if (![manifestPath, debDirectory, appImageDirectory, repository, tag].every(Boolean)) {
-    throw new Error("Usage: node merge-linux-updater-manifest.mjs <manifest> <deb-dir> <appimage-dir> <owner/repo> <tag>");
+  const [manifestPath, debDirectory, appImageDirectory, repository, tag, releasePath] = process.argv.slice(2);
+  if (![manifestPath, debDirectory, appImageDirectory, repository, tag, releasePath].every(Boolean)) {
+    throw new Error("Usage: node merge-linux-updater-manifest.mjs <manifest> <deb-dir> <appimage-dir> <owner/repo> <tag> <release-metadata>");
   }
-  await mergeLinuxUpdaterManifest({ manifestPath, debDirectory, appImageDirectory, repository, tag });
+  await mergeLinuxUpdaterManifest({ manifestPath, debDirectory, appImageDirectory, repository, tag, releasePath });
 }
