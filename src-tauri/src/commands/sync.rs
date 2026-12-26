@@ -5,6 +5,11 @@ use crate::{
 use tauri::{AppHandle, State};
 
 #[tauri::command]
+pub fn get_sync_platform() -> &'static str {
+    std::env::consts::OS
+}
+
+#[tauri::command]
 pub fn get_sync_inventory(state: State<'_, Database>) -> Result<SyncInventory, String> {
     crate::sync::local_inventory(state.inner())
 }

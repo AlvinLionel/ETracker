@@ -127,6 +127,7 @@ pub fn run() {
             commands::transactions::get_transaction_audit_history,
             commands::transactions::get_transaction_allocations,
             commands::transactions::list_eligible_refunds,
+            commands::sync::get_sync_platform,
         ])
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;

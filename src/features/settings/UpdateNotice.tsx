@@ -6,9 +6,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Download, X } from "lucide-react";
 import { SUPPORT_URL } from "../../shared/support";
 
+const MAX_UPDATE_RETRIES = 3;
+const UPDATE_RETRY_DELAY_MS = 1_000;
+
 export default function UpdateNotice() {
   const [update, setUpdate] = useState<Update | null>(null);
   const [installing, setInstalling] = useState(false);
+  const [installAttempt, setInstallAttempt] = useState(0);
   const [installed, setInstalled] = useState(false);
   const [installError, setInstallError] = useState<string | null>(null);
   const [supportError, setSupportError] = useState(false);
@@ -58,15 +62,28 @@ export default function UpdateNotice() {
 
   const install = async () => {
     setInstalling(true);
+    setInstallAttempt(0);
     setInstallError(null);
     try {
-      await update.downloadAndInstall();
-      setInstalled(true);
-      setInstalling(false);
-    } catch (error) {
-      console.error("Failed to download and install update:", error);
-      const details = error instanceof Error ? error.message : String(error);
+      let lastError: unknown;
+      for (let attempt = 0; attempt <= MAX_UPDATE_RETRIES; attempt += 1) {
+        setInstallAttempt(attempt + 1);
+        try {
+          await update.downloadAndInstall();
+          setInstalled(true);
+          return;
+        } catch (error) {
+          lastError = error;
+          if (attempt === MAX_UPDATE_RETRIES) break;
+          console.warn(`Update attempt ${attempt + 1} failed; retrying.`, error);
+          await new Promise((resolve) => setTimeout(resolve, UPDATE_RETRY_DELAY_MS * 2 ** attempt));
+        }
+      }
+
+      console.error("Failed to download and install update after retries:", lastError);
+      const details = lastError instanceof Error ? lastError.message : String(lastError);
       setInstallError(details || "No error details were provided.");
+    } finally {
       setInstalling(false);
     }
   };
@@ -86,7 +103,7 @@ export default function UpdateNotice() {
       <Download size={17} aria-hidden="true" className="shrink-0" />
       <p className="min-w-0 flex-1">
         <span className="font-semibold">ETracker {update.version} is ready.</span>{" "}
-        {installing ? "Downloading and installing…" : installError ? "The update could not be installed. Retry or install the latest version manually." : "Install it now or keep using this version."}
+        {installing ? `Downloading and installing (attempt ${installAttempt} of ${MAX_UPDATE_RETRIES + 1})…` : installError ? "The update could not be installed. Retry or install the latest version manually." : "Install it now or keep using this version."}
       </p>
       {installError && (
         <details className="basis-full min-w-0 text-xs">
