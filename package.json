@@ -1,7 +1,7 @@
 {
   "name": "etracker",
   "private": true,
-  "version": "0.2.5",
+  "version": "0.2.6",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,6 +9,7 @@
     "build": "tsc && vite build",
     "prebuild": "npm run prepare:ocr-assets",
     "prepare:ocr-assets": "node scripts/prepare-ocr-assets.mjs",
+    "generate:icons": "tauri icon src-tauri/icon-source/manifest.json --output src-tauri/icons",
     "preview": "vite preview",
     "tauri": "tauri",
     "build:e2e": "tauri build --debug --no-bundle --config src-tauri/tauri.e2e.conf.json",

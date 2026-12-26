@@ -1,7 +1,7 @@
 # ETracker Release Notes
 
 **Latest published release checked:** v0.2.3 (7 December 2026)
-**Source version:** 0.2.5
+**Source version:** 0.2.6
 
 This file summarizes published releases and preserves checksums for two historical local builds. Source tags v0.2.4 and v0.2.5 exist, but had no published release entries as of 23 December 2026; their changes are not described as released here. Check [GitHub Releases](https://github.com/AlvinLionel/ETracker/releases) for current published assets.
 
